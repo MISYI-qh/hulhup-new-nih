@@ -120,6 +120,7 @@ class BootReceiver : BroadcastReceiver() {
 /** Tugas latar belakang ±tiap 15 menit: cek notifikasi baru lalu tampilkan (padanan bgCheck). */
 class NotifWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
     override suspend fun doWork(): Result {
+        AutoUpdate.run(applicationContext)
         try {
             val sp = applicationContext.getSharedPreferences("hulhup", Context.MODE_PRIVATE)
             val tok = sp.getString("token", null) ?: return Result.success()
