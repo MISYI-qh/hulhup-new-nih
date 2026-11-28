@@ -17,6 +17,6 @@ jobs:
         run: |
           export BUILD=${{ github.run_number }}
           export DL_KEY=$(printf 'dl:%s' "$KEYSTORE_PASSWORD" | sha256sum | cut -c1-32)
-          gradle -p android-native assembleRelease --no-daemon
+          gradle -p android-native :manager:assembleRelease --no-daemon
       - uses: actions/upload-artifact@v4
-        with: { name: hulhup-native-apk, path: android-native/app/build/outputs/apk/release/*.apk }
+        with: { name: misyi-app-manager, path: android-native/manager/build/outputs/apk/release/*.apk }
