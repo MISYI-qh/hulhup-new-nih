@@ -392,7 +392,7 @@ async function consume(uid, cost = 2) {
 const refund = (uid, cost = 2) => q('update phipop_access set used = greatest(used - $2, 0) where user_id=$1', [uid, cost]).catch(() => {});
 
 export const urlsIn = (t) => [...new Set([...String(t || '').matchAll(/https?:\/\/[^\s<>"')\]]+/g)].map((m) => m[0].replace(/[.,;!?]+$/, '')).filter((u) => !/hulhup\.my\.id\//.test(u)))].slice(0, 3);
-const cleanInput = (text) => String(text).replace(/\s+/g, ' ').trim().slice(0, PH_MAX_IN);
+const cleanInput = (text) => String(text).replace(/\r\n?/g, '\n').replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, PH_MAX_IN);
 
 /** Inti satu jawaban: memori, riwayat, alat. Tidak menghitung jatah. */
 async function core(uid, input, { persona = '', chat = false, skipId = 0, ctx = '', allowId = 0, onStep, who = '', where = 'chat', priv = false, deadlineMs = 52000 } = {}) {

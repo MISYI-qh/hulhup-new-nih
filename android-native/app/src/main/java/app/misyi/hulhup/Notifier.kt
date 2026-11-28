@@ -77,8 +77,7 @@ object Notifier {
         val pi = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         // Alarm tepat waktu (jam 19.00 pas); bila izin alarm tepat tidak ada, pakai alarm hemat daya.
-        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.timeInMillis, pi)
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.timeInMillis, pi)
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.timeInMillis, pi)
     }
 
     fun cancelReminders() {

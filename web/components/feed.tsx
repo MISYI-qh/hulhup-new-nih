@@ -12,6 +12,7 @@ import { sheet } from './ui';
 /** Ingat daftar & posisi gulir: kembali dari profil/post (tombol back) mendarat di tempat terakhir, bukan dari atas. */
 const pinCache = new Map<string, A[]>();
 const feedCache = new Map<string, { items: A[]; next: number; y: number; t: number }>();
+const seedCache = new Map<string, string>();
 export function HupsFeed({ filter, base = '/hups', header }: { filter: string; base?: string; header?: React.ReactNode }) {
   const s = useStore();
   const [items, setItems] = useState<A[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null);
@@ -19,9 +20,11 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
   itemsRef.current = items;
   const ck = `${base}|${filter}|${s.me?.username ?? ''}`;
   const [pins, setPins] = useState<A[]>(() => pinCache.get(ck) ?? []);
-  const path = (extra = '') => `${base}?f=${encodeURIComponent(filter)}${extra}`;
+  const seedRef = useRef(seedCache.get(ck) ?? '');
+  const path = (extra = '') => `${base}?f=${encodeURIComponent(filter)}${seedRef.current ? `&seed=${seedRef.current}` : ''}${extra}`;
 
   const load = useCallback(async () => {
+    seedRef.current = Math.random().toString(36).slice(2, 10); seedCache.set(ck, seedRef.current);
     try { const j = await Api.req('GET', path()); setItems((j.items as any[]).map((e) => new A(e))); setPins(((j.pins ?? []) as any[]).map((e) => new A(e))); pinCache.set(ck, ((j.pins ?? []) as any[]).map((e) => new A(e))); next.current = Number(j.next) || 0; setError(null); } catch (e) { setError(store.err(e)); }
     setLoading(false);
   }, [filter, base]);

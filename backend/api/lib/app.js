@@ -1187,6 +1187,7 @@ route('GET', /^\/hups$/, async (c) => {
   await hit(`hups:${c.me ? 'u' + c.me.id : c.ip}`, 240, 60);
   const f = filterOf(c.query.f);
   const vid = c.me ? c.me.id : 0, off = Math.min(2000, Math.max(0, Number(c.query.next) || 0));
+  const seed = String(c.query.seed ?? '').replace(/[^a-z0-9]/gi, '').slice(0, 16); // seed baru tiap muat ulang manual → urutan bervariasi, halaman berikutnya memakai seed yang sama agar stabil
   // Peringkat Hups (tanpa "top post"): sinyal utama interaksi 60 menit pertama (komentar & simpan > sorot),
   // percakapan dua arah (komentar yang dibalas), keterbacaan (diputar/dibaca sampai habis), kedekatan dengan penulis,
   // kesegaran. Dikurangi untuk: post bermedia tautan keluar, penulis yang posting >2x dalam 1 jam, dan dominasi satu penulis.
@@ -1200,6 +1201,8 @@ route('GET', /^\/hups$/, async (c) => {
     + (case when exists(select 1 from (select sq from search_log where user_id=$1 order by id desc limit 20) z where position(z.sq in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,'') || ' ' || u.username || ' ' || coalesce(u.name,''))) > 0) then 0.8 else 0 end)
     + 2.5 * exp(-((${now()} - a.created) / ${T1}.0) / 12.0))
     * (case when jsonb_array_length(coalesce(a.media, '[]'::jsonb)) > 0 then 0.75 else 1 end)
+    * (case when a.owner <> $1 and exists(select 1 from post_views pv where pv.post_id=a.id and pv.user_id=$1) then 0.4 else 1 end)
+    * ${seed ? `(0.7 + 0.6 * (abs(hashtext(a.id::text || '${seed}' || $1::text)) % 1000) / 1000.0)` : '1'}
     * (case when (select count(*) from audios z where z.owner=a.owner and z.created > ${now() - T1}) > 2 then 0.6 else 1 end)
     * power(0.8, row_number() over (partition by a.owner order by a.created desc) - 1))`;
   const rows = await many(
@@ -1208,7 +1211,7 @@ route('GET', /^\/hups$/, async (c) => {
   const items = await addTo(rows.slice(0, 20).map(av), c.me);
   let pins = [];
   if (off === 0 && f === 'public') pins = await addTo((await many(`${AUD_SQL} where a.pin_until > ${now()} and not a.hidden and not a.pending and u.status='active' and ${HAS('public')} order by a.pin_at desc limit 5`, [vid])).map(av), c.me);
-  return { items, pins, next: rows.length > 20 ? off + 20 : 0 };
+  return { items, pins, next: rows.length > 20 ? off + 20 : 0, seed };
 });
 
 route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {

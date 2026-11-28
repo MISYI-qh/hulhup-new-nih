@@ -198,6 +198,7 @@ test('Hups: aturan post (1 audio wajib, teks maks 1000), komentar tanpa audio, t
   const feed = await call('GET', '/hups?f=public', { token: b });
   assert.ok(feed.items.some((x) => x.id === p2.id));
   assert.equal((await call('GET', '/hups?f=public')).ok, true); // tamu boleh lihat
+  assert.equal((await call('GET', '/hups?f=public&seed=ab12cd', { token: b })).ok, true); // seed per muat ulang
   let seen = false;
   for (let i = 0; i < 80 && !seen; i++) { const r = await call('GET', '/random?f=public', { token: b }); if (r.audio && r.audio.id === p2.id) seen = true; }
   assert.ok(seen, 'post juga muncul di Acak');

@@ -219,9 +219,11 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val top = Nav.stack.lastOrNull()
     val screen = remember { top }
 
+    var seed by remember(filter) { mutableStateOf(HupsCache.seeds[filter] ?: "") }
     suspend fun load() {
+        seed = java.lang.Long.toString(kotlin.random.Random.nextLong(Long.MAX_VALUE), 36).take(8); HupsCache.seeds[filter] = seed
         try {
-            val j = Api.req("GET", "/hups?f=$filter")
+            val j = Api.req("GET", "/hups?f=$filter&seed=$seed")
             items.clear(); items.addAll((j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { A(it) }); pins.clear(); pins.addAll((j.optJSONArray("pins") ?: org.json.JSONArray()).objects().map { A(it) }); next = j.optInt("next"); error = null
         } catch (e: Exception) { error = s.err(e) }
         loading = false
@@ -234,7 +236,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             if (Nav.stack.lastOrNull() !== screen || loading || busy || more) continue
             busy = true
             try {
-                val j = Api.req("GET", "/hups?f=$filter")
+                val j = Api.req("GET", "/hups?f=$filter&seed=$seed")
                 val fresh = (j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { A(it) }
                 j.optJSONArray("pins")?.let { pa -> pins.clear(); pins.addAll(pa.objects().map { A(it) }) }
                 if (ls.firstVisibleItemIndex == 0 && ls.firstVisibleItemScrollOffset < 60) { items.clear(); items.addAll(fresh); next = j.optInt("next") }
@@ -262,7 +264,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             if (!more && next != 0 && !loading && items.isNotEmpty() && last >= items.size - 3) {
                 more = true
                 try {
-                    val j = Api.req("GET", "/hups?f=$filter&next=$next")
+                    val j = Api.req("GET", "/hups?f=$filter&seed=$seed&next=$next")
                     val have = items.map { it.id }.toSet()
                     items.addAll((j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { A(it) }.filter { it.id !in have }); next = j.optInt("next")
                 } catch (_: Exception) {}
@@ -290,6 +292,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
 object HupsCache {
     class E(val at: Long, val items: List<A>, val next: Int, val idx: Int, val off: Int)
     val m = HashMap<String, E>()
+    val seeds = HashMap<String, String>()
 }
 
 /** Daftar post yang disematkan admin (dibuka dari tombol pin yang selalu mengikuti saat menggulir Hups). */
