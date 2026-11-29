@@ -76,6 +76,7 @@ fun pageFor(name: String): Screen? {
         "about" -> Screen("/about") { TextPage(s.t("about"), s.t("about_t")) }
         "policy" -> Screen("/policy") { TextPage(s.t("policy"), s.t("policy_t")) }
         "privacy" -> Screen("/privacy") { TextPage(s.t("privacy"), s.t("privacy_t")) }
+        "contact" -> Screen("/contact") { TextPage(s.t("contact"), s.t("contact_t")) }
         else -> null
     }
 }

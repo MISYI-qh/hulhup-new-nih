@@ -283,7 +283,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
                     In(if (i < 8) i else 0) { PostCard(a, scope = owner, onDeleted = { items.removeAll { it.id == a.id }; s.poke() }) }
                 }
             }
-            PinPill(pins.size) { sc.launch { sheet<Unit> { done -> PinSheet(pins.toList(), owner) } } }
+            PinPill(pins.size) { sc.launch { sheet<Unit>(full = true) { done -> PinSheet(pins.toList(), owner) } } }
         }
     }
 }
@@ -297,7 +297,7 @@ object HupsCache {
 
 /** Daftar post yang disematkan admin (dibuka dari tombol pin yang selalu mengikuti saat menggulir Hups). */
 @Composable fun PinSheet(pins: List<A>, owner: Any) {
-    Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 16.dp)) {
+    Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 22.dp)) {
         HText(Store.t("pin_title"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
         for (a in pins) PostCard(a, scope = owner)
     }

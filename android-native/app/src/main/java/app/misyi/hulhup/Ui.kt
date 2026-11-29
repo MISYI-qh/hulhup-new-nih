@@ -144,7 +144,7 @@ fun Modifier.onFocusChangedCompat(f: (Boolean) -> Unit): Modifier = this.then(Mo
 }
 
 // ───────── Lapisan (sheet, dialog, toast) yang bisa dipanggil dari mana saja ─────────
-class SheetReq(val content: @Composable (done: (Any?) -> Unit) -> Unit, val result: CompletableDeferred<Any?>)
+class SheetReq(val content: @Composable (done: (Any?) -> Unit) -> Unit, val result: CompletableDeferred<Any?>, val full: Boolean = false)
 class ConfirmReq(val title: String, val body: String, val yes: String, val danger: Boolean, val result: CompletableDeferred<Boolean>)
 class ToastMsg(val id: Long, val m: String, val bad: Boolean)
 
@@ -155,9 +155,9 @@ object Overlay {
 }
 
 @Suppress("UNCHECKED_CAST")
-suspend fun <T> sheet(content: @Composable (done: (T?) -> Unit) -> Unit): T? {
+suspend fun <T> sheet(full: Boolean = false, content: @Composable (done: (T?) -> Unit) -> Unit): T? {
     val r = CompletableDeferred<Any?>()
-    val q = SheetReq({ d -> content { v -> d(v) } }, r)
+    val q = SheetReq({ d -> content { v -> d(v) } }, r, full)
     Overlay.sheets.add(q)
     return try { r.await() as T? } finally { Overlay.sheets.remove(q) }
 }
@@ -172,7 +172,7 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
     Overlay.sheets.toList().forEach { q ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { q.result.complete(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)).pointerInput(Unit) { detectTapGestures { q.result.complete(null) } }, contentAlignment = Alignment.BottomCenter) {
-                Column(Modifier.padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().imePadding().navigationBarsPadding().background(cardC(), RoundedCornerShape(32.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp, 10.dp, 20.dp, 22.dp)) {
+                Column(Modifier.padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().imePadding().navigationBarsPadding().clip(RoundedCornerShape(32.dp)).background(cardC()).pointerInput(Unit) { detectTapGestures { } }.padding(if (q.full) 0.dp else 20.dp, 10.dp, if (q.full) 0.dp else 20.dp, if (q.full) 0.dp else 22.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp).size(38.dp, 4.dp).background(ink().copy(alpha = .18f), RoundedCornerShape(2.dp)))
                     q.content { v -> q.result.complete(v) }
                 }

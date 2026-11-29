@@ -27,6 +27,8 @@ object FaqData {
         "Saya lupa kata sandi." to "Di halaman masuk pilih Lupa kata sandi, lalu masukkan nama pengguna dan kode pemulihan yang diberikan saat mendaftar. Kode baru dibuat tiap dipakai. Tidak ada email, jadi simpan kodenya.",
         "Bagaimana membagikan post atau akun?" to "Setiap post dan akun punya alamat sendiri, misalnya hulhup.my.id/p/18 atau hulhup.my.id/u/nama. Tautan itu terbuka langsung di halaman yang dituju.",
         "Bagaimana menghapus notifikasi?" to "Di Notifikasi ketuk Pilih untuk memilih beberapa, atau Hapus semua.",
+        "Apakah ada iklan?" to "Saat ini belum. Bila nanti ada, iklan hanya di web, tidak di layar masuk atau pengaturan, dan memakai persetujuan di wilayah yang mewajibkannya. Lihat halaman Privasi.",
+        "Bagaimana menghubungi Hulhup?" to "Buka halaman Kontak. Untuk melaporkan konten atau pelanggaran hak cipta, gunakan menu Laporkan pada post, komentar, atau akun.",
     )
     val en: List<Pair<String, String>> = listOf(
         "What is Hulhup?" to "A home for voices and writing by Misyi. Tap Random to hear a short voice from someone else, or open Hups to browse posts, comments and replies.",
@@ -53,5 +55,7 @@ object FaqData {
         "I forgot my password." to "On the sign-in page choose Forgot password, then enter your username and the recovery code given at sign-up. A new code is issued each time. There is no email, so keep the code safe.",
         "How do I share a post or profile?" to "Every post and account has its own address, e.g. hulhup.my.id/p/18 or hulhup.my.id/u/name. The link opens straight to that page.",
         "How do I delete notifications?" to "In Notifications tap Select to choose several, or Delete all.",
+        "Are there ads?" to "Not right now. If there are later, they appear on the web only, not on the sign-in screen or settings, and use consent in regions that require it. See the Privacy page.",
+        "How do I contact Hulhup?" to "Open the Contact page. To report content or a copyright violation, use the Report menu on a post, comment or account.",
     )
 }

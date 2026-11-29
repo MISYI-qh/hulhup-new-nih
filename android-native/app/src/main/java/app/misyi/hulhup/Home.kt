@@ -202,6 +202,7 @@ val kBuild get() = BuildConfig.BUILD
                     item(Icons.Outlined.HelpOutline, "faq") { go("/faq") }
                     item(Icons.Rounded.Rule, "policy") { go("/policy") }
                     item(Icons.Outlined.Lock, "privacy") { go("/privacy") }
+                    item(Icons.Outlined.Info, "contact") { go("/contact") }
                     item(Icons.Rounded.Language, "website") { Plat.openExternal("https://hulhup.my.id") }
                 }
             }

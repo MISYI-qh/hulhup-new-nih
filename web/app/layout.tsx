@@ -6,6 +6,9 @@ import { DesktopRail } from '@/components/rail';
 import { Fresh } from '@/components/fresh';
 import { ORIGIN, API } from '@/lib/api';
 
+// ID penayang AdSense (ca-pub-...), diisi lewat env NEXT_PUBLIC_ADSENSE_PUB setelah akun disetujui
+const ADS = process.env.NEXT_PUBLIC_ADSENSE_PUB ?? '';
+
 export const metadata: Metadata = {
   metadataBase: new URL(ORIGIN),
   title: { default: 'Hulhup — ketuk, dengarkan suara acak', template: '%s · Hulhup' },
@@ -24,7 +27,7 @@ const NI = "try{if(sessionStorage.getItem('hi')||matchMedia('(prefers-reduced-mo
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" suppressHydrationWarning>
-      <head><style dangerouslySetInnerHTML={{ __html: CRIT }} /><script dangerouslySetInnerHTML={{ __html: NI }} />
+      <head>{ADS ? <meta name="google-adsense-account" content={ADS} /> : null}{ADS ? <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADS}`} crossOrigin="anonymous" /> : null}<style dangerouslySetInnerHTML={{ __html: CRIT }} /><script dangerouslySetInnerHTML={{ __html: NI }} />
         <link rel="preload" href="/fonts/outfit-700.woff2" as="font" type="font/woff2" crossOrigin="" /><link rel="preload" href="/fonts/outfit-400.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preconnect" href={API} crossOrigin="" /><link rel="dns-prefetch" href={API} /></head>
       <body>

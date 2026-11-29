@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const users = [...new Set(items.map((p) => p.owner))];
   const now = new Date();
   return [
-    ...['', '/hups', '/about', '/faq', '/policy', '/privacy'].map((p) => ({ url: ORIGIN + p, lastModified: now })),
+    ...['', '/hups', '/about', '/faq', '/policy', '/privacy', '/contact'].map((p) => ({ url: ORIGIN + p, lastModified: now })),
     ...items.map((p) => ({ url: `${ORIGIN}/p/${enc(p.id)}`, lastModified: new Date(p.created) })),
     ...users.map((u) => ({ url: `${ORIGIN}/@${u}`, lastModified: now })),
   ];
