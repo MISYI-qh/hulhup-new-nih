@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
     private var ready by mutableStateOf(false)
 
     override fun onCreate(b: Bundle?) {
+        HupsCache.m.clear(); HupsCache.seeds.clear() // aplikasi dibuka baru → urutan FYP baru
         val splash = installSplashScreen()
         super.onCreate(b)
         // Splash sistem polos (tanpa bingkai); logo penuh tampil lewat Intro Compose yang langsung menutupi layar.

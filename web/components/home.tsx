@@ -101,11 +101,11 @@ export function FilterChip() {
 
 export function HomeScreen({ mode0 = 0 }: { mode0?: 0 | 1 }) {
   const s = useStore(); const n = useNav();
-  const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 ? 1 : store.homeMode); const busy = useRef(false);
+  const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 ? 1 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
   useEffect(() => { if (s.ready && !s.online && mode === 1) setMode(0); }, [s.online, s.ready]);
-  const setTab = (i: number) => { if (i === 1 && !s.needNet()) return; if (mode !== i) { setMode(i); s.homeMode = i; history.replaceState(null, '', i === 1 ? '/hups' : '/'); } };
+  const setTab = (i: number) => { if (i === 1 && !s.needNet()) return; if (mode !== i) { setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;

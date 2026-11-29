@@ -55,6 +55,7 @@ object Store {
     @set:JvmName("rawRate") var rate = 1.0f
     @set:JvmName("rawBgmMuted") var bgmMuted = false; var bgmKey: Int? = null
     var homeMode = 0
+    var hupsTick by mutableIntStateOf(0)
     /** Warna centang dari server: username -> purple|blue|orange. */
     var badges: Map<String, String> = emptyMap()
     var updateReady by mutableStateOf(false)

@@ -13,6 +13,9 @@ import { sheet } from './ui';
 const pinCache = new Map<string, A[]>();
 const feedCache = new Map<string, { items: A[]; next: number; y: number; t: number }>();
 const seedCache = new Map<string, string>();
+// Cadangan hanya dipakai saat kembali lewat tombol back (halaman sebelumnya masih ada); masuk baru → urutan baru.
+let backAt = 0;
+if (typeof window !== 'undefined') addEventListener('popstate', () => { backAt = Date.now(); });
 export function HupsFeed({ filter, base = '/hups', header }: { filter: string; base?: string; header?: React.ReactNode }) {
   const s = useStore();
   const [items, setItems] = useState<A[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null);
@@ -31,7 +34,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
   useEffect(() => {
     alive.current = true;
     const c = feedCache.get(ck);
-    if (c && Date.now() - c.t < 90000 && c.items.length) {
+    if (c && Date.now() - backAt < 3000 && c.items.length) {
       setItems(c.items); next.current = c.next; setLoading(false);
       const go = () => window.scrollTo(0, c.y); setTimeout(go, 0); setTimeout(go, 120); setTimeout(go, 400);
     } else { setLoading(true); load(); }
@@ -40,6 +43,8 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
     addEventListener('scroll', onScroll, { passive: true });
     return () => { removeEventListener('scroll', onScroll); if (itemsRef.current.length) feedCache.set(ck, { items: itemsRef.current, next: next.current, y, t: Date.now() }); alive.current = false; store.leave(scope.current); store.leaveBgm(scope.current); };
   }, [load]);
+
+  useEffect(() => { const h = () => { if (loading) return; window.scrollTo({ top: 0 }); load(); }; addEventListener('hups-reload', h); return () => removeEventListener('hups-reload', h); }, [load, loading]);
 
   const silent = useCallback(async () => {
     if (document.visibilityState !== 'visible' || loading || busy.current || more.current) return;

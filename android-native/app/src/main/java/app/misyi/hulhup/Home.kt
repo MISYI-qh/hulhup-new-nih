@@ -50,6 +50,7 @@ val kBuild get() = BuildConfig.BUILD
 @Composable fun HomePage(mode0: Int? = null) {
     val s = Store; val sc = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
+    var lastHupsTap by remember { mutableLongStateOf(0L) }
     var mode by remember { mutableIntStateOf(if (s.online) (mode0 ?: s.homeMode) else 0) }
     @Suppress("UNUSED_EXPRESSION") s.rev
     LaunchedEffect(mode) { s.homeMode = mode }
@@ -134,7 +135,7 @@ val kBuild get() = BuildConfig.BUILD
                         if (i == 1 && s.me?.username == "hulhup") Tap(onTap = { go("/admin") }) { Box(Modifier.height(44.dp).width(46.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shield, null, Modifier.size(21.dp), tint = sub()) } }
                         val on = mode == i
                         val bg by animateColorAsState(if (on) ink() else Color.Transparent, tween(260), label = "seg")
-                        Tap(Modifier.weight(1f), .97f, onTap = { if (i == 1 && !s.needNet()) return@Tap; if (mode != i) mode = i }) {
+                        Tap(Modifier.weight(1f), .97f, onTap = { if (i == 1 && !s.needNet()) return@Tap; if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n } }) {
                             Row(Modifier.fillMaxWidth().height(44.dp).background(bg, RoundedCornerShape(22.dp)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                                 HIcon(k, size = 19.dp, color = if (on) bgOf() else sub()); Spacer(Modifier.width(8.dp))
                                 HText(label, 14f, FontWeight.ExtraBold, if (on) bgOf() else sub())
