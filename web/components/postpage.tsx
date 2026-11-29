@@ -10,7 +10,7 @@ import { A, ApiErr, Api, store, useStore } from '@/lib/store';
 import { mp4Meta, packMeta, prepImage, prepVideo } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
 import { kindOfUrl } from '@/lib/links';
-import { ExpiryEditor, PollEditor, expMs, newExp, newPoll, pollError, leftText, ExpiryChip, PollView, PinTag, type ExpDraft, type PollDraft } from './pollx';
+import { ExpiryEditor, fmtWhen, PollEditor, expMs, newExp, newPoll, pollError, leftText, ExpiryChip, PollView, PinTag, type ExpDraft, type PollDraft } from './pollx';
 
 // ---------- kolom media (hanya URL yang disimpan) ----------
 function MediaEditor({ items, set }: { items: string[]; set: (v: string[]) => void }) {
@@ -209,7 +209,7 @@ function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: R
 export function ComposeScreen() {
   const s = useStore(); const n = useNav();
   const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
-  const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [expOpen, setExpOpen] = useState(false);
+  const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [sch, setSch] = useState<ExpDraft>(newExp()), [schOpen, setSchOpen] = useState(false), [expOpen, setExpOpen] = useState(false);
   useEffect(() => { try { const u = new URLSearchParams(location.search).get('quote'); if (u && quoteRef(u)) setCq(u); } catch {} }, []);
   const onText = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setText(r.text); return; } } setText(v); };
   const [rand, setRand] = useState('public'), [picked, setPicked] = useState<Record<string, any>>({}); const au = useRef<HTMLAudioElement | null>(null);
@@ -242,15 +242,16 @@ export function ComposeScreen() {
     if (poll && pollError(poll)) { toast(s.t('poll_need'), { bad: true }); return; }
     if (poll && poll.ends.custom && !expMs(poll.ends)) { toast(s.t('exp_bad'), { bad: true }); return; }
     const em = expMs(exp); if (exp.custom && !em) { toast(s.t('exp_bad'), { bad: true }); setExpOpen(true); return; }
+    const sm = expMs(sch); if (sch.custom && (!sm || sm < 60000)) { toast(s.t('sched_bad'), { bad: true }); setSchOpen(true); return; }
     if (audSplit(rand).includes('accounts') && !Object.keys(picked).length) { toast(s.t('e_need_accounts'), { bad: true }); return; }
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
-      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(em ? { expires_in: em } : {}) });
+      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(em ? { expires_in: em } : {}), ...(sm ? { publish_in: sm } : {}) });
       id = Number(j.id);
       if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, clip.blob, 'application/octet-stream');
       else if (pm) await Api.send(`/posts/${id}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream');
-      toast(s.t('posted')); n.back();
+      toast(s.t(sm ? 'sched_ok' : 'posted')); n.back();
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
   };
   const hasAcc = audSplit(rand).includes('accounts');
@@ -278,12 +279,14 @@ export function ComposeScreen() {
         </div>}</div> : null}
     {poll ? <PollEditor v={poll} set={setPoll} onClose={() => setPoll(null)} /> : null}
     {expOpen ? <ExpiryEditor v={exp} set={setExp} onClose={() => setExpOpen(false)} /> : exp.custom && expMs(exp) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setExpOpen(true)}><Icon n="schedule_rounded" size={14} />{s.t('exp_set').replace('{t}', leftText(expMs(exp)!))}</button> : null}
+    {schOpen ? <ExpiryEditor kind="sched" v={sch} set={setSch} onClose={() => setSchOpen(false)} /> : sch.custom && expMs(sch) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setSchOpen(true)}><Icon n="event_rounded" size={14} />{s.t('sched_at').replace('{w}', fmtWhen(Date.now() + expMs(sch)!, s.lang))}</button> : null}
     {linkOpen || media.length ? <MediaEditor items={media} set={(v) => { setMedia(v); if (!v.length) setLinkOpen(false); }} /> : null}
     <div className="cp-tools">
       {tool('mic_rounded', s.t('cp_voice'), !!clip, add, !!pm)}
       {tool('image_outlined', s.t('cp_media'), mediaOpen || !!pm, () => setMediaOpen((v) => !v), !!clip)}
       {tool('poll_rounded', s.t('poll'), !!poll, () => setPoll((p) => (p ? null : newPoll())))}
       {tool('schedule_rounded', s.t('cp_time'), expOpen || (exp.custom && !!expMs(exp)), () => setExpOpen((v) => !v))}
+      {tool('event_rounded', s.t('cp_sched'), schOpen || (sch.custom && !!expMs(sch)), () => setSchOpen((v) => !v))}
       {tool('link_rounded', s.t('cp_link'), linkOpen || media.length > 0, () => setLinkOpen((v) => !v))}
     </div>
     <div className="cp-sec">

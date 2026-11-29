@@ -1440,8 +1440,8 @@
 "Add"
 ],
 "media_url_ph": [
-"Tempel link foto, video, atau audio",
-"Paste a photo, video, or audio link"
+"Tempel URL media",
+"Paste a media URL"
 ],
 "media_bad": [
 "Link harus diawali http:// atau https://",
@@ -1954,5 +1954,85 @@
 "contact_t": [
 "Hubungi Hulhup\n\nHulhup adalah produk dari Misyi.\n\nPertanyaan, saran, atau bantuan akun: kirim pesan ke akun resmi @hulhup di Hulhup (hulhup.my.id/u/hulhup).\n\nMelaporkan konten, akun, atau pelanggaran hak cipta: buka menu pada post, komentar, atau profil lalu pilih Laporkan. Laporan ditinjau manual oleh tim kami.\n\nPermintaan penghapusan data: kamu bisa menghapus post, komentar, atau akunmu sendiri kapan saja di aplikasi. Bila butuh bantuan, hubungi akun @hulhup.\n\nKebijakan: hulhup.my.id/policy. Privasi dan iklan: hulhup.my.id/privacy.",
 "Contact Hulhup\n\nHulhup is a product of Misyi.\n\nQuestions, suggestions, or account help: send a message to the official @hulhup account on Hulhup (hulhup.my.id/u/hulhup).\n\nReporting content, accounts, or copyright violations: open the menu on a post, comment or profile and choose Report. Reports are reviewed manually by our team.\n\nData deletion requests: you can delete your own posts, comments or account at any time in the app. If you need help, contact the @hulhup account.\n\nPolicy: hulhup.my.id/policy. Privacy and ads: hulhup.my.id/privacy."
+],
+"sched": [
+"Waktu tayang",
+"Publish time"
+],
+"sched_normal": [
+"Sekarang",
+"Now"
+],
+"sched_custom": [
+"Jadwalkan",
+"Schedule"
+],
+"sched_normal_d": [
+"Post langsung tayang setelah dikirim.",
+"The post goes live right after you send it."
+],
+"sched_custom_d": [
+"Post disembunyikan sampai waktunya, lalu tayang otomatis. Masa aktif dan voting dihitung sejak tayang.",
+"The post stays hidden until then, then goes live automatically. Lifetime and polls count from when it goes live."
+],
+"sched_at": [
+"Tayang {w}",
+"Goes live {w}"
+],
+"sched_bad": [
+"Isi waktu tayang, minimal 1 menit.",
+"Set a publish time of at least 1 minute."
+],
+"sched_ok": [
+"Post dijadwalkan",
+"Post scheduled"
+],
+"cp_sched": [
+"Jadwal tayang",
+"Schedule"
+],
+"sched_wait": [
+"Menunggu",
+"Waiting"
+],
+"sched_wait_d": [
+"Post yang menunggu waktu tayang",
+"Posts waiting to go live"
+],
+"sched_none": [
+"Tidak ada post yang menunggu.",
+"No posts are waiting."
+],
+"sched_now_btn": [
+"Tayang sekarang",
+"Publish now"
+],
+"sched_in": [
+"Tayang dalam {t}",
+"Goes live in {t}"
+],
+"sched_del_q": [
+"Hapus post yang dijadwalkan ini?",
+"Delete this scheduled post?"
+],
+"sched_n": [
+"{n} menunggu",
+"{n} waiting"
+],
+"n_posted": [
+"Post terjadwalmu sudah tayang{r}",
+"Your scheduled post is now live{r}"
+],
+"u_day": [
+"hari",
+"days"
+],
+"u_hour": [
+"jam",
+"hours"
+],
+"u_min": [
+"menit",
+"min"
 ]
 }

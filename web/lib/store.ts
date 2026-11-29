@@ -231,7 +231,7 @@ export class Store {
       case 'rel_req': return this.t('n_rel_req').replace('{r}', this.relName(extra)); case 'rel_ok': return this.t('n_rel_ok').replace('{r}', this.relName(extra));
       case 'phipop_code': return this.t('n_phipop_code').replace('{c}', extra);
       case 'takedown_post': return this.t('n_td_post').replace('{r}', extra); case 'takedown_comment': return this.t('n_td_comment').replace('{r}', extra);
-      case 'expiring': return this.t('n_expiring').replace('{r}', extra ? `: ${extra}` : ''); case 'expired': return this.t('n_expired').replace('{r}', extra ? `: ${extra}` : '');
+      case 'expiring': return this.t('n_expiring').replace('{r}', extra ? `: ${extra}` : ''); case 'expired': return this.t('n_expired').replace('{r}', extra ? `: ${extra}` : ''); case 'posted': return this.t('n_posted').replace('{r}', extra ? `: ${extra}` : '');
       default: return this.t('n_follow');
     }
   }

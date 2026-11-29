@@ -538,3 +538,29 @@ test('voting, masa aktif, dan pin admin', async () => {
   const ns = (await call('GET', '/notifications', { token: a })).items.map((n) => n.type);
   assert.ok(ns.includes('expired'));
 });
+
+test('jadwal tayang: tersembunyi sampai waktunya, lalu muncul', async () => {
+  const { q } = await import('../lib/db.js');
+  const a = await reg('jdwa'), b = await reg('jdwb');
+  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'cepat', publish_in: 1000 } })).status ?? 400, 400); // minimal 1 menit
+  const p = await call('POST', '/posts', { token: a, body: { text: 'nanti ya jadwalku', publish_in: 3600000, expires_in: 7200000 } });
+  assert.ok(p.id);
+  const feed = async (t) => (await call('GET', '/hups?f=public', { token: t })).items.map((x) => x.id);
+  assert.ok(!(await feed(b)).includes(p.id));
+  assert.equal((await call('GET', `/u/jdwa`, { token: b })).audios ?? 0, 0);
+  const sc = (await call('GET', '/me/scheduled', { token: a })).items;
+  assert.equal(sc.length, 1); assert.ok(sc[0].sched_at > Date.now());
+  assert.equal((await call('GET', '/me/scheduled', { token: b })).items.length, 0);
+  // belum waktunya: sweep tidak menayangkan
+  await call('GET', '/cron/sweep');
+  assert.ok(!(await feed(b)).includes(p.id));
+  // waktunya tiba
+  await q('update audios set sched_at=$2 where id=$1', [p.id, Date.now() - 1]);
+  await call('GET', '/cron/sweep');
+  assert.ok((await feed(b)).includes(p.id));
+  assert.equal((await call('GET', '/me/scheduled', { token: a })).items.length, 0);
+  // tayang sekarang
+  const p2 = await call('POST', '/posts', { token: a, body: { text: 'tayang sekarang', publish_in: 3600000 } });
+  await call('POST', `/posts/${p2.id}/publish-now`, { token: a });
+  assert.ok((await feed(b)).includes(p2.id));
+});

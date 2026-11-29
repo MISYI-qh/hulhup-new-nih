@@ -72,6 +72,7 @@ fun pageFor(name: String): Screen? {
         "login" -> Screen("/login") { AuthPage() }
         "recover" -> Screen("/recover") { RecoverPage() }
         "faq" -> Screen("/faq") { FaqPage() }
+        "scheduled" -> Screen("/scheduled") { ScheduledPage() }
         "sent" -> Screen(if (seg.size > 1) "/sent/${seg[1]}" else "/sent") { SentPage(seg.getOrNull(1)) }
         "about" -> Screen("/about") { TextPage(s.t("about"), s.t("about_t")) }
         "policy" -> Screen("/policy") { TextPage(s.t("policy"), s.t("policy_t")) }

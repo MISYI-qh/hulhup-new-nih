@@ -273,7 +273,7 @@ import org.json.JSONObject
     LaunchedEffect(Unit) { if (Store.me != null) try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {} }
     var aiV by remember { mutableStateOf(true) }; var aiC by remember { mutableStateOf(true) }
     var mediaOpen by remember { mutableStateOf(false) }; var linkOpen by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
-    var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; var expOpen by remember { mutableStateOf(false) }
+    var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { Store.stop() } }
 
     suspend fun add() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c; playing = false; mediaOpen = false }
@@ -295,6 +295,7 @@ import org.json.JSONObject
         if (pd != null && pd.bad()) { toast(s.t("poll_need"), true); return }
         if (pd != null && pd.ends.custom && pd.ends.ms() <= 0) { toast(s.t("exp_bad"), true); return }
         if (exp.custom && exp.ms() <= 0) { toast(s.t("exp_bad"), true); expOpen = true; return }
+        if (sch.custom && sch.ms() < 60000) { toast(s.t("sched_bad"), true); schOpen = true; return }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
         busy = true
         var id: Int? = null
@@ -305,10 +306,11 @@ import org.json.JSONObject
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
             if (exp.custom && exp.ms() > 0) b.put("expires_in", exp.ms())
+            if (sch.custom && sch.ms() > 0) b.put("publish_in", sch.ms())
             val j = Api.req("POST", "/posts", b); id = j.optInt("id")
             if (c != null) Api.multi("/posts/$id/audio", c.bytes, mapOf("secs" to "${c.secs}"))
             if (mc != null) Api.multi("/posts/$id/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
-            Nav.back(); toast(s.t("posted"))
+            Nav.back(); toast(s.t(if (sch.custom) "sched_ok" else "posted"))
         } catch (e: Exception) {
             if (id != null) { try { Api.req("DELETE", "/audios/$id") } catch (_: Exception) {} }
             toast(s.err(e), true); busy = false
@@ -358,6 +360,8 @@ import org.json.JSONObject
             if (mclip != null) Box(Modifier.padding(top = 12.dp)) { MediaPickRow(mclip, prep, slot, { }) { mclip = null } }
             if (mediaOpen && mclip == null && clip == null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(null, prep, slot, { k -> sc.launch { pickMedia(k) } }) { } }
             poll?.let { PollEditor(it) { poll = null } }
+            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true)
+            else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenText(System.currentTimeMillis() + sch.ms())), 12f, FontWeight.Bold, sub()) } }
             if (expOpen) ExpiryEditor(exp) { expOpen = false }
             else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)
@@ -365,6 +369,7 @@ import org.json.JSONObject
                 ToolBtn(Icons.Rounded.Mic, clip != null, mclip == null) { sc.launch { add() } }
                 ToolBtn(Icons.Rounded.Image, mediaOpen || mclip != null, clip == null) { mediaOpen = !mediaOpen }
                 ToolBtn(Icons.Rounded.Poll, poll != null) { poll = if (poll == null) PollDraft() else null }
+                ToolBtn(Icons.Rounded.Event, schOpen || (sch.custom && sch.ms() > 0)) { schOpen = !schOpen }
                 ToolBtn(Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0)) { expOpen = !expOpen }
                 ToolBtn(Icons.Rounded.Link, linkOpen || media.isNotEmpty()) { linkOpen = !linkOpen }
             }

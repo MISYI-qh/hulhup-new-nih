@@ -127,15 +127,19 @@ function DurPick({ v, set }: { v: ExpDraft; set: (e: ExpDraft) => void }) {
       <div className="cx-sub" style={{ marginTop: 8, color: ms ? 'var(--sub)' : 'var(--heart)' }}>{ms ? s.t('exp_set').replace('{t}', leftText(ms)) : s.t('exp_bad')}</div>
   </>;
 }
-export function ExpiryEditor({ v, set, onClose }: { v: ExpDraft; set: (e: ExpDraft) => void; onClose: () => void }) {
+export const fmtWhen = (ms: number, lang: string) => new Date(ms).toLocaleString(lang === 'en' ? 'en-US' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Editor masa aktif (kind kosong) atau waktu tayang terjadwal (kind = 'sched'): sama-sama Sekarang/Biasa vs Custom dengan pilihan durasi. */
+export function ExpiryEditor({ v, set, onClose, kind }: { v: ExpDraft; set: (e: ExpDraft) => void; onClose: () => void; kind?: 'sched' }) {
   const s = useStore();
-  const ms = expMs(v);
+  const ms = expMs(v), k = kind === 'sched' ? 'sched' : 'exp';
   return <div className="cx">
-    <div className="cx-h"><Icon n="schedule_rounded" size={19} /><b>{s.t('exp')}</b><span style={{ flex: 1 }} />
+    <div className="cx-h"><Icon n={k === 'sched' ? 'event_rounded' : 'schedule_rounded'} size={19} /><b>{s.t(k)}</b><span style={{ flex: 1 }} />
       <button className="tap cx-x" aria-label="Tutup" onClick={onClose}><Icon n="close_rounded" size={18} /></button></div>
-    <div className="seg" role="tablist" style={{ marginBottom: 10 }}>{([[false, s.t('exp_normal')], [true, s.t('exp_custom')]] as const).map(([k, l]) => <b key={String(k)} role="tab" aria-selected={v.custom === k} className={v.custom === k ? 'on' : ''} onClick={() => set({ ...v, custom: k })}>{l}</b>)}</div>
-    <div className="cx-sub" style={{ marginBottom: v.custom ? 12 : 0 }}>{v.custom ? s.t('exp_custom_d') : s.t('exp_normal_d')}</div>
+    <div className="seg" role="tablist" style={{ marginBottom: 10 }}>{([[false, s.t(`${k}_normal`)], [true, s.t(`${k}_custom`)]] as const).map(([c, l]) => <b key={String(c)} role="tab" aria-selected={v.custom === c} className={v.custom === c ? 'on' : ''} onClick={() => set({ ...v, custom: c })}>{l}</b>)}</div>
+    <div className="cx-sub" style={{ marginBottom: v.custom ? 12 : 0 }}>{v.custom ? s.t(`${k}_custom_d`) : s.t(`${k}_normal_d`)}</div>
     {v.custom ? <DurPick v={v} set={set} /> : null}
+    {k === 'sched' && v.custom && ms ? <div className="cx-sub" style={{ marginTop: 10, fontWeight: 700 }}>{s.t('sched_at').replace('{w}', fmtWhen(Date.now() + ms, s.lang))}</div> : null}
   </div>;
 }
 

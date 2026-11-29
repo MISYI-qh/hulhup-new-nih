@@ -7,6 +7,7 @@ import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Seg, confirmDlg, sheet, toast } from './ui';
 import { audIcon, audText, AudChip } from './aud';
 import { Avatar, MentionText, Verified } from './rich';
+import { fmtWhen } from './pollx';
 import { PostCard, FileBar, savePost, likeAudio, toggleOfflinePost, TimeText } from './post';
 import { postCode } from '@/lib/links';
 import { reportSheet } from './aud';
@@ -210,9 +211,28 @@ export function SentScreen({ to }: { to?: string }) {
   useEffect(() => { (async () => { try { if (!to) setPeople((await Api.req('GET', '/me/sent')).people); else setPosts(((await Api.req('GET', `/me/sent?to=${encodeURIComponent(to)}`)).audios as any[]).map((e) => new A(e))); } catch (e) { setErr(store.err(e)); } setOk(true); })(); return () => store.leave(scope.current); }, [to]);
   if (!s.me && s.ready) return <Screen title={s.t('sent_title')}><NeedLogin /></Screen>;
   return <Screen title={to ? `${s.t('sent_title')} · ${to}` : s.t('sent_title')}>{err ? <Empty icon="cloud_off_rounded" text={err} /> : !ok ? <Loader /> : !to
-    ? (!people!.length ? <Empty icon="send_outlined" text={s.t('sent_none')} /> : <div className="pad" style={{ paddingBottom: 40 }}><div style={{ color: 'var(--sub)', fontSize: 13, margin: '0 0 10px 6px' }}>{s.t('sent_hint')}</div>
-      {people!.map((u) => <Link key={u.username} href={`/sent/${u.username}`} className="urow tap" style={{ padding: '10px 16px 10px 12px' }}><Avatar url={u.avatar} name={`${u.name}`} size={44} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 15.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</div><div style={{ color: 'var(--sub)', fontSize: 13 }}>{s.t('sent_n').replace('{n}', `${u.n}`)}</div></div><Icon n="chevron_right_rounded" color="var(--sub)" /></Link>)}</div>)
+    ? <><Link href="/scheduled" className="urow tap" style={{ margin: '4px 20px 6px', padding: '12px 14px', background: 'var(--soft)', borderRadius: 18, gap: 12 }}><Icon n="event_rounded" size={24} /><div style={{ flex: 1, fontWeight: 700 }}>{s.t('sched_wait')}<div style={{ color: 'var(--sub)', fontSize: 12, fontWeight: 500 }}>{s.t('sched_wait_d')}</div></div><Icon n="chevron_right_rounded" color="var(--sub)" /></Link>
+      {(!people!.length ? <Empty icon="send_outlined" text={s.t('sent_none')} /> : <div className="pad" style={{ paddingBottom: 40 }}><div style={{ color: 'var(--sub)', fontSize: 13, margin: '0 0 10px 6px' }}>{s.t('sent_hint')}</div>
+      {people!.map((u) => <Link key={u.username} href={`/sent/${u.username}`} className="urow tap" style={{ padding: '10px 16px 10px 12px' }}><Avatar url={u.avatar} name={`${u.name}`} size={44} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 15.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</div><div style={{ color: 'var(--sub)', fontSize: 13 }}>{s.t('sent_n').replace('{n}', `${u.n}`)}</div></div><Icon n="chevron_right_rounded" color="var(--sub)" /></Link>)}</div>)}</>
     : (!posts.length ? <Empty icon="send_outlined" text={s.t('sent_none')} /> : <div className="pad" style={{ paddingBottom: 40 }}>{posts.map((a) => <PostCard key={a.id} a={a} scope={scope.current} />)}</div>)}</Screen>;
+}
+
+// ---------- menunggu tayang ----------
+export function ScheduledScreen() {
+  const s = useStore(); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [tick, setTick] = useState(0);
+  const load = () => Api.req('GET', '/me/scheduled').then((j) => setItems(j.items)).catch((e) => setErr(store.err(e)));
+  useEffect(() => { load(); const t = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
+  const left = (ms: number) => { const m = Math.max(1, Math.ceil((ms - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} ${s.t('u_day')}` : m >= 60 ? `${Math.floor(m / 60)} ${s.t('u_hour')}` : `${m} ${s.t('u_min')}`; };
+  if (!s.me && s.ready) return <Screen title={s.t('sched_wait')}><NeedLogin /></Screen>;
+  return <Screen title={s.t('sched_wait')}>{err ? <Empty icon="cloud_off_rounded" text={err} /> : !items ? <Loader /> : !items.length ? <Empty icon="event_rounded" text={s.t('sched_none')} /> : <div className="pad" style={{ paddingBottom: 40 }}>
+    {items.map((e) => <div key={e.id} style={{ background: 'var(--soft)', borderRadius: 20, padding: 14, marginBottom: 12 }}>
+      <div className="row2" style={{ gap: 8, color: 'var(--sub)', fontSize: 13, fontWeight: 700, marginBottom: 8 }}><Icon n="event_rounded" size={18} /><span style={{ flex: 1 }}>{s.t('sched_at').replace('{w}', fmtWhen(e.sched_at, s.lang))}</span><span>{s.t('sched_in').replace('{t}', left(e.sched_at))}</span></div>
+      <div style={{ fontSize: 15, lineHeight: 1.45, wordBreak: 'break-word', maxHeight: 96, overflow: 'hidden' }}>{e.text || e.desc || (e.files?.length ? `📎 ${e.files.length}` : '')}</div>
+      <div className="row2" style={{ gap: 10, marginTop: 12 }}>
+        <PBtn onClick={async () => { try { await Api.req('POST', `/posts/${e.id}/publish-now`); toast(s.t('posted')); load(); } catch (x) { toast(s.err(x), { bad: true }); } }}>{s.t('sched_now_btn')}</PBtn>
+        <button className="tap" style={{ padding: '10px 14px', fontWeight: 700, color: 'var(--heart)' }} onClick={async () => { if (await confirmDlg(s.t('delete'), s.t('sched_del_q'), s.t('delete'), true)) { try { await Api.req('DELETE', `/audios/${e.id}`); load(); } catch (x) { toast(s.err(x), { bad: true }); } } }}>{s.t('delete')}</button>
+      </div></div>)}
+  </div>}</Screen>;
 }
 
 // ---------- cari ----------

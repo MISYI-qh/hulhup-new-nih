@@ -236,7 +236,15 @@ suspend fun newRecovery() {
             when {
                 error != null -> Empty(Icons.Rounded.CloudOff, error!!)
                 p == null -> Loader("post")
-                to == null -> if (p.isEmpty()) Empty(Icons.Outlined.Send, s.t("sent_none")) else Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
+                to == null -> Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
+                    Tap(Modifier.fillMaxWidth(), .98f, onTap = { go("/scheduled") }) {
+                        Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Event, null, Modifier.size(26.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) { HText(s.t("sched_wait"), 15.5f, FontWeight.ExtraBold); HText(s.t("sched_wait_d"), 13f, color = sub()) }
+                            Icon(Icons.Rounded.ChevronRight, null, tint = sub())
+                        }
+                    }
+                    if (p.isEmpty()) Empty(Icons.Outlined.Send, s.t("sent_none")) else {
                     HText(s.t("sent_hint"), 13f, color = sub(), modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
                     p.forEachIndexed { i, u ->
                         In(i) {
@@ -250,8 +258,41 @@ suspend fun newRecovery() {
                         }
                     }
                 }
+                }
                 posts.isEmpty() -> Empty(Icons.Outlined.Send, s.t("sent_none"))
                 else -> LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) { itemsIndexed(posts, key = { _, a -> a.id }) { _, a -> PostCard(a, scope = owner) } }
+            }
+        }
+    }
+}
+
+@Composable fun ScheduledPage() {
+    val s = Store; var items by remember { mutableStateOf<List<JSONObject>?>(null) }; var error by remember { mutableStateOf<String?>(null) }; val sc = rememberCoroutineScope()
+    suspend fun load() { try { items = Api.req("GET", "/me/scheduled").users("items") } catch (e: Exception) { error = s.err(e) } }
+    LaunchedEffect(Unit) { load() }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(back = true, title = s.t("sched_wait"))
+        Box(Modifier.weight(1f)) {
+            val l = items
+            when {
+                error != null -> Empty(Icons.Rounded.CloudOff, error!!)
+                l == null -> Loader("post")
+                l.isEmpty() -> Empty(Icons.Rounded.Event, s.t("sched_none"))
+                else -> LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) { itemsIndexed(l, key = { _, e -> e.optInt("id") }) { _, e ->
+                    val at = e.optLong("sched_at"); val id = e.optInt("id")
+                    Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Event, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
+                            HText(s.t("sched_at").replace("{w}", whenText(at)), 13f, FontWeight.Bold, sub(), modifier = Modifier.weight(1f))
+                            HText(s.t("sched_in").replace("{t}", leftText((at - System.currentTimeMillis()).coerceAtLeast(60000))), 12.5f, FontWeight.Bold, sub())
+                        }
+                        HText(e.strN("text") ?: e.optString("desc"), 15f, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+                        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            PBtn(s.t("sched_now_btn"), { sc.launch { try { Api.req("POST", "/posts/$id/publish-now"); toast(s.t("posted")); load() } catch (x: Exception) { toast(s.err(x), true) } } })
+                            Tap(onTap = { sc.launch { if (confirm(s.t("delete"), s.t("sched_del_q"), s.t("delete"), true)) { try { Api.req("DELETE", "/audios/$id"); load() } catch (x: Exception) { toast(s.err(x), true) } } } }) { HText(s.t("delete"), 14.5f, FontWeight.Bold, Color(0xFFE0524A), modifier = Modifier.padding(12.dp, 10.dp)) }
+                        }
+                    }
+                } }
             }
         }
     }

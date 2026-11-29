@@ -212,17 +212,18 @@ class ExpDraft {
     var custom by mutableStateOf(false); var n by mutableStateOf("1"); var unit by mutableStateOf("day")
     fun ms(): Long { if (!custom) return 0; val v = n.replace(',', '.').toDoubleOrNull() ?: return 0; if (v <= 0) return 0; return (v * when (unit) { "min" -> 60000.0; "hour" -> 3600000.0; else -> 86400000.0 }).toLong() }
 }
-@Composable fun ExpiryEditor(d: ExpDraft, onClose: () -> Unit) {
-    val s = Store; val ms = d.ms()
+fun whenText(at: Long): String = java.text.SimpleDateFormat("EEE, d MMM HH:mm", if (Store.lang == "en") java.util.Locale.US else java.util.Locale("id", "ID")).format(java.util.Date(at))
+@Composable fun ExpiryEditor(d: ExpDraft, onClose: () -> Unit, sched: Boolean = false) {
+    val s = Store; val ms = d.ms(); val k = if (sched) "sched" else "exp"
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp)) {
-        XHead(Icons.Rounded.Schedule, s.t("exp"), onClose)
-        SegRow(listOf("0" to s.t("exp_normal"), "1" to s.t("exp_custom")), if (d.custom) "1" else "0") { d.custom = it == "1" }
-        HText(if (d.custom) s.t("exp_custom_d") else s.t("exp_normal_d"), 12.5f, color = sub(), modifier = Modifier.padding(top = 10.dp), lh = 17f)
-        if (d.custom) DurPick(d)
+        XHead(if (sched) Icons.Rounded.Event else Icons.Rounded.Schedule, s.t(k), onClose)
+        SegRow(listOf("0" to s.t("${k}_normal"), "1" to s.t("${k}_custom")), if (d.custom) "1" else "0") { d.custom = it == "1" }
+        HText(if (d.custom) s.t("${k}_custom_d") else s.t("${k}_normal_d"), 12.5f, color = sub(), modifier = Modifier.padding(top = 10.dp), lh = 17f)
+        if (d.custom) DurPick(d, if (sched) "sched_at" else null)
     }
 }
 
-@Composable fun DurPick(d: ExpDraft) {
+@Composable fun DurPick(d: ExpDraft, whenKey: String? = null) {
     val s = Store; val ms = d.ms()
     Column {
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -235,7 +236,7 @@ class ExpDraft {
                 XField(d.n, { d.n = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(7) }, "1", Modifier.width(88.dp), bold = true, kb = KeyboardType.Decimal)
                 Box(Modifier.weight(1f)) { SegRow(listOf("min" to s.t("exp_min"), "hour" to s.t("exp_hour"), "day" to s.t("exp_day")), d.unit, 46) { d.unit = it } }
             }
-            HText(if (ms > 0) s.t("exp_set").replace("{t}", leftText(ms)) else s.t("exp_bad"), 12.5f, color = if (ms > 0) sub() else Color(0xFFE0524A), modifier = Modifier.padding(top = 8.dp))
+            HText(if (ms > 0) (if (whenKey != null) s.t(whenKey).replace("{w}", whenText(System.currentTimeMillis() + ms)) else s.t("exp_set").replace("{t}", leftText(ms))) else s.t(if (whenKey != null) "sched_bad" else "exp_bad"), 12.5f, color = if (ms > 0) sub() else Color(0xFFE0524A), modifier = Modifier.padding(top = 8.dp))
     }
 }
 
