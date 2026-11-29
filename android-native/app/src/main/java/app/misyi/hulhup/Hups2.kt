@@ -204,7 +204,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun HupsFeed(filter: String) {
     val s = Store; val sc = rememberCoroutineScope()
-    val cached = remember(filter) { HupsCache.m[filter]?.takeIf { System.currentTimeMillis() - it.at < 15 * 60 * 1000L } }
+    val cached = remember(filter) { HupsCache.m[filter]?.takeIf { System.currentTimeMillis() - it.at < 90 * 1000L } }
     val items = remember { mutableStateListOf<A>().also { l -> cached?.let { l.addAll(it.items) } } }
     val pins = remember { mutableStateListOf<A>() }
     var loading by remember { mutableStateOf(cached == null) }

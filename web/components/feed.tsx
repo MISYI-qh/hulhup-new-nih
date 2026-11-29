@@ -31,7 +31,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
   useEffect(() => {
     alive.current = true;
     const c = feedCache.get(ck);
-    if (c && Date.now() - c.t < 15 * 60000 && c.items.length) {
+    if (c && Date.now() - c.t < 90000 && c.items.length) {
       setItems(c.items); next.current = c.next; setLoading(false);
       const go = () => window.scrollTo(0, c.y); setTimeout(go, 0); setTimeout(go, 120); setTimeout(go, 400);
     } else { setLoading(true); load(); }

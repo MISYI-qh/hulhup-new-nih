@@ -636,6 +636,12 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
   return { ok: true };
 });
 
+// Menyorot, berkomentar, atau menyimpan berarti sudah melihat: hitung 1 kali per akun (dan jangan pernah ada sorot > dilihat).
+async function markViewed(t, postId, userId) {
+  const r = await t.query('insert into post_views(post_id, user_id) values ($1,$2) on conflict do nothing', [postId, userId]);
+  if (r.rowCount) await t.query('update audios set views=views+1 where id=$1', [postId]);
+}
+
 // Putar / lihat: hanya akun masuk, dan tiap akun dihitung 1 kali per post (ulang berapa kali pun tidak menambah).
 for (const [kind, table, col] of [['play', 'post_plays', 'plays'], ['view', 'post_views', 'views']]) {
   route('POST', new RegExp(`^\\/audios\\/(\\d+)\\/${kind}$`), async (c, m) => {
@@ -666,6 +672,7 @@ route('POST', /^\/audios\/(\d+)\/like$/, async (c, m) => {
       liked = true;
       await t.query('insert into likes(user_id, audio_id) values ($1,$2)', [u.id, a.id]);
       await t.query('update audios set likes=likes+1 where id=$1', [a.id]);
+      await markViewed(t, a.id, u.id);
       await notify(t, Number(a.owner), 'like', u.id, Number(a.id));
     }
     return { liked, likes: (await t.query('select likes from audios where id=$1', [a.id])).rows[0].likes };
@@ -1198,6 +1205,10 @@ route('GET', /^\/hups$/, async (c) => {
     + 0.8 * least(a.plays::float / greatest(a.views, 1), 1)
     + 0.4 * ln(1 + a.likes)
     + (case when exists(select 1 from follows fw where fw.src=$1 and fw.dst=a.owner) then 1.5 else 0 end)
+    + (case when a.owner <> $1 then 1.0 * ln(1 + (select count(*) from likes l join audios z on z.id=l.audio_id where l.user_id=$1 and z.owner=a.owner)
+        + 2 * (select count(*) from comments cm join audios z on z.id=cm.post_id where cm.owner=$1 and z.owner=a.owner)
+        + 2 * (select count(*) from saves s2 join audios z on z.id=s2.post_id where s2.user_id=$1 and z.owner=a.owner)) else 0 end)
+    + 0.25 * least(3, (select count(*) from unnest($2::text[]) k where position(k in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,''))) > 0))
     + (case when exists(select 1 from (select sq from search_log where user_id=$1 order by id desc limit 20) z where position(z.sq in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,'') || ' ' || u.username || ' ' || coalesce(u.name,''))) > 0) then 0.8 else 0 end)
     + 2.5 * exp(-((${now()} - a.created) / ${T1}.0) / 12.0))
     * (case when jsonb_array_length(coalesce(a.media, '[]'::jsonb)) > 0 then 0.75 else 1 end)
@@ -1205,9 +1216,18 @@ route('GET', /^\/hups$/, async (c) => {
     * ${seed ? `(0.7 + 0.6 * (abs(hashtext(a.id::text || '${seed}' || $1::text)) % 1000) / 1000.0)` : '1'}
     * (case when (select count(*) from audios z where z.owner=a.owner and z.created > ${now() - T1}) > 2 then 0.6 else 1 end)
     * power(0.8, row_number() over (partition by a.owner order by a.created desc) - 1))`;
+  // Minat akun: kata yang sering muncul di post yang ia sorot, komentari, atau simpan.
+  let kws = [];
+  if (vid) {
+    const eg = await many(`select coalesce(z.descr,'') || ' ' || coalesce(z.body,'') as t from audios z where z.id in (select audio_id from likes where user_id=$1 union all select post_id from (select post_id from comments where owner=$1 order by id desc limit 20) x union all select post_id from (select post_id from saves where user_id=$1 order by created desc limit 20) y) limit 60`, [vid]);
+    const stop = new Set('yang untuk dengan dari ini itu aja saja juga udah sudah tidak nggak gak kalo kalau atau karena jadi bisa pada dalam akan lagi mau ada gue lu lo kita kami mereka dia nya the and for that this with have not you your are was but all can'.split(' '));
+    const cnt = new Map();
+    for (const r of eg) for (const w of new Set(String(r.t).toLowerCase().match(/[a-z0-9]{4,}/g) ?? [])) if (!stop.has(w)) cnt.set(w, (cnt.get(w) ?? 0) + 1);
+    kws = [...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 12).map((x) => x[0]);
+  }
   const rows = await many(
     `${AUD_SQL} where a.in_hups and not a.hidden and not a.pending and u.status='active' and (${audCond(f)} or (a.owner=$1 and ${HAS('public')} and '${f}'='public')) order by ${score} desc, a.id desc offset ${off} limit 21`,
-    [vid]);
+    [vid, kws]);
   const items = await addTo(rows.slice(0, 20).map(av), c.me);
   let pins = [];
   if (off === 0 && f === 'public') pins = await addTo((await many(`${AUD_SQL} where a.pin_until > ${now()} and not a.hidden and not a.pending and u.status='active' and ${HAS('public')} order by a.pin_at desc limit 5`, [vid])).map(av), c.me);
@@ -1221,6 +1241,7 @@ route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {
   const d = await q('delete from saves where user_id=$1 and post_id=$2', [u.id, m[1]]);
   if (d.rowCount) return { saved: false };
   await q('insert into saves(user_id, post_id, created) values ($1,$2,$3)', [u.id, m[1], now()]);
+  await q('insert into post_views(post_id, user_id) values ($1,$2) on conflict do nothing', [m[1], u.id]).then((r) => r.rowCount && q('update audios set views=views+1 where id=$1', [m[1]])).catch(() => {});
   return { saved: true };
 });
 
@@ -1302,6 +1323,7 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
   let id;
   try {
     id = await tx(async (t) => {
+      await markViewed(t, post.id, u.id);
       const r = await t.query('insert into comments(post_id, owner, parent, body, body_key, body_len, pending, n_audio, created) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id', [post.id, u.id, parent, body, key, text.length, na > 0, na, now()]);
       if (parentOwner) await notify(t, parentOwner, 'reply', u.id, Number(post.id), snip);
       if (Number(post.owner) !== parentOwner) await notify(t, Number(post.owner), 'comment', u.id, Number(post.id), snip);

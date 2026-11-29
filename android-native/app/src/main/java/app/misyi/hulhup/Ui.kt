@@ -171,6 +171,11 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
 @Composable fun OverlayHost() {
     Overlay.sheets.toList().forEach { q ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { q.result.complete(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            val dv = androidx.compose.ui.platform.LocalView.current
+            SideEffect { (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w -> // jendela dialog memanjang sampai bilah navigasi, tanpa garis putih di tema gelap
+                w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                w.navigationBarColor = 0; w.statusBarColor = 0; if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false } }
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)).pointerInput(Unit) { detectTapGestures { q.result.complete(null) } }, contentAlignment = Alignment.BottomCenter) {
                 Column(Modifier.padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().imePadding().navigationBarsPadding().clip(RoundedCornerShape(32.dp)).background(cardC()).pointerInput(Unit) { detectTapGestures { } }.padding(if (q.full) 0.dp else 20.dp, 10.dp, if (q.full) 0.dp else 20.dp, if (q.full) 0.dp else 22.dp)) {
                     Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp).size(38.dp, 4.dp).background(ink().copy(alpha = .18f), RoundedCornerShape(2.dp)))
@@ -452,8 +457,8 @@ enum class HK { sorot, comment, hups, acak, save, share, add }
                     drawPath(Path().apply { moveTo(17.2f, 5.3f); lineTo(19.4f, 7.5f); lineTo(17.2f, 9.7f) }, color, style = st)
                 }
                 HK.share -> {
-                    drawPath(Path().apply { moveTo(5f, 12.5f); lineTo(5f, 18f); arcTo(Rect(3f, 16f, 7f, 20f), 180f, -90f, false); lineTo(17f, 20f); arcTo(Rect(15f, 16f, 19f, 20f), 90f, -90f, false); lineTo(19f, 12.5f) }, color, style = st)
-                    line(Offset(12f, 15f), Offset(12f, 4f)); drawPath(Path().apply { moveTo(8f, 8f); lineTo(12f, 4f); lineTo(16f, 8f) }, color, style = st)
+                    drawCircle(color, 2.6f, Offset(6.5f, 12f), style = st); drawCircle(color, 2.6f, Offset(17.5f, 5.8f), style = st); drawCircle(color, 2.6f, Offset(17.5f, 18.2f), style = st)
+                    line(Offset(8.8f, 10.8f), Offset(15.2f, 7f)); line(Offset(8.8f, 13.2f), Offset(15.2f, 17f))
                 }
                 HK.add -> { line(Offset(12f, 5f), Offset(12f, 19f)); line(Offset(5f, 12f), Offset(19f, 12f)) }
             }

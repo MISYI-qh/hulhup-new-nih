@@ -29,7 +29,7 @@ export function HIcon({ k, filled, size = 24, color = 'currentColor', burst = 1 
     case 'comment': body = <><path d="M6.5 4H17.5A3.5 3.5 0 0 1 21 7.5V13A3.5 3.5 0 0 1 17.5 16.5H12.4L8 20.4V16.5H6.5A3.5 3.5 0 0 1 3 13V7.5A3.5 3.5 0 0 1 6.5 4Z" {...st} />{L(8, 9, 16, 9)}{L(8, 12.2, 13, 12.2)}</>; break;
     case 'hups': body = <><circle cx="5.6" cy="6" r="2.4" {...st} /><circle cx="5.6" cy="17.4" r="2.4" {...st} />{L(5.6, 8.4, 5.6, 15)}{L(10.6, 5, 20, 5)}{L(10.6, 8.4, 16.4, 8.4)}{L(10.6, 16.4, 20, 16.4)}{L(10.6, 19.8, 15.4, 19.8)}</>; break;
     case 'acak': body = <><path d="M3 7.5H6.4C10.4 7.5 11.4 16.5 15.4 16.5H19.4" {...st} /><path d="M3 16.5H6.4C10.4 16.5 11.4 7.5 15.4 7.5H19.4" {...st} /><path d="M17.2 14.3L19.4 16.5L17.2 18.7" {...st} /><path d="M17.2 5.3L19.4 7.5L17.2 9.7" {...st} /></>; break;
-    case 'share': body = <><path d="M5 12.5V18A2 2 0 0 0 7 20H17A2 2 0 0 0 19 18V12.5" {...st} />{L(12, 15, 12, 4)}<path d="M8 8L12 4L16 8" {...st} /></>; break;
+    case 'share': body = <><circle cx="6.5" cy="12" r="2.6" {...st} /><circle cx="17.5" cy="5.8" r="2.6" {...st} /><circle cx="17.5" cy="18.2" r="2.6" {...st} />{L(8.8, 10.8, 15.2, 7)}{L(8.8, 13.2, 15.2, 17)}</>; break;
     case 'add': body = <>{L(12, 5, 12, 19)}{L(5, 12, 19, 12)}</>; break;
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none' }}>{body}</svg>;

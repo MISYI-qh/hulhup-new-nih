@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import AnimMark from './AnimMark';
 
 /** Tarik-untuk-muat dengan logo Hulhup. Angka-angkanya tertulis di LOADING_SPEC.md dan harus sama dengan aplikasi Android. */
-const MAXO = 88, K = 120, ARM = 56, HOLD = 56, LOGO = 34, MIN_MS = 700;
+const MAXO = 88, K = 64, ARM = 48, HOLD = 56, LOGO = 34, MIN_MS = 700;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
 const rubber = (dy: number) => MAXO * (1 - Math.exp(-dy / K));
 

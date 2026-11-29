@@ -255,7 +255,7 @@ test('algoritma Hups: sorot + komentar + waktu', async () => {
   const fresh = await mkpost(a, 'baru');
   for (const t of [b, await reg('algc'), await reg('algd')]) await call('POST', `/audios/${pop.id}/like`, { token: t });
   await call('POST', `/posts/${pop.id}/comments`, { token: b, body: { text: 'bagus' } });
-  const ids = (await call('GET', '/hups?f=public', { token: b })).items.map((x) => x.id);
+  const ids = (await call('GET', '/hups?f=public', { token: await reg('alge') })).items.map((x) => x.id);
   assert.ok(ids.indexOf(pop.id) < ids.indexOf(fresh.id) && ids.indexOf(fresh.id) < ids.indexOf(old.id));
   // waktu: post sangat lama kalah dari yang baru walau sama-sama tanpa interaksi
   assert.ok(ids.indexOf(fresh.id) < ids.indexOf(old.id));

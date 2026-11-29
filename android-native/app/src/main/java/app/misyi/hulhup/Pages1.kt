@@ -49,7 +49,7 @@ val Fire = Color(0xFFE8833A)
     val sc = rememberCoroutineScope(); val d = androidx.compose.ui.platform.LocalDensity.current
     val off = remember { mutableFloatStateOf(0f) }
     val st = remember { floatArrayOf(0f, 0f) } // [0] = tarikan mentah (px), [1] = 1 bila sedang menyegarkan
-    val maxPx = with(d) { 88.dp.toPx() }; val armPx = with(d) { 56.dp.toPx() }; val kPx = with(d) { 120.dp.toPx() }; val fadePx = with(d) { 24.dp.toPx() }
+    val maxPx = with(d) { 88.dp.toPx() }; val armPx = with(d) { 48.dp.toPx() }; val kPx = with(d) { 64.dp.toPx() }; val fadePx = with(d) { 24.dp.toPx() }
     val ease = remember { androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f) }
     fun rubber(dy: Float) = maxPx * (1f - kotlin.math.exp(-dy / kPx))
     fun anim(to: Float) = sc.launch { androidx.compose.animation.core.animate(off.floatValue, to, animationSpec = androidx.compose.animation.core.tween(260, easing = ease)) { v, _ -> off.floatValue = v } }
