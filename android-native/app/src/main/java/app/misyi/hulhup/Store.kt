@@ -38,6 +38,9 @@ object Store {
     @set:JvmName("rawLang") var lang by mutableStateOf("id")
     /** 0 = ikuti sistem, 1 = terang, 2 = gelap (urutan ThemeMode Flutter). */
     @set:JvmName("rawMode") var mode by mutableIntStateOf(0)
+    val autoUpd get() = sp.getBoolean("auto_upd", true)
+    fun setAutoUpd(v: Boolean) { sp.edit().putBoolean("auto_upd", v).apply(); poke() }
+    fun openInstallPerm() { try { app.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${app.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     @set:JvmName("rawRemind") var remind = true; var fromOffline = false
     @set:JvmName("rawFilter") var filter by mutableStateOf("public")
     var banner: ((String) -> Unit)? = null
@@ -168,7 +171,12 @@ object Store {
         if (starting) return null
         starting = true
         var fresh: Int? = null
-        scope.launch { checkUpdate() }
+        scope.launch {
+            if (checkUpdate() && autoUpd) {
+                if (app.packageManager.canRequestPackageInstalls()) withContext(Dispatchers.IO) { AutoUpdate.run(app) }
+                else if (!sp.getBoolean("auto_perm_asked", false)) { sp.edit().putBoolean("auto_perm_asked", true).apply(); if (confirm(t("auto_perm_t"), t("auto_perm_b"), t("auto_perm_yes"))) openInstallPerm() }
+            }
+        }
         try {
             refresh()
             if (me != null) {

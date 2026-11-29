@@ -478,6 +478,16 @@ fun sidecar(b: ByteArray): ByteArray {
                     }
                 }
             }
+            if (section == null || section == "updates") {
+                label(s.t("upd_sec"))
+                Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 14.dp, 16.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) { HText(s.t("auto_upd"), 16f, FontWeight.SemiBold); Spacer(Modifier.height(2.dp)); HText(s.t("auto_upd_d"), 12.5f, color = sub(), lh = 17f) }
+                    Spacer(Modifier.width(10.dp)); Toggle(s.autoUpd) { on -> s.setAutoUpd(on); if (on && !s.app.packageManager.canRequestPackageInstalls()) s.openInstallPerm() }
+                }
+                Spacer(Modifier.height(10.dp))
+                row(Icons.Rounded.Refresh, s.t("upd_check")) { sc.launch { if (s.checkUpdate(true)) showUpdate() else toast(s.t("upd_none")) } }
+            }
             if (section == null || section == "language") { label(s.t("language")); Seg(listOf("id" to "Indonesia", "en" to "English"), s.lang) { s.setLang(it) } }
             if (section == null || section == "appearance") { label(s.t("appearance")); Seg(listOf(0 to s.t("system"), 1 to s.t("light"), 2 to s.t("dark")), s.mode) { s.setMode(it) } }
             if (me != null && (section == null || section == "security")) {
