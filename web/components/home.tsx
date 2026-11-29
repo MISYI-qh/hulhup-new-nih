@@ -6,7 +6,7 @@ import { Icon, HIcon } from './Icon';
 import { Brand, useNav } from './shell';
 import { IconBtn, PBtn, TopBar, confirmDlg, sheet, toast } from './ui';
 import { audIcon, audSplit, audText, filterAud, multiSheet, withLabels, reportSheet } from './aud';
-import { HupsFeed } from './feed';
+import { HupsFeed, keepFeed } from './feed';
 import { LinkEmbed, PostMedia, QuoteCard, MentionText, Avatar, Verified, firstUrl, quoteRef } from './rich';
 import { PostActions, toggleOfflinePost } from './post';
 import { postCode } from '@/lib/links';
@@ -105,7 +105,7 @@ export function HomeScreen({ mode0 = 0 }: { mode0?: 0 | 1 }) {
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
   useEffect(() => { if (s.ready && !s.online && mode === 1) setMode(0); }, [s.online, s.ready]);
-  const setTab = (i: number) => { if (i === 1 && !s.needNet()) return; if (mode !== i) { setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
+  const setTab = (i: number) => { if (i === 1 && !s.needNet()) return; if (mode !== i) { if (i === 1) keepFeed(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;

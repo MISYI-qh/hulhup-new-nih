@@ -15,6 +15,7 @@ const feedCache = new Map<string, { items: A[]; next: number; y: number; t: numb
 const seedCache = new Map<string, string>();
 // Cadangan hanya dipakai saat kembali lewat tombol back (halaman sebelumnya masih ada); masuk baru → urutan baru.
 let backAt = 0;
+export const keepFeed = () => { backAt = Date.now(); };
 if (typeof window !== 'undefined') addEventListener('popstate', () => { backAt = Date.now(); });
 export function HupsFeed({ filter, base = '/hups', header }: { filter: string; base?: string; header?: React.ReactNode }) {
   const s = useStore();
