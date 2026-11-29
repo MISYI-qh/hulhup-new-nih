@@ -35,8 +35,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 class MainActivity : ComponentActivity() {
     private var ready by mutableStateOf(false)
 
+    /** Dihapus dari daftar aplikasi terbaru (finishing) → urutan FYP diacak ulang saat dibuka lagi. Masih ada di daftar → tetap. */
+    override fun onDestroy() { if (isFinishing) { HupsCache.m.clear(); HupsCache.seeds.clear() }; super.onDestroy() }
+
     override fun onCreate(b: Bundle?) {
-        HupsCache.m.clear(); HupsCache.seeds.clear() // aplikasi dibuka baru → urutan FYP baru
         val splash = installSplashScreen()
         super.onCreate(b)
         // Splash sistem polos (tanpa bingkai); logo penuh tampil lewat Intro Compose yang langsung menutupi layar.
