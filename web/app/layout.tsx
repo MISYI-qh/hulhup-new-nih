@@ -9,7 +9,7 @@ import { ORIGIN, API } from '@/lib/api';
 export const metadata: Metadata = {
   metadataBase: new URL(ORIGIN),
   title: { default: 'Hulhup — ketuk, dengarkan suara acak', template: '%s · Hulhup' },
-  description: 'Hulhup: ketuk satu tombol, dengarkan suara singkat (maks 15 detik) atau tulisan acak dari orang lain. Kamu yang mengatur siapa boleh melihat post-mu. Produk Misyi.',
+  description: 'Hulhup: ketuk satu tombol, dengarkan suara singkat (maks 15 detik) atau tulisan acak dari orang lain. Post bisa berisi audio, foto, video, voting, dan masa aktif. Kamu yang mengatur siapa boleh melihat post-mu. Ada Phipop, AI di dalamnya. Produk Misyi.',
   applicationName: 'Hulhup',
   alternates: { canonical: '/' },
   robots: { index: true, follow: true, 'max-image-preview': 'large' },

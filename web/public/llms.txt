@@ -1,26 +1,31 @@
 # Hulhup
 
-> Hulhup adalah ruang suara dan tulisan buatan Misyi. Ketuk satu tombol untuk mendengar suara singkat acak (maksimal 15 detik) dari pengguna lain, atau jelajahi post di Hups. Post boleh berisi tulisan saja, satu audio, atau keduanya, dan audionya bisa dijadikan backsound. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
+> Hulhup adalah ruang suara dan tulisan buatan Misyi. Ketuk satu tombol untuk mendengar suara singkat acak (maksimal 15 detik) dari pengguna lain, atau jelajahi post di Hups. Satu post bisa berisi tulisan, satu audio, atau satu foto/video, dan bisa diberi voting, tautan, dan masa aktif. Ada Phipop, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
 
-Hulhup is a home for voices and writing by Misyi: tap one button to hear a random short voice clip (max 15 seconds) from another user, or browse posts in Hups. A post can be text only, one audio, or both, and the audio can be a backsound. Free, no ads for now. Available on the web and as an Android app.
+Hulhup is a home for voices and writing by Misyi: tap one button to hear a random short voice clip (max 15 seconds) from another user, or browse posts in Hups. A post can hold text, one audio, or one photo/video, and can carry a poll, a link and a lifetime. Phipop is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
 
 ## Halaman utama
 - [Hulhup (web app)](https://hulhup.my.id/): aplikasi web, bisa dipakai langsung di peramban
 - [Ringkasan lengkap untuk AI](https://hulhup.my.id/llms-full.txt): penjelasan fitur, privasi, dan batasan
-- [FAQ](https://hulhup.my.id/faq): pertanyaan yang sering diajukan
+- [Tentang](https://hulhup.my.id/about), [FAQ](https://hulhup.my.id/faq), [Kebijakan](https://hulhup.my.id/policy), [Privasi](https://hulhup.my.id/privacy)
 
 ## Fakta singkat
-- Post: tulisan (panjang tidak dibatasi), maksimal 1 audio (15 detik, 1 MB), atau keduanya; minimal salah satu harus ada
+- Post: tulisan (panjang tidak dibatasi), maksimal 1 audio (15 detik, 1 MB), atau maksimal 1 foto/video; audio dan foto/video tidak bersamaan; minimal tulisan atau media harus ada
 - Audio bisa dipilih sebagai audio biasa atau backsound (terputar otomatis saat post terlihat, bisa dibisukan pembaca)
-- Acak: memilih satu post secara acak seragam, termasuk post teks saja dan post backsound; Hups: linimasa dengan komentar bersarang (komentar hanya tulisan), tag @akun, sematkan komentar, laporan
-- Urutan Hups: waktu 35%, sorot 25%, komentar 25%, kecocokan dengan pencarian pembaca 15%
+- Foto/video: satu post foto/video untuk seluruh pengguna pada satu waktu; jatah dibuka lagi setelah 2 minggu atau saat post dihapus/berakhir; berkas dikompres di perangkat; bisa di-zoom
+- Voting: tema dan pilihan tanpa batas jumlah; pembuat mengatur jumlah pilihan per orang, boleh ganti pilihan atau tidak, hasil terlihat sebelum memilih atau tidak, dan waktu selesai; hasil sebagai persen atau jumlah beserta total pemilih; setelah selesai hasil otomatis terlihat dan pilihan terkunci
+- Masa aktif post: Biasa (sampai dihapus) atau Custom (waktu bebas tanpa minimal/maksimal); ada pemberitahuan menjelang berakhir; setelah berakhir post dihapus permanen dari server dan pemilik diberi tahu
+- Pin: admin dapat menyematkan post publik untuk waktu tertentu; di Hups ada tombol "disematkan" yang mengikuti saat menggulir dan membuka daftar post; post tidak dipaksa ke paling atas
+- Acak: memilih satu post secara acak seragam; Hups: linimasa dengan komentar bersarang (komentar hanya tulisan), tag @akun, sematkan komentar, laporan
+- Urutan Hups: berbeda untuk tiap akun; dipengaruhi percakapan dan sorotan terbaru, kesegaran, akun yang diikuti, kecocokan dengan pencarian pembaca; post yang sudah dilihat diturunkan; muat ulang memberi urutan bervariasi
 - Hitungan "dilihat" dan "diputar": satu kali per akun per post; "diputar" hanya untuk post dengan audio biasa
 - Pencarian mencakup akun (nama, nama pengguna, bio), isi post, penulis, tag, dan komentar
 - Mode offline: aplikasi tetap terbuka, Acak memutar audio yang tersimpan, Audio offline bisa diputar
-- Deks: pemeriksa buatan Hulhup yang menandai audio dan foto bila ada bukti AI di dalam berkasnya
+- Deks: pemeriksa buatan Hulhup yang menandai audio dan foto profil bila ada bukti AI di dalam berkasnya
 - Setiap post dan akun punya alamat sendiri: https://hulhup.my.id/p/ID dan https://hulhup.my.id/u/NAMA
 - Lupa sandi lewat kode pemulihan (tanpa email)
 - Privasi per post: publik, pengikut, mengikuti, keduanya, teman, sahabat, pasangan, keluarga, atau akun tertentu
+- Aplikasi Android memeriksa dan memasang pembaruan sendiri bila diizinkan pengguna
 - Tidak ada API publik; data hanya diakses lewat aplikasi
 - Bahasa: Indonesia dan Inggris
-- Phipop: AI di dalam Hulhup; chat dan tag di komentar, mencari post/akun publik, mencari web dengan sumber, melihat gambar dan mendengar audio (lewat mesin pengenal media), 5 kepribadian pilihan pengguna (penjilat, jujur, normal, negatif, brutal tanpa filter); hanya membaca data publik; ingatan chat dipisah dari komentar publik
+- Phipop: AI di dalam Hulhup; chat dan tag di komentar, mencari post/akun publik, mencari web dengan sumber, melihat gambar dan mendengar audio (lewat mesin pengenal media), memahami voting, post yang disematkan, dan jenis media, 5 kepribadian pilihan pengguna (penjilat, jujur, normal, negatif, brutal tanpa filter); hanya membaca data publik; ingatan chat dipisah dari komentar publik; jawabannya bisa keliru

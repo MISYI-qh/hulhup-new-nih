@@ -3,5 +3,5 @@ Produk: Misyi
 Situs: https://hulhup.my.id
 
 /* SITE */
-Dibuat dengan Flutter. Lahir: 1 Oktober 2026
-Terakhir diperbarui: 13 November 2026
+Web: Next.js. Android: Kotlin (Jetpack Compose). Lahir: 1 Oktober 2026
+Terakhir diperbarui: 29 November 2026
