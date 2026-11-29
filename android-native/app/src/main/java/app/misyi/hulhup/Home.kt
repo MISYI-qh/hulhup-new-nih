@@ -187,6 +187,7 @@ val kBuild get() = BuildConfig.BUILD
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             item(Icons.Rounded.Tune, "settings", net = true) { go("/settings") }
             if (s.me != null) item(Icons.Outlined.Send, "sent_title") { go("/sent") }
+            if (s.me != null) item(Icons.Rounded.Event, "sched_wait") { go("/scheduled") }
             Tap(Modifier.fillMaxWidth(), onTap = { close(); appScope.launch { if (s.checkUpdate(true)) showUpdate() else toast(s.t("upd_none")) } }) {
                 Row(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(24.dp), tint = ink()); Spacer(Modifier.width(16.dp)); HText(s.t("upd_menu"), 16f, FontWeight.SemiBold) }
             }

@@ -236,15 +236,7 @@ suspend fun newRecovery() {
             when {
                 error != null -> Empty(Icons.Rounded.CloudOff, error!!)
                 p == null -> Loader("post")
-                to == null -> Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
-                    Tap(Modifier.fillMaxWidth(), .98f, onTap = { go("/scheduled") }) {
-                        Row(Modifier.padding(bottom = 14.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Event, null, Modifier.size(26.dp), tint = ink()); Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) { HText(s.t("sched_wait"), 15.5f, FontWeight.ExtraBold); HText(s.t("sched_wait_d"), 13f, color = sub()) }
-                            Icon(Icons.Rounded.ChevronRight, null, tint = sub())
-                        }
-                    }
-                    if (p.isEmpty()) Empty(Icons.Outlined.Send, s.t("sent_none")) else {
+                to == null -> if (p.isEmpty()) Empty(Icons.Outlined.Send, s.t("sent_none")) else Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
                     HText(s.t("sent_hint"), 13f, color = sub(), modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
                     p.forEachIndexed { i, u ->
                         In(i) {
@@ -257,7 +249,6 @@ suspend fun newRecovery() {
                             }
                         }
                     }
-                }
                 }
                 posts.isEmpty() -> Empty(Icons.Outlined.Send, s.t("sent_none"))
                 else -> LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) { itemsIndexed(posts, key = { _, a -> a.id }) { _, a -> PostCard(a, scope = owner) } }
