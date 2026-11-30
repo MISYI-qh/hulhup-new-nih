@@ -1,8 +1,8 @@
 # Hulhup
 
-> Hulhup adalah ruang suara dan tulisan buatan Misyi. Ketuk satu tombol untuk mendengar suara singkat acak (maksimal 15 detik) dari pengguna lain, atau jelajahi post di Hups. Satu post bisa berisi tulisan, satu audio, atau satu foto/video, dan bisa diberi voting, tautan, dan masa aktif. Ada Phipop, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
+> Hulhup adalah ruang suara dan tulisan buatan Misyi. Ketuk satu tombol untuk mendengar suara singkat acak (maksimal 15 detik) dari pengguna lain, atau jelajahi post di Hups. Satu post bisa berisi tulisan, satu audio, atau satu foto/video, dan bisa diberi voting, tautan, dan masa aktif. Ada ddouq, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
 
-Hulhup is a home for voices and writing by Misyi: tap one button to hear a random short voice clip (max 15 seconds) from another user, or browse posts in Hups. A post can hold text, one audio, or one photo/video, and can carry a poll, a link and a lifetime. Phipop is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
+Hulhup is a home for voices and writing by Misyi: tap one button to hear a random short voice clip (max 15 seconds) from another user, or browse posts in Hups. A post can hold text, one audio, or one photo/video, and can carry a poll, a link and a lifetime. ddouq is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
 
 ## Halaman utama
 - [Hulhup (web app)](https://hulhup.my.id/): aplikasi web, bisa dipakai langsung di peramban
@@ -28,4 +28,4 @@ Hulhup is a home for voices and writing by Misyi: tap one button to hear a rando
 - Aplikasi Android memeriksa dan memasang pembaruan sendiri bila diizinkan pengguna
 - Tidak ada API publik; data hanya diakses lewat aplikasi
 - Bahasa: Indonesia dan Inggris
-- Phipop: AI di dalam Hulhup; ditag di komentar (butuh izin admin), mencari post/akun publik, mencari web dengan sumber, melihat gambar dan mendengar audio (lewat mesin pengenal media), memahami voting, post yang disematkan, dan jenis media, 5 kepribadian pilihan pengguna (penjilat, jujur, normal, negatif, brutal tanpa filter); hanya membaca data publik; ingatan chat dipisah dari komentar publik; jawabannya bisa keliru
+- ddouq: AI di dalam Hulhup; ditag di komentar (butuh izin admin), mencari post/akun publik, mencari web dengan sumber, melihat gambar dan mendengar audio (lewat mesin pengenal media), memahami voting, post yang disematkan, dan jenis media, 5 kepribadian pilihan pengguna (penjilat, jujur, normal, negatif, brutal tanpa filter); hanya membaca data publik; ingatan chat dipisah dari komentar publik; jawabannya bisa keliru

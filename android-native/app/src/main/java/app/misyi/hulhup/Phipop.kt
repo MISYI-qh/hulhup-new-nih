@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Logo Phipop apa adanya (tidak diwarnai ulang). */
+/** Logo ddouq apa adanya (tidak diwarnai ulang). */
 @Composable fun PhipopLogo(size: androidx.compose.ui.unit.Dp) {
     Image(painterResource(R.drawable.phipop_logo), null, Modifier.size(size).clip(CircleShape).background(bgOf()))
 }

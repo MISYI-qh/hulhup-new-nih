@@ -21,7 +21,7 @@ import org.json.JSONObject
 
 private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "orange" to Color(0xFFFF7A1A))
 
-/** Dasbor admin (hanya akun hulhup): Ringkasan, Laporan, Centang, Phipop. Padanan web components/admin.tsx. */
+/** Dasbor admin (hanya akun hulhup): Ringkasan, Laporan, Centang, ddouq. Padanan web components/admin.tsx. */
 @Composable fun AdminPage() {
     val s = Store; var tab by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -198,7 +198,7 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
     }
 }
 
-/** Izin Phipop: hanya akun berizin yang bisa tag @phipop. Memberi/mencabut izin mengirim notifikasi ke pemilik akun (padanan PhipopAccess di web admin.tsx). */
+/** Izin ddouq: hanya akun berizin yang bisa tag @ddouq. Memberi/mencabut izin mengirim notifikasi ke pemilik akun (padanan PhipopAccess di web admin.tsx). */
 @Composable private fun PhipopAccess() {
     val s = Store; val sc = rememberCoroutineScope()
     var h by remember { mutableStateOf<JSONObject?>(null) }; var r by remember { mutableStateOf<JSONObject?>(null) }; var q by remember { mutableStateOf("") }
@@ -244,7 +244,7 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
     PField(q, { q = it }, s.t("pz_search")); Spacer(Modifier.height(10.dp))
     val us = r?.optJSONArray("users") ?: run { Spin(); return }
     for (i in 0 until us.length()) {
-        val x = us.getJSONObject(i); if (x.optBoolean("ai") || x.optString("username") == "phipop" || x.optBoolean("banned") || x.optString("status") != "active") continue
+        val x = us.getJSONObject(i); if (x.optBoolean("ai") || x.optString("username") == "ddouq" || x.optBoolean("banned") || x.optString("status") != "active") continue
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f)) { HText(x.optString("name"), 15f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, false)); HText("  @${x.optString("username")}", 13.5f, color = sub(), maxLines = 1, modifier = Modifier.weight(1f, false)) }

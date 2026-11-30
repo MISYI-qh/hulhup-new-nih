@@ -28,8 +28,8 @@ Server menghitung semua post yang boleh dilihat pengguna lalu memilih satu secar
 ## Hups
 Hups adalah linimasa post yang berbeda untuk tiap akun. Urutan dipengaruhi percakapan dua arah dan sorotan terbaru, kesegaran, akun yang diikuti, dan kecocokan dengan pencarian pembaca; post yang sudah dilihat diturunkan dan setiap muat ulang memberi urutan yang bervariasi. Admin dapat menyematkan post publik untuk waktu tertentu: di Hups ada tombol "disematkan" yang mengikuti saat menggulir dan membuka daftar post tersebut, tetapi post tidak dipaksa ke paling atas. Komentar hanya tulisan (panjang bebas), bisa dibalas bersarang, dan penulis post dapat menyematkan satu komentar; komentar penulis diberi label "Penulis". Akun bisa ditandai dengan @nama pengguna dan mendapat notifikasi. Pilihan audiens bisa dipilih lebih dari satu.
 
-## Phipop
-AI di dalam Hulhup. Bisa ditag (@phipop) di komentar oleh akun yang diberi izin admin. Hanya membaca data publik (termasuk voting, post yang disematkan, dan jenis media), bisa mencari post/akun publik dan web dengan sumber, melihat gambar dan mendengar audio lewat mesin pengenal media. Ada 5 kepribadian pilihan pengguna. Ingatan chat dipisah dari komentar publik. Jawabannya bisa keliru dan bukan nasihat medis, hukum, atau keuangan.
+## ddouq
+AI di dalam Hulhup. Bisa ditag (@ddouq) di komentar oleh akun yang diberi izin admin. Hanya membaca data publik (termasuk voting, post yang disematkan, dan jenis media), bisa mencari post/akun publik dan web dengan sumber, melihat gambar dan mendengar audio lewat mesin pengenal media. Ada 5 kepribadian pilihan pengguna. Ingatan chat dipisah dari komentar publik. Jawabannya bisa keliru dan bukan nasihat medis, hukum, atau keuangan.
 
 ## Pencarian
 Mencari akun (nama, nama pengguna, bio), isi post, penulis, tag @nama, dan isi komentar. Beberapa kata dicocokkan sekaligus. Hanya post yang berhak dilihat pencari yang muncul.

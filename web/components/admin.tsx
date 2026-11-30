@@ -10,14 +10,14 @@ const BADGES: [string | null, string][] = [[null, 'Tanpa'], ['purple', 'Ungu'], 
 const COL: Record<string, string> = { purple: '#8B5CF6', blue: 'var(--blue)', orange: '#FF7A1A' };
 const card = { background: 'var(--soft)', borderRadius: 22, padding: 14, marginBottom: 10 } as const;
 
-/** Dasbor admin: hanya akun hulhup. Laporan & take down, centang, Phipop. */
+/** Dasbor admin: hanya akun hulhup. Laporan & take down, centang, ddouq. */
 export function AdminScreen() {
   const s = useStore(); const ready = useReady(); const n = useNav();
   const [tab, setTab] = useState(0);
   if (!ready) return <Screen title="Admin"><Loader k="form" /></Screen>;
   if (!s.me) return <Screen title="Admin"><NeedLogin /></Screen>;
   if (s.me.username !== 'hulhup') return <Screen title="Admin"><div className="pad" style={{ color: 'var(--sub)' }}>Khusus akun @hulhup.</div></Screen>;
-  const tabs = ['Ringkasan', 'Laporan', 'Pin', 'Centang', 'Phipop'];
+  const tabs = ['Ringkasan', 'Laporan', 'Pin', 'Centang', 'ddouq'];
   return <Screen title="Admin"><div className="pad" style={{ paddingBottom: 40 }}>
     <div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4, marginBottom: 14 }}>
       {tabs.map((t, i) => <button key={t} className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 40, borderRadius: 22, fontWeight: 800, fontSize: 13.5, background: tab === i ? 'var(--ink)' : 'transparent', color: tab === i ? 'var(--bg)' : 'var(--ink)' }}>{t}</button>)}
@@ -39,7 +39,7 @@ function Overview() {
   return <div style={card}>
     {row('Pengguna aktif', d.users)}{row('Total post', d.posts)}
     {row('Centang ungu / biru / oranye', `${d.badges.purple ?? 0} / ${d.badges.blue ?? 0} / ${d.badges.orange ?? 0}`)}
-    {row('Pemegang izin Phipop', d.ai_holders)}{row('Jatah AI default', `${d.ai_default_limit} jam / ${d.ai_window_hours} jam`)}
+    {row('Pemegang izin ddouq', d.ai_holders)}{row('Jatah AI default', `${d.ai_default_limit} jam / ${d.ai_window_hours} jam`)}
   </div>;
 }
 
@@ -133,7 +133,7 @@ function Content({ onDone }: { onDone: () => void }) {
   </div>;
 }
 
-/** Izin Phipop: hanya akun berizin yang bisa tag @phipop. Pemberian/pencabutan mengirim notifikasi ke pemilik akun. */
+/** Izin ddouq: hanya akun berizin yang bisa tag @ddouq. Pemberian/pencabutan mengirim notifikasi ke pemilik akun. */
 function PhipopAccess() {
   const s = useStore(); const [q, setQ] = useState('');
   const [h, loadH] = useLoad<any>('/phipop/admin');
@@ -147,7 +147,7 @@ function PhipopAccess() {
   };
   const chip = (on: boolean, danger = false) => ({ padding: '9px 15px', borderRadius: 999, fontWeight: 800, fontSize: 13, background: on ? 'var(--ink)' : danger ? 'rgba(229,72,77,.12)' : 'var(--bg)', color: on ? 'var(--bg)' : danger ? '#E5484D' : 'var(--ink)' }) as const;
   const def = h?.default_limit ?? 10, win = h?.window_hours ?? 24;
-  const cand = (r?.users ?? []).filter((u: any) => !u.ai && u.username !== 'phipop' && u.status === 'active' && !u.banned);
+  const cand = (r?.users ?? []).filter((u: any) => !u.ai && u.username !== 'ddouq' && u.status === 'active' && !u.banned);
   return <div>
     <div style={{ ...card, display: 'flex', gap: 14, alignItems: 'center', background: 'linear-gradient(135deg, rgba(255,138,61,.14), rgba(255,79,154,.14))' }}>
       <img src="/phipop.png" alt="" width={56} height={56} style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--bg)', flex: 'none' }} />

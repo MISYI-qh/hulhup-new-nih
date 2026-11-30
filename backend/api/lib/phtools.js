@@ -1,4 +1,4 @@
-// Alat (tools) Phipop. Semua dijalankan di server Hulhup sendiri: pencarian memakai database Hulhup langsung
+// Alat (tools) ddouq. Semua dijalankan di server Hulhup sendiri: pencarian memakai database Hulhup langsung
 // (hanya data PUBLIK yang bisa dilihat user publik), sehingga ke mesin bahasa hanya terkirim cuplikan yang relevan untuk satu jawaban.
 import https from 'node:https';
 import http from 'node:http';
@@ -258,7 +258,7 @@ export async function viewAvatar(username, askerId = 0) {
   const un = String(username || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '').slice(0, 20);
   const u = await one(`select id, username, pvis, status, av_ver from users where username=$1`, [un]);
   if (!u || u.status !== 'active') return { info: { error: 'akun tidak ada' }, parts: [] };
-  const official = ['phipop', 'misyi', 'hulhup'].includes(u.username);
+  const official = ['ddouq', 'phipop', 'misyi', 'hulhup'].includes(u.username);
   if (u.pvis !== 'public' && !official && Number(u.id) !== Number(askerId)) return { info: { error: 'akun privat: kamu tidak boleh melihat isinya' }, parts: [] };
   const r = await one(`select mime, data from photos where user_id=$1 and kind='avatar'`, [u.id]);
   if (!r || !(Number(u.av_ver) > 0)) return { info: { ok: true, catatan: `@${u.username} belum punya foto profil` }, parts: [] };
@@ -272,7 +272,7 @@ export const TOOL_DECLS = [
     parameters: { type: 'OBJECT', properties: { jenis: { type: 'STRING', enum: ['pengikut_terbanyak', 'post_ramai', 'komentar_baru', 'akun_baru', 'disematkan'] } }, required: ['jenis'] } },
   { name: 'get_post', description: 'Baca satu post Hulhup lengkap beserta komentarnya. ref = id, kode 7 huruf, atau URL hulhup.my.id/p/...', parameters: { type: 'OBJECT', properties: { ref: { type: 'STRING' } }, required: ['ref'] } },
   { name: 'get_account', description: 'Lihat profil akun Hulhup publik dan post publik terbarunya.', parameters: { type: 'OBJECT', properties: { username: { type: 'STRING' } }, required: ['username'] } },
-  { name: 'view_avatar', description: 'Lihat foto profil (avatar) sebuah akun Hulhup: akun publik mana pun, penanya sendiri, atau kamu sendiri (username phipop).', parameters: { type: 'OBJECT', properties: { username: { type: 'STRING' } }, required: ['username'] } },
+  { name: 'view_avatar', description: 'Lihat foto profil (avatar) sebuah akun Hulhup: akun publik mana pun, penanya sendiri, atau kamu sendiri (username ddouq).', parameters: { type: 'OBJECT', properties: { username: { type: 'STRING' } }, required: ['username'] } },
   { name: 'search_web', description: 'Cari informasi di internet lewat peramban Hulhup. Pakai untuk hal terbaru, fakta, berita, atau yang tidak kamu tahu pasti.', parameters: { type: 'OBJECT', properties: { q: { type: 'STRING' } }, required: ['q'] } },
   { name: 'open_url', description: 'Buka dan baca isi halaman web dari sebuah URL (artikel, situs).', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING' } }, required: ['url'] } },
   { name: 'view_media', description: 'Lihat gambar, tonton video (termasuk YouTube, reel/halaman yang punya video), atau dengarkan audio dari URL; atau dengarkan audio dari post Hulhup (ref post). Untuk video dalam post Hulhup, ambil URL-nya dari teks post lalu panggil ini.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'URL media/halaman, atau id/kode/URL post Hulhup' } }, required: ['url'] } },

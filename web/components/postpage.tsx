@@ -58,8 +58,8 @@ function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDe
         <span style={{ marginLeft: 8, color: 'var(--sub)', fontSize: 12 }}>{s.when(Number(c.created))}</span></div>
       {c.pinned ? <div className="row2" style={{ gap: 4, marginTop: 2, color: 'var(--sub)', fontSize: 11.5, fontWeight: 700 }}><Icon n="push_pin_rounded" size={12} />{s.t('pinned')}</div> : null}
       {c.ph ? <PhRun label={`${c.ph}`} /> : null}
-      {!c.ph && shown ? <div style={{ marginTop: 3 }}><MentionText text={shown} ptag={c.ptag === true} hideQuote={c.username === 'phipop'} style={{ fontSize: 15, lineHeight: 1.45 }} /></div> : null}
-      {!c.ph && c.username === 'phipop' && shown ? <div style={{ marginTop: 6 }}><PostMedia text={shown} /></div> : null}
+      {!c.ph && shown ? <div style={{ marginTop: 3 }}><MentionText text={shown} ptag={c.ptag === true} hideQuote={c.username === 'ddouq'} style={{ fontSize: 15, lineHeight: 1.45 }} /></div> : null}
+      {!c.ph && c.username === 'ddouq' && shown ? <div style={{ marginTop: 6 }}><PostMedia text={shown} /></div> : null}
       {c.long === true && full == null ? <button className="tap" style={{ paddingTop: 4, color: 'var(--acc)', fontWeight: 700, fontSize: 13.5 }} onClick={lf ? undefined : loadFull}>{lf ? '…' : s.t('read_more')}</button> : null}
       {((c.audios as any[]) ?? []).map((x, i) => <FileBar key={i} keyId={-(1000000000 + c.id * 4 + i)} url={`${x.url}`} secs={Number(x.secs)} scope={scope} />)}
       <div className="row2" style={{ gap: 0 }}><ActBtn k="sorot" onClick={onLike} on={c.liked === true} count={Number(c.likes)} />

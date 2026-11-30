@@ -141,7 +141,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                         }, loading = busy, ghost = u.isFollowing, icon = if (u.isFollowing) Icons.Rounded.Check else Icons.Rounded.PersonAdd)
                                         Spacer(Modifier.height(10.dp))
                                         val st = rel.optString("status"); val ty = rel.optString("type")
-                                        if (uname == "phipop" && s.me?.username != "qih") Unit else when (st) {
+                                        if (uname == "ddouq" && s.me?.username != "qih") Unit else when (st) {
                                             "none" -> PBtn(s.t("rel_add"), { relAdd() }, ghost = true, icon = Icons.Rounded.FavoriteBorder)
                                             "out" -> PBtn(s.t("rel_wait_cancel"), { relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/$uname") } }, ghost = true, icon = Icons.Rounded.HourglassEmpty)
                                             "in" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

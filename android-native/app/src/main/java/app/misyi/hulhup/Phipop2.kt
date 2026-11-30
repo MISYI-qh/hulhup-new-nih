@@ -20,15 +20,15 @@ import org.json.JSONObject
 
 val PhipopGrad = Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4F9A)))
 
-/** Tag @phipop khusus (ala Meta AI di Threads): logo bulat kecil + teks "Phipop" bergradasi. */
+/** Tag @ddouq khusus (ala Meta AI di Threads): logo bulat kecil + teks "ddouq" bergradasi. */
 @Composable fun PhipopChip(fs: Float) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         PhipopLogo((fs * 1.15f).dp); Spacer(Modifier.width(4.dp))
-        androidx.compose.material3.Text("Phipop", style = TextStyle(brush = PhipopGrad, fontSize = fs.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit))
+        androidx.compose.material3.Text("ddouq", style = TextStyle(brush = PhipopGrad, fontSize = fs.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit))
     }
 }
 
-/** Baris animasi saat Phipop menyiapkan jawaban: ikon sesuai langkah + label berdenyut. [k] hulhup|web|page|media, null = mikir. */
+/** Baris animasi saat ddouq menyiapkan jawaban: ikon sesuai langkah + label berdenyut. [k] hulhup|web|page|media, null = mikir. */
 @Composable fun PhipopRunRow(k: String?, label: String?, size: Float = 13.5f) {
     val tr = rememberInfiniteTransition(label = "phrun")
     val a by tr.animateFloat(.45f, 1f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pha")

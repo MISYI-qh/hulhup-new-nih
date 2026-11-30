@@ -799,7 +799,7 @@ route('POST', /^\/relations$/, async (c) => {
   if (t === 'custom' && !lab) throw new ApiErr('empty');
   if (!o) throw new ApiErr('not_found', 404);
   if (o.id === u.id) throw new ApiErr('forbidden', 403);
-  if (o.username === PH.PH_USER && u.username !== 'qih') throw new ApiErr('forbidden', 403); // Phipop hanya berhubungan dengan bosnya
+  if (o.username === PH.PH_USER && u.username !== 'qih') throw new ApiErr('forbidden', 403); // ddouq hanya berhubungan dengan bosnya
   await tx(async (c2) => {
     const ex = await c2.query(`select 1 from rels where (a=$1 and b=$2) or (a=$2 and b=$1)`, [u.id, o.id]);
     if (ex.rows.length) throw new ApiErr('rel_exists', 409);
@@ -1098,7 +1098,7 @@ route('POST', /^\/posts$/, async (c) => {
   await hit(`post:${u.id}`, 40, 3600);
   const b = c.body, text = okText(b.text);
   if (text.length > MAX_POST_TEXT) throw new ApiErr('too_long', 413);
-  await needPhipopTag(u, text);
+  await needddouqTag(u, text);
   const n = b.audios === undefined ? 0 : parseInt(b.audios, 10); // 0 = hanya teks, 1 = satu audio (biasa atau backsound)
   if (n !== 0 && n !== 1) throw new ApiErr('need_audio');
   const media = okMedia(b.media);
@@ -1351,7 +1351,7 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
   const post = await openPost(m[1], c);
   const text = okText(c.body.text);
   if (text.length > MAX_TEXT) throw new ApiErr('too_long', 413);
-  await needPhipopTag(u, text);
+  await needddouqTag(u, text);
   const na = 0; // komentar tidak boleh berisi audio
   if (!text) throw new ApiErr('empty');
   let parent = null, parentOwner = null;
@@ -1378,7 +1378,7 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
   const aiOk = (await one('select ai_comment from audios where id=$1', [post.id]))?.ai_comment !== false;
   const tagged = aiOk && PH_TAG.test(text) && await PH.accessOf(u.id);
   if (tagged) await q('update comments set ptag=true where id=$1', [id]);
-  // 10 komentar pertama di postingan Phipop dijawab otomatis: siapa pun, tanpa akses, tanpa tag
+  // 10 komentar pertama di postingan ddouq dijawab otomatis: siapa pun, tanpa akses, tanpa tag
   let auto = false;
   const phu = await PH.phipopUser();
   if (phu && Number(post.owner) === Number(phu.id) && u.username !== PH.PH_USER) auto = Number((await one(`select count(*)::int n from comments c join users cu on cu.id=c.owner where c.post_id=$1 and c.id<=$2 and cu.username<>$3 and not c.pending`, [post.id, id, PH.PH_USER])).n) <= 10;
@@ -1450,7 +1450,6 @@ route('DELETE', /^\/comments\/(\d+)$/, async (c, m) => {
   const phU = await PH.phipopUser().catch(() => null);
   const phIn = phU ? await one(`${tree} select 1 x from t where exists (select 1 from comments c where c.id=t.id and c.owner=$2) limit 1`, [r.id, phU.id]) : null;
   await q('delete from comments where id=$1', [r.id]);
-  if (phIn) await PH.clearMem(r.owner).catch(() => {}); // percakapan dengan Phipop di komentar ini hilang, memorinya ikut dihapus
   await recount(r.post_id);
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
   return { ok: true };
@@ -1472,7 +1471,7 @@ route('POST', /^\/comments\/(\d+)\/like$/, async (c, m) => {
 });
 
 
-// ---------- Phipop (AI) ----------
+// ---------- ddouq (AI) ----------
 const needAdmin = (c) => { const u = c.need(); if (u.role !== 'admin') throw new ApiErr('forbidden', 403); return u; };
 const phStatus = async (u) => ({ ...PH.statusOf(await PH.accessOf(u.id), null), admin: u.role === 'admin' });
 
@@ -1480,7 +1479,7 @@ route('GET', /^\/phipop\/status$/, async (c) => ({ ok: true, ...(await phStatus(
 
 
 
-/** Progres satu jawaban (di-poll saat Phipop sedang mencari). */
+/** Progres satu jawaban (di-poll saat ddouq sedang mencari). */
 route('POST', /^\/clientlog$/, async (c) => { // laporan error dari browser, supaya penyebab crash kunjungan pertama kelihatan di log
   await hit(`clog:${c.ip}`, 10, 600);
   const b = c.body || {}; const cut = (x, n) => String(x ?? '').replace(/[\r\n]+/g, ' | ').slice(0, n);
@@ -1616,17 +1615,17 @@ route('POST', /^\/phipop\/admin\/grant$/, async (c) => {
   return { ok: true };
 });
 
-/** Tag @phipop di post/komentar: jawab sebagai komentar (hanya bila pengirim punya akses). */
-const PH_TAG = /(^|[^a-z0-9_])@phipop(?![a-z0-9_])/i;
-/** Tag @phipop hanya untuk akun yang diberi izin admin; tanpa izin ditolak sebelum apa pun disimpan. */
-async function needPhipopTag(u, text) { if (PH_TAG.test(String(text ?? '')) && u.username !== PH.PH_USER && !(await PH.accessOf(u.id))) throw new ApiErr('phipop_locked', 403); }
+/** Tag @ddouq di post/komentar: jawab sebagai komentar (hanya bila pengirim punya akses). */
+const PH_TAG = /(^|[^a-z0-9_])@(?:ddouq|phipop)(?![a-z0-9_])/i;
+/** Tag @ddouq hanya untuk akun yang diberi izin admin; tanpa izin ditolak sebelum apa pun disimpan. */
+async function needddouqTag(u, text) { if (PH_TAG.test(String(text ?? '')) && u.username !== PH.PH_USER && !(await PH.accessOf(u.id))) throw new ApiErr('phipop_locked', 403); }
 async function phipopReply(u, postId, parentId, text, free = false) {
   let ph = null, cid = 0;
   try {
     ph = await PH.phipopUser(); if (!ph || Number(u.id) === Number(ph.id)) return;
     const post = await one(`select a.id, a.rand, a.body, a.body_key, a.descr, o.username ou from audios a join users o on o.id=a.owner where a.id=$1`, [postId]);
     if (!post) return;
-    const clean = String(text).replace(/@phipop(?![a-z0-9_])/ig, '').trim() || 'halo';
+    const clean = String(text).replace(/@(?:ddouq|phipop)(?![a-z0-9_])/ig, '').trim() || 'halo';
     // balasan langsung muncul sebagai komentar "sedang mikir/mencari" (animasi), lalu diisi saat jawaban jadi
     cid = Number((await one(`insert into comments(post_id, owner, parent, body, body_len, pending, n_audio, created, ph_state) values ($1,$2,$3,'',0,false,0,$4,'run:mikir') returning id`, [postId, ph.id, parentId, now()])).id);
     const label = (st) => { const x = st[st.length - 1]; return x ? `run:${x.k}|${x.t}`.slice(0, 120) : 'run:mikir'; };

@@ -465,12 +465,12 @@ fun embedOf(url: String): FrameSpec? {
     val u = linkUri(url) ?: return null
     val h = (u.host ?: "").lowercase().replace(Regex("^(www|m|mobile|music)\\."), ""); val seg = (u.path ?: "").split('/').filter { it.isNotEmpty() }
     fun ok(x: String?) = x != null && Regex("^[\\w-]{5,40}$").matches(x)
-    val yt = "https://www.youtube-nocookie.com/embed/"
-    if (h == "youtu.be" && ok(seg.getOrNull(0))) return FrameSpec("$yt${seg[0]}?rel=0&playsinline=1", 16f / 9, null, "YouTube")
+    val yt = "https://www.youtube.com/embed/"
+    if (h == "youtu.be" && ok(seg.getOrNull(0))) return FrameSpec("$yt${seg[0]}?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
     if (h == "youtube.com") {
         val v = u.getQueryParameter("v")
-        if (seg.getOrNull(0) == "watch" && ok(v)) return FrameSpec("$yt$v?rel=0&playsinline=1", 16f / 9, null, "YouTube")
-        if (seg.getOrNull(0) in listOf("shorts", "embed", "live") && ok(seg.getOrNull(1))) return FrameSpec("$yt${seg[1]}?rel=0&playsinline=1", if (seg[0] == "shorts") 9f / 16 else 16f / 9, null, "YouTube")
+        if (seg.getOrNull(0) == "watch" && ok(v)) return FrameSpec("$yt$v?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
+        if (seg.getOrNull(0) in listOf("shorts", "embed", "live") && ok(seg.getOrNull(1))) return FrameSpec("$yt${seg[1]}?rel=0&playsinline=1&origin=https://hulhup.my.id", if (seg[0] == "shorts") 9f / 16 else 16f / 9, null, "YouTube")
     }
     if (h == "vimeo.com" && Regex("^\\d{5,12}$").matches(seg.getOrNull(0) ?: "")) return FrameSpec("https://player.vimeo.com/video/${seg[0]}", 16f / 9, null, "Vimeo")
     if (h == "open.spotify.com") {

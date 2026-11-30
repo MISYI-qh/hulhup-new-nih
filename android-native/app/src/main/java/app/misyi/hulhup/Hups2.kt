@@ -56,7 +56,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
             for (m in mentionRe.findAll(text)) {
                 val raw = m.value; val isTag = m.groups[2] != null
                 val shown = if (isTag) raw else trimLink(raw); if (shown.isEmpty()) continue
-                if (isTag && ptag && m.groupValues[2].equals("phipop", true)) { if (m.range.first > last) append(text.substring(last, m.range.first)); appendInlineContent("phipop", "@phipop"); last = m.range.first + shown.length; continue }
+                if (isTag && ptag && m.groupValues[2].equals("ddouq", true)) { if (m.range.first > last) append(text.substring(last, m.range.first)); appendInlineContent("phipop", "@ddouq"); last = m.range.first + shown.length; continue }
                 if (!isTag && m.range.first in qs) { if (m.range.first > last) append(text.substring(last, m.range.first).trimEnd()); last = m.range.first + shown.length; continue }
                 if (m.range.first > last) append(text.substring(last, m.range.first))
                 val st = length
@@ -73,7 +73,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
         var lay by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
         val fsz = if (st.fontSize.isSp) st.fontSize.value else 15f
         val tmeas = rememberTextMeasurer(); val dens = androidx.compose.ui.platform.LocalDensity.current
-        val chipW = remember(fsz) { with(dens) { (tmeas.measure(AnnotatedString("Phipop"), TextStyle(fontSize = fsz.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit)).size.width.toDp() + (fsz * 1.15f).dp + 6.dp).toSp() } }
+        val chipW = remember(fsz) { with(dens) { (tmeas.measure(AnnotatedString("ddouq"), TextStyle(fontSize = fsz.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit)).size.width.toDp() + (fsz * 1.15f).dp + 6.dp).toSp() } }
         val inl = mapOf("phipop" to androidx.compose.foundation.text.InlineTextContent(androidx.compose.ui.text.Placeholder(chipW, (fsz * 1.4f).sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter)) { PhipopChip(fsz) })
         androidx.compose.foundation.text.BasicText(ann, style = st, maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis, inlineContent = inl, onTextLayout = { lay = it },
             modifier = Modifier.pointerInput(ann) { detectTapGestures { pos ->
@@ -93,8 +93,8 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
         delay(280)
         try { val j = Api.req("GET", "/search?m=1&q=${java.net.URLEncoder.encode(q, "UTF-8")}"); users = (j.optJSONArray("users") ?: org.json.JSONArray()).objects().take(6); done = q } catch (_: Exception) {}
     }
-    // Tag @phipop butuh izin admin: tanpa izin, Phipop tidak muncul di saran → tampilkan keterangannya
-    val locked = Store.me != null && q.length >= 2 && done == q && "phipop".startsWith(q) && users.none { it.optString("username") == "phipop" }
+    // Tag @ddouq butuh izin admin: tanpa izin, ddouq tidak muncul di saran → tampilkan keterangannya
+    val locked = Store.me != null && q.length >= 2 && done == q && "ddouq".startsWith(q) && users.none { it.optString("username") == "ddouq" }
     if (users.isEmpty() && !locked) return
     LazyRow(Modifier.height(46.dp)) {
         if (locked) item { Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) { Row(Modifier.alpha(.65f).background(soft(), RoundedCornerShape(22.dp)).padding(6.dp, 4.dp, 14.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) { PhipopLogo(28.dp); Spacer(Modifier.width(8.dp)); HText(Store.t("pz_locked_tag"), 13.5f, FontWeight.Bold, maxLines = 1) } } }

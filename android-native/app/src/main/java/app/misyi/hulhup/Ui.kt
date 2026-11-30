@@ -57,7 +57,7 @@ import kotlin.math.*
 val Brand = Color(0xFF5B47F5)
 val BrandDeep = Color(0xFF4330D0)
 val Blue = Color(0xFF3897F0)
-/** Warna centang: biru = akun resmi (hulhup, misyi, phipop), ungu = qih, oranye = akun lain. */
+/** Warna centang: biru = akun resmi (hulhup, misyi, ddouq), ungu = qih, oranye = akun lain. */
 fun badgeTint(u: String?): Color = when (Store.badges[u ?: ""]) { "purple" -> Color(0xFF8B5CF6); "blue" -> Blue; else -> Color(0xFFFF7A1A) }
 val Cream = Color(0xFFFBF6E9)
 val Heart = Color(0xFFE0524A)
@@ -202,13 +202,9 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
     LaunchedEffect(Unit) { shown = true }
     val t by animateFloatAsState(if (shown) 1f else 0f, if (shown) tween(360, easing = CubicBezierEasing(.22f, 1f, .36f, 1f)) else tween(230, easing = CubicBezierEasing(.4f, 0f, 1f, 1f)), label = "sheet")
     val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .92f).dp
-    androidx.compose.ui.window.Dialog(onDismissRequest = { dismiss(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val dv = androidx.compose.ui.platform.LocalView.current
-        SideEffect { (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w -> // jendela dialog memanjang sampai bilah navigasi, tanpa garis putih di tema gelap
-            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
-            w.setWindowAnimations(0)
-            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-            w.navigationBarColor = 0; w.statusBarColor = 0; if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false } }
+    // Digambar di dalam pohon Compose utama (bukan jendela Dialog) agar inset layar, bilah navigasi, dan tinggi lembar selalu pas.
+    androidx.activity.compose.BackHandler { dismiss(null) }
+    run {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f * t)).pointerInput(Unit) { detectTapGestures { dismiss(null) } }, contentAlignment = Alignment.BottomCenter) {
             Column(Modifier.graphicsLayer { translationY = (1f - t) * (size.height + 48.dp.toPx()); alpha = (t * 1.6f).coerceAtMost(1f) }
                 .padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = maxH).imePadding().navigationBarsPadding().clip(RoundedCornerShape(32.dp)).background(cardC()).pointerInput(Unit) { detectTapGestures { } }
@@ -397,9 +393,9 @@ class AnimMarkCtl { var play: ((Int?) -> Unit)? = null }
     AsyncImage(model = net, contentDescription = null, modifier = modifier, contentScale = fit)
 }
 
-/** Foto resmi akun hulhup/misyi/phipop (PNG transparan): latarnya mengikuti tema. */
-fun officialAvatar(url: String?) = url != null && Regex("/users/(phipop|misyi|hulhup)/avatar").containsMatchIn(url)
-fun officialUser(u: String?) = u == "phipop" || u == "misyi" || u == "hulhup"
+/** Foto resmi akun hulhup/misyi/ddouq (PNG transparan): latarnya mengikuti tema. */
+fun officialAvatar(url: String?) = url != null && Regex("/users/(ddouq|misyi|hulhup)/avatar").containsMatchIn(url)
+fun officialUser(u: String?) = u == "ddouq" || u == "misyi" || u == "hulhup"
 
 @Composable fun Avatar(url: String?, name: String, size: Dp) {
     Box(Modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {

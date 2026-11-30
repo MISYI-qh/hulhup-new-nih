@@ -384,3 +384,12 @@ CREATE INDEX IF NOT EXISTS poll_votes_post ON poll_votes(post_id);
 
 ALTER TABLE polls ADD COLUMN IF NOT EXISTS ends_at BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE polls ADD COLUMN IF NOT EXISTS allow_change BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- ddouq: memori per post (post_id=0: catatan umum dari seluruh post publik)
+CREATE TABLE IF NOT EXISTS phipop_pmem (
+  post_id BIGINT PRIMARY KEY,
+  notes   TEXT NOT NULL DEFAULT '',
+  buf     TEXT NOT NULL DEFAULT '',
+  turns   INT NOT NULL DEFAULT 0,
+  updated BIGINT NOT NULL DEFAULT 0
+);
