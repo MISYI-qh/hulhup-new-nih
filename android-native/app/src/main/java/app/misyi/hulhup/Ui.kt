@@ -51,6 +51,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import coil.compose.AsyncImage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.*
 
 val Brand = Color(0xFF5B47F5)
@@ -197,7 +198,7 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
 @Composable private fun SheetDialog(q: SheetReq) {
     var shown by remember { mutableStateOf(false) }
     val sc = rememberCoroutineScope()
-    fun dismiss(v: Any?) { if (q.result.isCompleted) return; sc.launch { shown = false; delay(230); q.result.complete(v) } }
+    fun dismiss(v: Any?) { if (q.result.isCompleted) return; sc.launch { // launch dari scope compose shown = false; delay(230); q.result.complete(v) } }
     LaunchedEffect(Unit) { shown = true }
     val t by animateFloatAsState(if (shown) 1f else 0f, if (shown) tween(360, easing = CubicBezierEasing(.22f, 1f, .36f, 1f)) else tween(230, easing = CubicBezierEasing(.4f, 0f, 1f, 1f)), label = "sheet")
     val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .92f).dp
