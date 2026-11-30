@@ -1432,8 +1432,8 @@
 "Audio is up to 15 seconds. A photo or video (video up to 10 seconds, compressed automatically) can be uploaded with 1 slot per 2 weeks for all accounts, first come first served. For music and other media: just paste the link in your text (Instagram, YouTube, TikTok, Spotify, SoundCloud, or a direct .jpg, .mp4, .mp3 link). It shows up and plays right inside the post, no link shown."
 ],
 "media_title": [
-"Media dari link",
-"Media from links"
+"Media (URL)",
+"Media (URL)"
 ],
 "media_add": [
 "Tambah",
@@ -1444,8 +1444,8 @@
 "Paste a media URL"
 ],
 "media_bad": [
-"Link harus diawali http:// atau https://",
-"Link must start with http:// or https://"
+"URL tidak valid",
+"Invalid URL"
 ],
 "n_phipop_code": [
 "mengirim kode akses Phipop-mu: {c}",
@@ -1480,8 +1480,8 @@
 "Phipop"
 ],
 "ph_intro": [
-"Phipop adalah AI Hulhup yang toxic, gaul, dan nggak punya filter basa-basi. Cuma bisa chat teks. Tag @phipop di post atau komentar juga dibalas. Aksesnya dibatasi dan perlu kode.",
-"Phipop is the Hulhup AI: toxic, slangy, zero small talk. Text chat only. Tag @phipop in a post or comment and it replies too. Access is limited and needs a code."
+"Phipop: AI toxic, cuma chat teks. Akses dibatasi, perlu kode.",
+"Phipop: a toxic AI, text chat only. Access is limited and needs a code."
 ],
 "ph_s1": [
 "Punya akun Hulhup",
@@ -1489,23 +1489,23 @@
 ],
 "ph_s2": [
 "Kirim permintaan dan ceritakan kamu mau pakai Phipop buat apa",
-"Send a request and tell us what you want Phipop for"
+"Send a request and tell us what you'd use Phipop for"
 ],
 "ph_s3": [
-"Tunggu kode akses lewat notifikasi (1 kode untuk 1 akun)",
-"Wait for the access code in notifications (1 code per account)"
+"Tunggu kode lewat notifikasi",
+"Wait for the code in your notifications"
 ],
 "ph_why": [
 "Kamu mau pakai Phipop buat apa?",
-"What do you want to use Phipop for?"
+"What would you use Phipop for?"
 ],
 "ph_send_req": [
 "Kirim permintaan",
 "Send request"
 ],
 "ph_req_sent": [
-"Permintaan terkirim. Tunggu kode di notifikasi.",
-"Request sent. Wait for the code in notifications."
+"Permintaan terkirim, tunggu kode di notifikasi",
+"Request sent, wait for the code in notifications"
 ],
 "ph_have_code": [
 "Punya kode?",
@@ -1524,8 +1524,8 @@
 "You"
 ],
 "ph_msg": [
-"Ketik ke Phipop…",
-"Message Phipop…"
+"Ketik pesan…",
+"Type a message…"
 ],
 "ph_left": [
 "Sisa {n}/{m}",
@@ -1540,15 +1540,15 @@
 "Unlimited"
 ],
 "ph_empty_chat": [
-"Sapa Phipop. Siapin mental.",
-"Say hi to Phipop. Brace yourself."
+"Mulai ngobrol sama Phipop",
+"Start chatting with Phipop"
 ],
 "ph_clear": [
 "Hapus riwayat",
 "Clear history"
 ],
 "ph_typing": [
-"Phipop lagi ngetik…",
+"Phipop lagi mengetik…",
 "Phipop is typing…"
 ],
 "ph_limit_note": [
@@ -1625,7 +1625,7 @@
 ],
 "ph_post_hint": [
 "Tema atau perintah buat Phipop (kosong = bebas, dia pilih sendiri)",
-"Theme or instruction for Phipop (empty = he picks)"
+"Theme or instruction for Phipop (empty = free, he picks)"
 ],
 "ph_rewrite": [
 "Tulis ulang",
@@ -1636,12 +1636,12 @@
 "Edit manually"
 ],
 "ph_posts_none": [
-"Belum ada postingan.",
-"No posts yet."
+"Belum ada postingan",
+"No posts yet"
 ],
 "ph_posting": [
-"Phipop lagi nulis…",
-"Phipop is writing…"
+"Phipop lagi nulis, tunggu sampai 1 menit…",
+"Phipop is writing, wait up to a minute…"
 ],
 "ph_post_open": [
 "Buka",
@@ -1660,20 +1660,20 @@
 "Post text"
 ],
 "ph_post_text_hint": [
-"Kosongkan untuk disuruh Phipop menulis sendiri.",
-"Leave empty to let Phipop write it."
+"Isi teks buat posting persis, atau kosongkan biar Phipop yang nulis.",
+"Fill text to post it exactly, or leave empty to let Phipop write."
 ],
 "ph_lag": [
 "Phipop lagi ngelag, coba lagi.",
 "Phipop is lagging, try again."
 ],
 "ph_persona": [
-"Kepribadian Phipop",
-"Phipop personality"
+"Kepribadian",
+"Personality"
 ],
 "ph_p_penjilat": [
 "Penjilat",
-"Flatterer"
+"Sycophant"
 ],
 "ph_p_jujur": [
 "Jujur",
@@ -1688,8 +1688,8 @@
 "Negative"
 ],
 "ph_p_brutal": [
-"Brutal tanpa filter",
-"Brutal, no filter"
+"Brutal",
+"Brutal"
 ],
 "n_td_post": [
 "Postinganmu telah di-take down. Alasan: {r}",
@@ -1716,16 +1716,16 @@
 "If off, tagging @phipop on this post won't get a reply."
 ],
 "mp_photo_cam": [
-"Foto kamera",
-"Camera photo"
+"Kamera",
+"Camera"
 ],
 "mp_photo_gal": [
 "Foto galeri",
 "Gallery photo"
 ],
 "mp_video_cam": [
-"Video kamera",
-"Camera video"
+"Rekam",
+"Record"
 ],
 "mp_video_gal": [
 "Video galeri",
@@ -1748,12 +1748,12 @@
 "The photo/video slot is taken by {u}. Opens again {d}."
 ],
 "mp_big": [
-"Berkasnya masih terlalu besar setelah dikompres.",
-"The file is still too large after compression."
+"Hasil masih terlalu besar, pilih yang lebih pendek",
+"Result is still too big, pick a shorter one"
 ],
 "mp_fail": [
-"Gagal menyiapkan berkas ini.",
-"Could not prepare this file."
+"Gagal memproses file",
+"Couldn't process the file"
 ],
 "n_badge": [
 "Selamat! Akunmu sekarang punya centang oranye di Hulhup.",
