@@ -67,17 +67,19 @@ export function MentionText({ text, className, style, clamp, hideQuote, ptag }: 
 
 /** Saran akun saat mengetik @… di kolom teks. */
 export function MentionBar({ value, onPick }: { value: string; onPick: (v: string) => void }) {
-  const [users, setUsers] = useState<any[]>([]); const q = useRef(''); const seq = useRef(0); const t = useRef<any>(null);
+  const [users, setUsers] = useState<any[]>([]); const [done, setDone] = useState(''); const q = useRef(''); const seq = useRef(0); const t = useRef<any>(null); const s = useStore();
   useEffect(() => {
     const m = /@([a-z0-9_]{1,20})$/.exec(value), nq = m?.[1] ?? '';
     if (nq === q.current) return; q.current = nq; clearTimeout(t.current);
-    if (!nq) { setUsers([]); return; }
+    if (!nq) { setUsers([]); setDone(''); return; }
     const my = ++seq.current;
-    t.current = setTimeout(async () => { try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(nq)}&m=1`); if (my === seq.current) setUsers((j.users as any[]).slice(0, 6)); } catch {} }, 280);
+    t.current = setTimeout(async () => { try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(nq)}&m=1`); if (my === seq.current) { setUsers((j.users as any[]).slice(0, 6)); setDone(nq); } } catch {} }, 280);
   }, [value]);
   useEffect(() => () => clearTimeout(t.current), []);
-  if (!users.length) return null;
-  return <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>{users.map((u) => (
+  const m0 = /@([a-z0-9_]{1,20})$/.exec(value), cur = m0?.[1] ?? '';
+  const locked = !!s.me && cur.length >= 2 && done === cur && 'phipop'.startsWith(cur) && !users.some((u) => u.username === 'phipop');
+  if (!users.length && !locked) return null;
+  return <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>{locked ? <div className="chip" style={{ flex: 'none', padding: '4px 14px 4px 6px', opacity: .65 }}><img src="/phipop.png" alt="" width={28} height={28} style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--bg)' }} /><span style={{ fontWeight: 700 }}>{s.t('pz_locked_tag')}</span></div> : null}{users.map((u) => (
     <button key={u.username} className="tap chip" style={{ padding: '4px 14px 4px 6px', flex: 'none' }} onClick={() => { const m = /@([a-z0-9_]{1,20})$/.exec(value); if (m) { onPick(`${value.slice(0, m.index)}@${u.username} `); setUsers([]); } }}>
       <Avatar url={u.avatar} name={u.name} size={28} /><span style={{ fontWeight: 700 }}>@{u.username}</span></button>))}</div>;
 }

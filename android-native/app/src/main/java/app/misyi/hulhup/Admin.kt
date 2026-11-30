@@ -11,6 +11,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,7 +35,7 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
-            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); else -> PhipopAdminBody() }
+            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); else -> PhipopAccess() }
         }
     }
 }
@@ -53,9 +54,7 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
     Card {
         row(s.t("adm_users"), "${o.optInt("users")}"); row(s.t("adm_posts"), "${o.optInt("posts")}")
         row(s.t("adm_badges"), "${b.optInt("purple")} / ${b.optInt("blue")} / ${b.optInt("orange")}")
-        row(s.t("adm_holders"), "${o.optInt("ai_holders")}"); row(s.t("adm_pending"), "${o.optInt("ai_pending")}")
-        row(s.t("adm_last_post"), if (o.optLong("ai_last_post") > 0) s.ago(o.optLong("ai_last_post")) else s.t("adm_never"))
-        HText(s.t("adm_ph_rule"), 12.5f, color = sub(), modifier = Modifier.padding(top = 4.dp))
+        row(s.t("adm_holders"), "${o.optInt("ai_holders")}")
         row(s.t("adm_quota"), "${fmtH(o.optDouble("ai_default_limit"))} ${s.t("adm_hours")} / ${fmtH(o.optDouble("ai_window_hours"))} ${s.t("adm_hours")}")
     }
 }
@@ -195,6 +194,62 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) { HText("@${x.optString("owner")}", 14.5f, FontWeight.ExtraBold, modifier = Modifier.weight(1f)); HText("sisa " + leftText(x.optLong("pin_until") - System.currentTimeMillis()), 12.5f, color = sub()) }
             HText(x.optString("desc").ifEmpty { "(audio)" }, 14f, color = sub(), modifier = Modifier.padding(top = 6.dp, bottom = 10.dp), maxLines = 4)
             PBtn("Lepas pin", { sc.launch { try { Api.req("POST", "/admin/pin", JSONObject().put("audio", x.optInt("id")).put("unpin", true)); load(); toast("Pin dilepas") } catch (e: Exception) { toast(s.err(e), true) } } }, ghost = true)
+        }
+    }
+}
+
+/** Izin Phipop: hanya akun berizin yang bisa tag @phipop. Memberi/mencabut izin mengirim notifikasi ke pemilik akun (padanan PhipopAccess di web admin.tsx). */
+@Composable private fun PhipopAccess() {
+    val s = Store; val sc = rememberCoroutineScope()
+    var h by remember { mutableStateOf<JSONObject?>(null) }; var r by remember { mutableStateOf<JSONObject?>(null) }; var q by remember { mutableStateOf("") }
+    suspend fun loadH() { try { h = Api.req("GET", "/phipop/admin") } catch (e: Exception) { toast(s.err(e), true) } }
+    suspend fun loadR() { try { r = Api.req("GET", "/admin/users?q=${java.net.URLEncoder.encode(q, "UTF-8")}") } catch (e: Exception) { toast(s.err(e), true) } }
+    LaunchedEffect(Unit) { loadH() }
+    LaunchedEffect(q) { kotlinx.coroutines.delay(250); loadR() }
+    fun call(body: JSONObject, ok: String) { sc.launch { try { Api.req("POST", "/phipop/admin/grant", body); toast(ok); loadH(); loadR() } catch (e: Exception) { toast(s.err(e), true) } } }
+    @Composable fun chip(label: String, on: Boolean = false, danger: Boolean = false, tap: () -> Unit) = Tap(onTap = tap) {
+        Box(Modifier.background(if (on) ink() else if (danger) Heart.copy(alpha = .13f) else bgOf(), RoundedCornerShape(50)).padding(14.dp, 9.dp)) { HText(label, 13f, FontWeight.ExtraBold, if (on) bgOf() else if (danger) Heart else ink(), maxLines = 1) }
+    }
+    val dl = h?.optDouble("default_limit", 10.0) ?: 10.0; val win = h?.optDouble("window_hours", 24.0) ?: 24.0
+    Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(Brush.linearGradient(listOf(Color(0x24FF8A3D), Color(0x24FF4F9A))), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        PhipopLogo(56.dp); Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) { HText(s.t("pz_title"), 19f, FontWeight.ExtraBold); HText(s.t("pz_sub"), 13f, color = sub(), modifier = Modifier.padding(top = 3.dp), lh = 18f) }
+    }
+    HText(s.t("pz_quota").replace("{l}", fmtH(dl)).replace("{w}", fmtH(win)) + " · " + s.t("pz_note"), 12.5f, color = sub(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp), lh = 18f)
+    val acc = h?.optJSONArray("access")
+    HText(s.t("pz_holders") + (if (acc != null) " · ${acc.length()}" else ""), 16f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+    if (acc == null) Spin() else if (acc.length() == 0) Card { HText(s.t("pz_none"), 14.5f, color = sub(), modifier = Modifier.fillMaxWidth(), align = androidx.compose.ui.text.style.TextAlign.Center) }
+    else for (i in 0 until acc.length()) {
+        val a = acc.getJSONObject(i); val u = a.optString("username"); val exempt = a.optBoolean("exempt"); val used = a.optDouble("used"); val lim = if (a.isNull("lim")) dl else a.optDouble("lim")
+        val pct = if (exempt) 1f else (used / lim).toFloat().coerceIn(0f, 1f)
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) { HText(a.optString("name"), 15f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, false)); HText("  @$u", 13.5f, color = sub(), maxLines = 1, modifier = Modifier.weight(1f, false)) }
+            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).fillMaxWidth().height(8.dp).background(bgOf(), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(pct).fillMaxHeight().background((if (!exempt && pct > .85f) Heart else Brand).copy(alpha = if (exempt) .45f else 1f), RoundedCornerShape(4.dp))) }
+            HText(if (exempt) s.t("pz_used_unl").replace("{u}", fmtH(used)) else s.t("pz_used").replace("{u}", fmtH(used)).replace("{l}", fmtH(lim)), 12.5f, color = sub())
+            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                chip(s.t("pz_unl"), on = exempt) { call(JSONObject().put("username", u).put("exempt", !exempt).put("lim", if (a.isNull("lim")) JSONObject.NULL else a.optInt("lim")), s.t("pz_saved")) }
+                chip(s.t("pz_limit")) { sc.launch {
+                    val v = sheet<String> { fin -> var t by remember { mutableStateOf(if (a.isNull("lim")) "" else a.optInt("lim").toString()) }; Column {
+                        HText(s.t("pz_limit") + " @" + u, 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 12.dp))
+                        PField(t, { t = it.filter { c -> c.isDigit() }.take(4) }, s.t("pz_limit_ph")); Spacer(Modifier.height(14.dp))
+                        PBtn(s.t("pa_save"), { fin(t) })
+                    } } ?: return@launch
+                    call(JSONObject().put("username", u).put("exempt", exempt).put("lim", if (v.isBlank()) JSONObject.NULL else v.toInt()), s.t("pz_saved"))
+                } }
+                chip(s.t("pz_revoke"), danger = true) { sc.launch { if (confirm(s.t("pz_revoke"), s.t("pz_revoke_q").replace("{u}", u), s.t("pz_revoke"), true)) call(JSONObject().put("username", u).put("revoke", true), s.t("pz_ok_revoke")) } }
+            }
+        }
+    }
+    HText(s.t("pz_grant"), 16f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 10.dp))
+    PField(q, { q = it }, s.t("pz_search")); Spacer(Modifier.height(10.dp))
+    val us = r?.optJSONArray("users") ?: run { Spin(); return }
+    for (i in 0 until us.length()) {
+        val x = us.getJSONObject(i); if (x.optBoolean("ai") || x.optString("username") == "phipop" || x.optBoolean("banned") || x.optString("status") != "active") continue
+        Card {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f)) { HText(x.optString("name"), 15f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, false)); HText("  @${x.optString("username")}", 13.5f, color = sub(), maxLines = 1, modifier = Modifier.weight(1f, false)) }
+                chip(s.t("pz_grant"), on = true) { call(JSONObject().put("username", x.optString("username")).put("exempt", false).put("lim", JSONObject.NULL), s.t("pz_ok_grant")) }
+            }
         }
     }
 }

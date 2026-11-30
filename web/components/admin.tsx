@@ -22,11 +22,9 @@ export function AdminScreen() {
     <div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4, marginBottom: 14 }}>
       {tabs.map((t, i) => <button key={t} className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 40, borderRadius: 22, fontWeight: 800, fontSize: 13.5, background: tab === i ? 'var(--ink)' : 'transparent', color: tab === i ? 'var(--bg)' : 'var(--ink)' }}>{t}</button>)}
     </div>
-    {tab === 0 ? <Overview /> : tab === 1 ? <Reports /> : tab === 2 ? <Pins /> : tab === 3 ? <Badges /> : <div>
-      <div style={card}><b>Phipop</b><div style={{ color: 'var(--sub)', margin: '6px 0 10px', lineHeight: 1.4 }}>Jatah (10 jam / 24 jam; pesan biasa 1 jam, post kecil 1 jam, sedang 1,5 jam, panjang 3 jam), pemegang akses, kode, dan post Phipop (otomatis 1x per 2 hari).</div><PBtn onClick={() => n.push('/phipop/admin')}>Buka kelola Phipop</PBtn></div></div>}
+    {tab === 0 ? <Overview /> : tab === 1 ? <Reports /> : tab === 2 ? <Pins /> : tab === 3 ? <Badges /> : <PhipopAccess />}
   </div></Screen>;
 }
-
 function useLoad<T>(path: string, dep: any = ''): [T | null, () => void] {
   const [d, setD] = useState<T | null>(null); const s = useStore();
   const load = () => { Api.req('GET', path).then(setD).catch((e) => toast(s.err(e), { bad: true })); };
@@ -41,8 +39,7 @@ function Overview() {
   return <div style={card}>
     {row('Pengguna aktif', d.users)}{row('Total post', d.posts)}
     {row('Centang ungu / biru / oranye', `${d.badges.purple ?? 0} / ${d.badges.blue ?? 0} / ${d.badges.orange ?? 0}`)}
-    {row('Pemegang akses Phipop', d.ai_holders)}{row('Permintaan akses menunggu', d.ai_pending)}
-    {row('Post otomatis Phipop terakhir', d.ai_last_post ? new Date(d.ai_last_post).toLocaleString() : '-')}{row('Jatah AI default', `${d.ai_default_limit} jam / ${d.ai_window_hours} jam`)}
+    {row('Pemegang izin Phipop', d.ai_holders)}{row('Jatah AI default', `${d.ai_default_limit} jam / ${d.ai_window_hours} jam`)}
   </div>;
 }
 
@@ -132,6 +129,52 @@ function Content({ onDone }: { onDone: () => void }) {
     {!d ? <Loader k="form" /> : d.items.map((x: any) => <div key={x.id} className="row2" style={{ gap: 8, padding: '8px 0', borderTop: '1px solid var(--line, rgba(128,128,128,.2))' }}>
       <div style={{ flex: 1, minWidth: 0 }}><b>@{x.user}</b><div style={{ color: 'var(--sub)', fontSize: 13, wordBreak: 'break-word' }}>{x.text || '(audio)'}</div></div>
       {x.taken_down ? <span style={{ color: 'var(--sub)', fontSize: 12 }}>diturunkan</span> : <button className="tap" onClick={() => takedown(kind === 'post' ? { audio: x.id } : { comment: x.id }, () => { load(); onDone(); }, s)} style={{ padding: '8px 12px', borderRadius: 999, fontWeight: 800, fontSize: 13, background: 'var(--bg)', color: '#E5484D' }}>Take down</button>}
+    </div>)}
+  </div>;
+}
+
+/** Izin Phipop: hanya akun berizin yang bisa tag @phipop. Pemberian/pencabutan mengirim notifikasi ke pemilik akun. */
+function PhipopAccess() {
+  const s = useStore(); const [q, setQ] = useState('');
+  const [h, loadH] = useLoad<any>('/phipop/admin');
+  const [r, loadR] = useLoad<any>(`/admin/users?q=${encodeURIComponent(q)}`, q);
+  const refresh = () => { loadH(); loadR(); };
+  const call = async (body: any, ok: string) => { try { await Api.req('POST', '/phipop/admin/grant', body); toast(ok); refresh(); } catch (e) { toast(s.err(e), { bad: true }); } };
+  const revoke = async (u: string) => { if (await confirmDlg(s.t('pz_revoke'), s.t('pz_revoke_q').replace('{u}', u), s.t('pz_revoke'), true)) call({ username: u, revoke: true }, s.t('pz_ok_revoke')); };
+  const setLim = async (a: any) => {
+    const v = (window.prompt(s.t('pz_limit_ph'), a.lim ?? '') ?? null); if (v === null) return;
+    call({ username: a.username, exempt: a.exempt, lim: v.trim() === '' ? null : Number(v) }, s.t('pz_saved'));
+  };
+  const chip = (on: boolean, danger = false) => ({ padding: '9px 15px', borderRadius: 999, fontWeight: 800, fontSize: 13, background: on ? 'var(--ink)' : danger ? 'rgba(229,72,77,.12)' : 'var(--bg)', color: on ? 'var(--bg)' : danger ? '#E5484D' : 'var(--ink)' }) as const;
+  const def = h?.default_limit ?? 10, win = h?.window_hours ?? 24;
+  const cand = (r?.users ?? []).filter((u: any) => !u.ai && u.username !== 'phipop' && u.status === 'active' && !u.banned);
+  return <div>
+    <div style={{ ...card, display: 'flex', gap: 14, alignItems: 'center', background: 'linear-gradient(135deg, rgba(255,138,61,.14), rgba(255,79,154,.14))' }}>
+      <img src="/phipop.png" alt="" width={56} height={56} style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--bg)', flex: 'none' }} />
+      <div style={{ minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 800 }}>{s.t('pz_title')}</div><div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.4, marginTop: 3 }}>{s.t('pz_sub')}</div></div>
+    </div>
+    <div style={{ color: 'var(--sub)', fontSize: 12.5, lineHeight: 1.45, margin: '0 4px 14px' }}>{s.t('pz_quota').replace('{l}', `${def}`).replace('{w}', `${win}`)} · {s.t('pz_note')}</div>
+
+    <div style={{ fontWeight: 800, fontSize: 16, margin: '4px 4px 10px' }}>{s.t('pz_holders')}{h ? <span style={{ color: 'var(--sub)', fontWeight: 600 }}> · {h.access.length}</span> : null}</div>
+    {!h ? <Loader k="form" /> : !h.access.length ? <div style={{ ...card, color: 'var(--sub)', textAlign: 'center' }}>{s.t('pz_none')}</div> : h.access.map((a: any) => {
+      const lim = a.lim ?? def, pct = a.exempt ? 100 : Math.min(100, (a.used / lim) * 100);
+      return <div key={a.username} style={card}>
+        <div className="row2" style={{ gap: 6 }}><b>{a.name}</b><span style={{ color: 'var(--sub)' }}>@{a.username}</span></div>
+        <div style={{ height: 8, borderRadius: 4, background: 'var(--bg)', margin: '10px 0 6px', overflow: 'hidden' }}><div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: a.exempt ? 'var(--brand)' : pct > 85 ? '#E5484D' : 'var(--brand)', opacity: a.exempt ? .45 : 1, transition: 'width .4s' }} /></div>
+        <div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{a.exempt ? s.t('pz_used_unl').replace('{u}', `${a.used}`) : s.t('pz_used').replace('{u}', `${a.used}`).replace('{l}', `${lim}`)}</div>
+        <div className="row2" style={{ gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
+          <button className="tap" style={chip(a.exempt)} onClick={() => call({ username: a.username, exempt: !a.exempt, lim: a.lim }, s.t('pz_saved'))}>{s.t('pz_unl')}</button>
+          <button className="tap" style={chip(false)} onClick={() => setLim(a)}>{s.t('pz_limit')}</button>
+          <button className="tap" style={chip(false, true)} onClick={() => revoke(a.username)}>{s.t('pz_revoke')}</button>
+        </div>
+      </div>;
+    })}
+
+    <div style={{ fontWeight: 800, fontSize: 16, margin: '18px 4px 10px' }}>{s.t('pz_grant')}</div>
+    <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.t('pz_search')} style={{ width: '100%', marginBottom: 10, padding: '12px 14px', borderRadius: 16, background: 'var(--soft)' }} />
+    {!r ? <Loader k="form" /> : cand.map((u: any) => <div key={u.username} style={{ ...card, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ flex: 1, minWidth: 0 }}><b>{u.name}</b> <span style={{ color: 'var(--sub)' }}>@{u.username}</span></div>
+      <button className="tap" style={chip(true)} onClick={() => call({ username: u.username, exempt: false, lim: null }, s.t('pz_ok_grant'))}>{s.t('pz_grant')}</button>
     </div>)}
   </div>;
 }

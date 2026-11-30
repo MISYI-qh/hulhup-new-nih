@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
-import { PhipopScreen } from '@/components/phipop';
-export const metadata: Metadata = { title: 'Phipop', robots: { index: false } };
-export default function Page() { return <PhipopScreen />; }
+import { redirect } from 'next/navigation';
+/** Chat Phipop sudah dihapus: Phipop sekarang hanya membalas komentar yang menandainya. */
+export default function Page() { redirect('/@phipop'); }

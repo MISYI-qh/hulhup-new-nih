@@ -15,7 +15,6 @@ export function DesktopRail() {
     { href: '/search', label: s.t('search'), icon: 'search_rounded', on: path.startsWith('/search') },
     { href: '/notifications', label: s.t('notif'), icon: 'notifications_none_rounded', on: path.startsWith('/notifications'), dot: s.unread > 0 },
     { href: me, label: s.me ? s.me.name || s.me.username : s.t('login'), icon: 'person_outline_rounded', on: !!s.me && (path.startsWith(`/@${s.me.username}`) || path.startsWith('/me')) },
-    { href: s.me ? '/phipop' : '/login', label: 'Phipop', img: '/phipop.png', on: path.startsWith('/phipop') },
     { href: '/settings', label: s.t('settings'), icon: 'tune_rounded', on: path.startsWith('/settings') },
   ];
   return <nav className="rail" aria-label="Menu">

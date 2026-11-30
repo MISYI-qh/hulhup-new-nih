@@ -38,7 +38,7 @@ object Store {
     @set:JvmName("rawLang") var lang by mutableStateOf("id")
     /** 0 = ikuti sistem, 1 = terang, 2 = gelap (urutan ThemeMode Flutter). */
     @set:JvmName("rawMode") var mode by mutableIntStateOf(0)
-    val autoUpd get() = sp.getBoolean("auto_upd", true)
+    val autoUpd get() = sp.getBoolean("auto_upd", false)
     fun setAutoUpd(v: Boolean) { sp.edit().putBoolean("auto_upd", v).apply(); poke() }
     fun openInstallPerm() { try { app.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${app.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     @set:JvmName("rawRemind") var remind = true; var fromOffline = false
@@ -173,10 +173,7 @@ object Store {
         starting = true
         var fresh: Int? = null
         scope.launch {
-            if (checkUpdate() && autoUpd) {
-                if (app.packageManager.canRequestPackageInstalls()) withContext(Dispatchers.IO) { AutoUpdate.run(app) }
-                else if (!sp.getBoolean("auto_perm_asked", false)) { sp.edit().putBoolean("auto_perm_asked", true).apply(); if (confirm(t("auto_perm_t"), t("auto_perm_b"), t("auto_perm_yes"))) openInstallPerm() }
-            }
+            if (checkUpdate() && autoUpd && app.packageManager.canRequestPackageInstalls()) withContext(Dispatchers.IO) { AutoUpdate.run(app) }
         }
         try {
             refresh()
@@ -259,6 +256,7 @@ object Store {
         "expiring" -> t("n_expiring").replace("{r}", if (extra.isEmpty()) "" else ": $extra"); "expired" -> t("n_expired").replace("{r}", if (extra.isEmpty()) "" else ": $extra"); "posted" -> t("n_posted").replace("{r}", if (extra.isEmpty()) "" else ": $extra")
         "takedown_post" -> t("n_td_post").replace("{r}", extra); "takedown_comment" -> t("n_td_comment").replace("{r}", extra)
         "phipop_code" -> t("n_phipop_code").replace("{extra}", extra)
+        "phipop_granted" -> t("n_phipop_granted"); "phipop_revoked" -> t("n_phipop_revoked")
         else -> t("n_follow")
     }
 

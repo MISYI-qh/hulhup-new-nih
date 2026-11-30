@@ -13,15 +13,5 @@
       "source": "/(.*)",
       "destination": "/api/index.js"
     }
-  ],
-  "crons": [
-    {
-      "path": "/cron/phipop-post?slot=am",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/cron/phipop-post?slot=pm",
-      "schedule": "0 14 * * *"
-    }
   ]
 }

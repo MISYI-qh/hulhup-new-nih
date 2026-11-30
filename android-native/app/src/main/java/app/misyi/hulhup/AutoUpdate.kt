@@ -30,7 +30,7 @@ object AutoUpdate {
         try {
             if (BuildConfig.BUILD == 0 || !c.packageManager.canRequestPackageInstalls()) return
             val sp = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE)
-            if (!sp.getBoolean("auto_upd", true)) return
+            if (!sp.getBoolean("auto_upd", false)) return
             if (System.currentTimeMillis() - sp.getLong("auto_upd_try", 0L) < 60 * 60000) return // maksimal sekali per jam
             val rq = Request.Builder().url("https://hulhup.my.id/version.json?t=${System.currentTimeMillis()}").header("x-hulhup-key", BuildConfig.DL_KEY).build()
             val latest = http.newCall(rq).execute().use { r -> if (!r.isSuccessful) return; JSONObject(r.body!!.string()).optString("build", "0").toIntOrNull() ?: 0 }

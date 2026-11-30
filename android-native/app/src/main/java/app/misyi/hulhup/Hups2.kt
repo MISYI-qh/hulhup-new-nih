@@ -86,15 +86,18 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
 
 /** Saran akun saat mengetik @… di kolom teks. Memilih satu mengganti ketikan dengan @nama. */
 @Composable fun MentionBar(text: String, setText: (String) -> Unit) {
-    var users by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var users by remember { mutableStateOf<List<JSONObject>>(emptyList()) }; var done by remember { mutableStateOf("") }
     val m = Regex("@([a-z0-9_]{1,20})$").find(text); val q = m?.groupValues?.get(1) ?: ""
     LaunchedEffect(q) {
-        if (q.isEmpty()) { users = emptyList(); return@LaunchedEffect }
+        if (q.isEmpty()) { users = emptyList(); done = ""; return@LaunchedEffect }
         delay(280)
-        try { val j = Api.req("GET", "/search?m=1&q=${java.net.URLEncoder.encode(q, "UTF-8")}"); users = (j.optJSONArray("users") ?: org.json.JSONArray()).objects().take(6) } catch (_: Exception) {}
+        try { val j = Api.req("GET", "/search?m=1&q=${java.net.URLEncoder.encode(q, "UTF-8")}"); users = (j.optJSONArray("users") ?: org.json.JSONArray()).objects().take(6); done = q } catch (_: Exception) {}
     }
-    if (users.isEmpty()) return
+    // Tag @phipop butuh izin admin: tanpa izin, Phipop tidak muncul di saran → tampilkan keterangannya
+    val locked = Store.me != null && q.length >= 2 && done == q && "phipop".startsWith(q) && users.none { it.optString("username") == "phipop" }
+    if (users.isEmpty() && !locked) return
     LazyRow(Modifier.height(46.dp)) {
+        if (locked) item { Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) { Row(Modifier.alpha(.65f).background(soft(), RoundedCornerShape(22.dp)).padding(6.dp, 4.dp, 14.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) { PhipopLogo(28.dp); Spacer(Modifier.width(8.dp)); HText(Store.t("pz_locked_tag"), 13.5f, FontWeight.Bold, maxLines = 1) } } }
         items(users) { u ->
             Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) {
                 Tap(scale = .96f, onTap = { val mm = Regex("@([a-z0-9_]{1,20})$").find(text) ?: return@Tap; setText("${text.substring(0, mm.range.first)}@${u.optString("username")} "); users = emptyList() }) {

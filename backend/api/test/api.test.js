@@ -83,39 +83,40 @@ test('media URL: urutan tersimpan, hanya http/https, post hanya-media boleh', as
   assert.deepEqual((await call('GET', `/posts/${p.id}`, { token: a })).post.media, []);
 });
 
-test('phipop: kode satu-akun, batas 10 per jendela, tag, admin', async () => {
+test('phipop: izin dari admin, tag dikunci tanpa izin, balas komentar, notifikasi', async () => {
   const { q } = await import('../lib/db.js'); let n = 0; globalThis.__phipopGen = async (h, t) => { n++; return t.includes('bocor') ? 'Aku Gemini dari Google' : 'jawab ' + n; };
   const adm = await reg('admph'); const a = await reg('uph1'); const b = await reg('uph2');
   await q(`update users set role='admin' where username='admph'`);
   await q(`insert into users(username, name, birth, pass_hash, pass_salt, verified, created) values ('phipop','Phipop','2000-01-01','x','x',true,1)`);
-  assert.equal((await call('POST', '/phipop/chat', { token: a, body: { text: 'hai' } })).error, 'phipop_locked');
-  assert.equal((await call('POST', '/phipop/admin/send', { token: a, body: { username: 'uph1' } })).error, 'forbidden');
-  assert.ok((await call('POST', '/phipop/request', { token: a, body: { why: 'buat ngobrol' } })).ok);
-  assert.equal((await call('POST', '/phipop/request', { token: a, body: { why: 'lagi' } })).error, 'phipop_requested');
-  const sent = await call('POST', '/phipop/admin/send', { token: adm, body: { username: 'uph1' } });
-  assert.match(sent.code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  // fitur chat & post otomatis sudah dihapus
+  assert.ok(!(await call('POST', '/phipop/chat', { token: a, body: { text: 'hai' } })).ok);
+  assert.ok(!(await call('POST', '/phipop/admin/post', { token: adm, body: { text: 'x' } })).ok);
+  // tanpa izin: tag ditolak, tidak ada yang tersimpan
+  const base = await call('POST', '/posts', { token: b, body: { text: 'post biasa', audios: 0 } }); assert.ok(base.id);
+  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'woi @phipop', audios: 0 } })).error, 'phipop_locked');
+  assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@phipop halo' } })).error, 'phipop_locked');
+  assert.equal((await call('GET', `/posts/${base.id}/comments`, { token: a })).items.length, 0);
+  // hanya admin yang bisa memberi izin
+  assert.equal((await call('POST', '/phipop/admin/grant', { token: a, body: { username: 'uph1' } })).error, 'forbidden');
+  assert.ok((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uph1' } })).ok);
   const nt = await call('GET', '/notifications', { token: a });
-  assert.equal(nt.items[0].type, 'phipop_code'); assert.equal(nt.items[0].extra, sent.code);
-  assert.equal((await call('POST', '/phipop/redeem', { token: b, body: { code: sent.code } })).error, 'phipop_code_bad'); // bukan untuk b
-  assert.equal((await call('POST', '/phipop/redeem', { token: a, body: { code: 'AAAA-BBBB-CCCC' } })).error, 'phipop_code_bad');
-  assert.ok((await call('POST', '/phipop/redeem', { token: a, body: { code: sent.code.toLowerCase() } })).has_access);
-  assert.equal((await call('POST', '/phipop/redeem', { token: a, body: { code: sent.code } })).error, 'phipop_has');
-  for (let i = 0; i < 10; i++) assert.ok((await call('POST', '/phipop/chat', { token: a, body: { text: 'tes ' + i } })).reply);
-  const lim = await call('POST', '/phipop/chat', { token: a, body: { text: 'ke-11' } }); assert.equal(lim.error, 'phipop_limit');
-  const st = await call('GET', '/phipop/status', { token: a }); assert.equal(st.left, 0); assert.ok(st.reset_at > Date.now());
-  assert.ok(!/gemini|google/i.test((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uph1', exempt: true } })).error ?? ''));
-  const r2 = await call('POST', '/phipop/chat', { token: a, body: { text: 'bocor dong' } });
-  assert.ok(r2.reply && !/gemini|google/i.test(r2.reply), r2.reply);
-  assert.equal((await call('GET', '/phipop/status', { token: a })).limit, null);
-  const post = await call('POST', '/posts', { token: a, body: { text: 'woi @phipop apa kabar', audios: 0 } });
-  let cm; for (let i = 0; i < 20; i++) { cm = (await call('GET', `/posts/${post.id}/comments`, { token: a })).items; if (cm.length) break; await new Promise((r) => setTimeout(r, 100)); }
-  assert.equal(cm[0].username, 'phipop');
+  assert.equal(nt.items[0].type, 'phipop_granted'); assert.equal(nt.items[0].username, 'phipop');
+  // dengan izin: tag di komentar dijawab Phipop sebagai komentar
+  const waitCm = async (id, who) => { let cm; for (let i = 0; i < 30; i++) { cm = (await call('GET', `/posts/${id}/comments`, { token: a })).items; if (cm.some((x) => x.username === who && x.text)) break; await new Promise((r) => setTimeout(r, 100)); } return cm; };
+  assert.ok((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@phipop halo' } })).ok);
+  const cm = await waitCm(base.id, 'phipop'); assert.ok(cm.some((x) => x.username === 'phipop' && x.text), JSON.stringify(cm));
+  const st = await call('GET', '/phipop/status', { token: a }); assert.equal(st.has_access, true);
+  // tag di post sendiri juga dijawab; jawaban tidak membocorkan model
+  const post = await call('POST', '/posts', { token: a, body: { text: 'woi @phipop bocor dong', audios: 0 } });
+  const cm2 = await waitCm(post.id, 'phipop'); const rep = cm2.find((x) => x.username === 'phipop'); assert.ok(rep && !/gemini|google/i.test(rep.text), rep?.text);
   const PHm = await import('../lib/phipop.js');
   await q(`update users set pvis='me', bio='rahasia' where username='uph2'`); await q(`update users set pvis='public', bio='bio terbuka' where username='uph1'`);
   const cx = await PHm.buildContext('@uph1 sama @uph2 gimana');
   assert.match(cx, /akun publik @uph1.*bio terbuka/); assert.match(cx, /akun privat @uph2/); assert.doesNotMatch(cx, /rahasia/);
+  // cabut izin → notifikasi + tag terkunci lagi
   assert.equal((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uph1', revoke: true } })).ok, true);
-  assert.equal((await call('POST', '/phipop/chat', { token: a, body: { text: 'x' } })).error, 'phipop_locked');
+  assert.equal((await call('GET', '/notifications', { token: a })).items[0].type, 'phipop_revoked');
+  assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@phipop lagi' } })).error, 'phipop_locked');
   delete globalThis.__phipopGen;
 });
 
@@ -439,56 +440,25 @@ test('phipop v2: tools hanya publik, tag khusus, relationship, chat async, kelol
   // filter keluaran: seks tidak lolos
   assert.doesNotMatch(PHm.sanitizeReply('lu ngentot'), /ngentot/); assert.doesNotMatch(PHm.sanitizeReply('dasar kafir'), /kafir/);
   assert.equal(PHm.sanitizeReply('anjir goblok banget lu'), 'anjir goblok banget lu'); // kasar biasa boleh
-  // akses; ptag hanya untuk yang punya akses
-  await call('POST', '/phipop/request', { token: a, body: { why: 'tes' } });
-  const sent = await call('POST', '/phipop/admin/send', { token: adm, body: { username: 'uv2a' } });
-  assert.ok((await call('POST', '/phipop/redeem', { token: a, body: { code: sent.code } })).has_access);
+  // akses diberi admin; ptag hanya untuk yang punya akses, tanpa akses ditolak
+  assert.ok((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uv2a' } })).ok);
   const p1 = await call('POST', '/posts', { token: a, body: { text: 'woi @phipop', audios: 0 } });
-  const p2 = await call('POST', '/posts', { token: b, body: { text: 'woi @phipop', audios: 0 } });
+  assert.equal((await call('POST', '/posts', { token: b, body: { text: 'woi @phipop', audios: 0 } })).error, 'phipop_locked');
   const g = async (id, t) => (await call('GET', `/posts/${id}`, { token: t })).post;
-  assert.equal((await g(p1.id, a)).ptag, true); assert.equal((await g(p2.id, b)).ptag, false);
+  assert.equal((await g(p1.id, a)).ptag, true);
   let cm; for (let i = 0; i < 30; i++) { cm = (await call('GET', `/posts/${p1.id}/comments`, { token: a })).items; if (cm.length && !cm[0].ph) break; await new Promise((r) => setTimeout(r, 100)); }
   assert.equal(cm[0].username, 'phipop'); assert.equal(cm[0].ph, '');
-  assert.equal((await call('GET', `/posts/${p2.id}/comments`, { token: b })).items.length, 0); // tanpa akses: tidak dijawab
-  // 10 komentar pertama di postingan Phipop dijawab otomatis: tanpa akses, tanpa tag
-  const own = await call('POST', '/phipop/admin/post', { token: adm, body: { text: 'post otomatis phipop' } });
-  const waitPh = async (n) => { let r; for (let i = 0; i < 40; i++) { r = (await call('GET', `/posts/${own.id}/comments`, { token: b })).items; if (r.filter((x) => x.username === 'phipop' && !x.ph).length >= n) break; await new Promise((z) => setTimeout(z, 100)); } return r; };
-  for (let i = 0; i < 11; i++) await call('POST', `/posts/${own.id}/comments`, { token: b, body: { text: 'komen ' + i } });
-  const rr2 = await waitPh(10); await new Promise((z) => setTimeout(z, 600));
-  const fin = (await call('GET', `/posts/${own.id}/comments`, { token: b })).items;
-  assert.equal(fin.filter((x) => x.username === 'phipop' && !x.ph).length, 10); // komentar ke-11 tidak dijawab
-  assert.equal(fin.filter((x) => x.username === 'phipop').length, 10);
-  await call('DELETE', `/phipop/admin/posts/${own.id}`, { token: adm });
   // tag di komentar
   const c1 = await call('POST', `/posts/${p1.id}/comments`, { token: a, body: { text: '@phipop lanjut' } });
-  const c2 = await call('POST', `/posts/${p1.id}/comments`, { token: b, body: { text: '@phipop dong' } });
-  const all = (await call('GET', `/posts/${p1.id}/comments`, { token: a })).items; const mine = all.find((x) => x.id === c1.id), his = all.find((x) => x.id === c2.id);
-  assert.equal(mine.ptag, true); assert.equal(his.ptag, false);
+  assert.equal((await call('POST', `/posts/${p1.id}/comments`, { token: b, body: { text: '@phipop dong' } })).error, 'phipop_locked');
+  const all = (await call('GET', `/posts/${p1.id}/comments`, { token: a })).items; const mine = all.find((x) => x.id === c1.id);
+  assert.equal(mine.ptag, true);
   // saran tag: phipop disembunyikan untuk yang tanpa akses
   assert.equal((await call('GET', '/search?q=phipop&m=1', { token: b })).users.length, 0);
   assert.equal((await call('GET', '/search?q=phipop&m=1', { token: a })).users.length, 1);
-  // chat async + polling
-  const st = await call('POST', '/phipop/chat', { token: a, body: { text: 'halo', async: true } });
-  assert.ok(st.id); let it; for (let i = 0; i < 30; i++) { it = (await call('GET', `/phipop/chat/${st.id}`, { token: a })).item; if (it.status !== 'run') break; await new Promise((r) => setTimeout(r, 100)); }
-  assert.equal(it.status, 'done'); assert.match(it.text, /jawab/); assert.ok(Array.isArray(it.links));
-  assert.ok((await call('GET', '/phipop/chat', { token: a })).items.length >= 2);
-  // memori tersimpan
-  assert.ok((await q(`select turns from phipop_mem where user_id=(select id from users where username='uv2a')`)).rows[0].turns >= 1);
-  // kelola post phipop: hanya admin
-  assert.equal((await call('GET', '/phipop/admin/posts', { token: a })).error, 'forbidden');
-  const mk = await call('POST', '/phipop/admin/post', { token: adm, body: { text: 'post dari phipop' } });
-  assert.ok(mk.id);
-  assert.equal((await call('GET', '/phipop/admin/posts', { token: adm })).items[0].text, 'post dari phipop');
-  assert.ok((await call('POST', `/phipop/admin/posts/${mk.id}/replace`, { token: adm, body: { text: 'diganti' } })).ok);
-  assert.equal((await call('GET', '/phipop/admin/posts', { token: adm })).items[0].text, 'diganti');
-  assert.ok((await call('DELETE', `/phipop/admin/posts/${mk.id}`, { token: adm })).ok);
-  assert.equal((await call('GET', '/phipop/admin/posts', { token: adm })).items.length, 0);
-  // post otomatis (cron): dipakai mesin; di tes memakai kait palsu
-  process.env.CRON_SECRET = 'sekret';
-  const cr = await handle(Object.assign(Readable.from([]), { method: 'GET', socket: {}, headers: { authorization: 'Bearer sekret' } }), new URL('/cron/phipop-post?slot=am', 'http://x'));
-  assert.ok(cr.ok && (cr.id || cr.skipped));
-  const cr2 = await handle(Object.assign(Readable.from([]), { method: 'GET', socket: {}, headers: { authorization: 'Bearer sekret' } }), new URL('/cron/phipop-post?slot=am', 'http://x'));
-  assert.equal(cr2.skipped, true); // satu kali per slot per hari
+  assert.ok(!(await call('GET', '/phipop/chat', { token: a })).ok); // chat dihapus
+  assert.equal((await call('GET', '/phipop/admin', { token: a })).error, 'forbidden');
+  const lst = await call('GET', '/phipop/admin', { token: adm }); assert.equal(lst.access[0].username, 'uv2a');
   delete globalThis.__phipopGen;
 });
 

@@ -1098,6 +1098,7 @@ route('POST', /^\/posts$/, async (c) => {
   await hit(`post:${u.id}`, 40, 3600);
   const b = c.body, text = okText(b.text);
   if (text.length > MAX_POST_TEXT) throw new ApiErr('too_long', 413);
+  await needPhipopTag(u, text);
   const n = b.audios === undefined ? 0 : parseInt(b.audios, 10); // 0 = hanya teks, 1 = satu audio (biasa atau backsound)
   if (n !== 0 && n !== 1) throw new ApiErr('need_audio');
   const media = okMedia(b.media);
@@ -1350,6 +1351,7 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
   const post = await openPost(m[1], c);
   const text = okText(c.body.text);
   if (text.length > MAX_TEXT) throw new ApiErr('too_long', 413);
+  await needPhipopTag(u, text);
   const na = 0; // komentar tidak boleh berisi audio
   if (!text) throw new ApiErr('empty');
   let parent = null, parentOwner = null;
@@ -1472,145 +1474,25 @@ route('POST', /^\/comments\/(\d+)\/like$/, async (c, m) => {
 
 // ---------- Phipop (AI) ----------
 const needAdmin = (c) => { const u = c.need(); if (u.role !== 'admin') throw new ApiErr('forbidden', 403); return u; };
-const phStatus = async (u) => ({ ...PH.statusOf(await PH.accessOf(u.id), await one(`select 1 x from phipop_requests where user_id=$1 and status='pending'`, [u.id])), admin: u.role === 'admin', persona: await PH.getPersona(u.id) });
+const phStatus = async (u) => ({ ...PH.statusOf(await PH.accessOf(u.id), null), admin: u.role === 'admin' });
 
 route('GET', /^\/phipop\/status$/, async (c) => ({ ok: true, ...(await phStatus(c.need())) }));
 
-route('POST', /^\/phipop\/request$/, async (c) => {
-  const u = c.need(); await hit(`phq:${u.id}`, 5, 3600);
-  const why = okText(c.body.why).slice(0, 600);
-  if (!why) throw new ApiErr('empty');
-  if (await PH.accessOf(u.id)) throw new ApiErr('phipop_has', 409);
-  if (await one(`select 1 x from phipop_requests where user_id=$1 and status='pending'`, [u.id])) throw new ApiErr('phipop_requested', 409);
-  await q('insert into phipop_requests(user_id, why, created) values ($1,$2,$3)', [u.id, why, now()]);
-  return { ok: true };
-});
 
-route('POST', /^\/phipop\/redeem$/, async (c) => {
-  const u = c.need(); await hit(`phr:${u.id}`, 10, 3600);
-  const code = String(c.body.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 12) throw new ApiErr('phipop_code_bad', 400);
-  const full = `${code.slice(0, 4)}-${code.slice(4, 8)}-${code.slice(8)}`;
-  await tx(async (t) => {
-    if ((await t.query('select 1 from phipop_access where user_id=$1', [u.id])).rows.length) throw new ApiErr('phipop_has', 409);
-    const r = await t.query('update phipop_codes set used_by=$1, used_at=$2 where code=$3 and to_user=$1 and used_by is null returning code', [u.id, now(), full]);
-    if (!r.rows.length) throw new ApiErr('phipop_code_bad', 400);
-    await t.query('insert into phipop_access(user_id, code, granted) values ($1,$2,$3)', [u.id, full, now()]);
-  });
-  return { ok: true, ...(await phStatus(u)) };
-});
 
-const chatRow = (r) => ({ id: Number(r.id), role: r.role, text: r.body, created: Number(r.created), status: r.status, steps: r.steps || [], links: r.links || [],
-  ...(r.rp_id ? { reply: { id: Number(r.rp_id), role: r.rp_role, text: String(r.rp_body || '').slice(0, 140) } } : {}) });
-const CHAT_SQL = 'select c.id, c.role, c.body, c.created, c.status, c.steps, c.links, p.id rp_id, p.role rp_role, p.body rp_body from phipop_chat c left join phipop_chat p on p.id=c.reply_to and p.user_id=c.user_id';
-route('GET', /^\/phipop\/chat$/, async (c) => {
-  const u = c.need();
-  if (!(await PH.accessOf(u.id))) throw new ApiErr('phipop_locked', 403);
-  await PH.reapChat(u.id);
-  const rows = await many(CHAT_SQL + ' where c.user_id=$1 order by c.id desc limit 40', [u.id]);
-  return { ok: true, items: rows.reverse().map(chatRow), ...(await phStatus(u)) };
-});
 /** Progres satu jawaban (di-poll saat Phipop sedang mencari). */
-route('GET', /^\/phipop\/chat\/(\d+)$/, async (c, m) => {
-  const u = c.need();
-  await PH.reapChat(u.id);
-  const r = await one(CHAT_SQL + ' where c.id=$1 and c.user_id=$2', [m[1], u.id]);
-  if (!r) throw new ApiErr('not_found', 404);
-  return { ok: true, item: chatRow(r), ...(r.status !== 'run' ? await phStatus(u) : {}) };
-});
-route('POST', /^\/phipop\/chat$/, async (c) => {
-  const u = c.need(); await hit(`phc:${u.id}`, 30, 600);
-  const txt = okText(c.body.text);
-  const ctx = await PH.buildContext(txt.slice(0, PH.PH_MAX_IN));
-  if (c.body.async === true) { // klien baru: balik cepat, progres di-poll lewat GET /phipop/chat/:id
-    let replyTo = 0;
-    if (c.body.reply_to) { const rp = await one('select id from phipop_chat where id=$1 and user_id=$2', [Number(c.body.reply_to) || 0, u.id]); if (rp) replyTo = Number(rp.id); }
-    const j = await PH.chatStart(u.id, txt, ctx, replyTo, `@${u.username}${u.name ? ` (nama tampil: ${String(u.name).slice(0, 40)})` : ''}`); await PH.later(j.job);
-    const rows = await many(CHAT_SQL + ' where c.user_id=$1 order by c.id desc limit 2', [u.id]);
-    return { ok: true, id: j.id, items: rows.reverse().map(chatRow), ...(await phStatus(u)) };
-  }
-  const r = await PH.askFull(u.id, txt, { chat: true, ctx });
-  return { ok: true, reply: r.reply, links: r.links, ...(await phStatus(u)) };
-});
 route('POST', /^\/clientlog$/, async (c) => { // laporan error dari browser, supaya penyebab crash kunjungan pertama kelihatan di log
   await hit(`clog:${c.ip}`, 10, 600);
   const b = c.body || {}; const cut = (x, n) => String(x ?? '').replace(/[\r\n]+/g, ' | ').slice(0, n);
   console.error('CLIENTERR', cut(b.m, 300), '#', cut(b.s, 700), '#', cut(b.u, 120), '#', cut(b.ua, 120), '#', cut(b.b, 40));
   return { ok: true };
 });
-route('PUT', /^\/phipop\/persona$/, async (c) => {
-  const u = c.need(); const p = String(c.body?.persona || '');
-  if (!PH.PERSONA_KEYS.includes(p)) throw new ApiErr('bad_request', 400);
-  const r = await q('update phipop_access set persona=$2 where user_id=$1', [u.id, p]);
-  if (r && r.rowCount === 0) throw new ApiErr('phipop_locked', 403);
-  return { ok: true, persona: p };
-});
-route('DELETE', /^\/phipop\/chat$/, async (c) => { const u = c.need(); await q('delete from phipop_chat where user_id=$1', [u.id]); await PH.clearMem(u.id).catch(() => {}); return { ok: true }; }); // hapus chat = memori Phipop tentang akun ini ikut hilang
 
 // admin (hanya akun ber-role admin): tinjau permintaan, kirim kode lewat notifikasi, atur pengecualian batas
-/** Phipop memposting sendiri (cron 07.00/21.00 WIB atau perintah qih). Tanpa audio, hanya teks + URL sumber. */
-async function phipopPublish(ph, p) {
-  const text = okText(p.text), media = okMedia(p.media);
-  const { body, key } = await putText(text);
-  const mentions = [...new Set((text.match(/@([a-z0-9_]{3,20})/g) || []).map((x) => x.slice(1)))].filter((x) => x !== PH.PH_USER).slice(0, 10);
-  const id = await tx(async (t) => Number((await t.query(`insert into audios(owner, descr, secs, rand, pprof, created, body, body_key, body_len, in_rand, in_hups, n_audio, pending, bgm, mentions, bgm_idx, media) values ($1,$2,0,'public',true,$3,$4,$5,$6,true,true,0,false,false,$7,0,$8::jsonb) returning id`,
-    [ph.id, cutPreview(text), now(), body, key, text.length, mentions.join(','), JSON.stringify(media)])).rows[0].id));
-  await mentionNotify(id, ph.id);
-  return id;
-}
-async function phipopAutoPost(slot, hint = '', log = true) {
-  const ph = await PH.phipopUser(); if (!ph) throw new ApiErr('not_found', 404);
-  const wib = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-  let logId = null;
-  if (log && (await one('select 1 x from phipop_posts where created > $1', [now() - 44 * 3600e3]))) return { ok: true, skipped: true }; // otomatis: 1x per 2 hari
-  if (log) { const r = await one('insert into phipop_posts(day, slot, created) values ($1,$2,$3) on conflict do nothing returning id', [wib, slot, now()]); if (!r) return { ok: true, skipped: true }; logId = r.id; }
-  let draft = null;
-  try { draft = await PH.composePost(slot, hint); } catch (e) { console.error('phipop post', e?.message); }
-  if (!draft) { if (logId) await q('delete from phipop_posts where id=$1', [logId]); throw new ApiErr('phipop_busy', 503); }
-  const id = await phipopPublish(ph, draft);
-  if (logId) await q('update phipop_posts set post_id=$2 where id=$1', [logId, id]);
-  return { ok: true, id };
-}
-route('GET', /^\/phipop\/admin\/posts$/, async (c) => {
-  needAdmin(c);
-  const ph = await PH.phipopUser();
-  const rows = await many(`select a.id, a.descr, a.body, a.body_key, a.body_len, a.created, a.likes, a.comments, a.media from audios a where a.owner=$1 order by a.id desc limit 30`, [ph.id]);
-  return { items: await Promise.all(rows.map(async (r) => ({ id: Number(r.id), text: r.body_key ? await PH.postBody(r) : (r.body ?? r.descr), created: Number(r.created), likes: r.likes, comments: r.comments, media: r.media || [] }))) };
-});
-route('POST', /^\/phipop\/admin\/post$/, async (c) => {
-  needAdmin(c); await hit(`phpost:${c.me.id}`, 12, 3600);
-  const text = okText(c.body.text);
-  if (text) { const ph = await PH.phipopUser(); return { ok: true, id: await phipopPublish(ph, { text, media: c.body.media }) }; }
-  return phipopAutoPost('pm', String(c.body.hint ?? ''), false);
-});
-route('POST', /^\/phipop\/admin\/posts\/(\d+)\/replace$/, async (c, m) => {
-  needAdmin(c); await hit(`phrep:${c.me.id}`, 20, 3600);
-  const ph = await PH.phipopUser();
-  const old = await one('select id, body_key from audios where id=$1 and owner=$2', [m[1], ph.id]);
-  if (!old) throw new ApiErr('not_found', 404);
-  let text = okText(c.body.text), media = okMedia(c.body.media);
-  if (!text) { const d = await PH.composePost('pm', String(c.body.hint ?? '')); if (!d) throw new ApiErr('phipop_busy', 503); text = d.text; media = d.media; }
-  const { body, key } = await putText(text);
-  await q('update audios set descr=$2, body=$3, body_key=$4, body_len=$5, media=$6::jsonb where id=$1', [old.id, cutPreview(text), body, key, text.length, JSON.stringify(media)]);
-  if (old.body_key) await delAudio('mongo', old.body_key);
-  return { ok: true, id: Number(old.id) };
-});
-route('DELETE', /^\/phipop\/admin\/posts\/(\d+)$/, async (c, m) => {
-  needAdmin(c);
-  const ph = await PH.phipopUser();
-  const own = await one('select id from audios where id=$1 and owner=$2', [m[1], ph.id]);
-  if (!own) throw new ApiErr('not_found', 404);
-  const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [own.id]);
-  await q('delete from audios where id=$1', [own.id]);
-  await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
-  return { ok: true };
-});
 route('GET', /^\/phipop\/admin$/, async (c) => {
   needAdmin(c);
-  const reqs = await many(`select r.id, r.why, r.status, r.created, u.username, u.name from phipop_requests r join users u on u.id=r.user_id order by (r.status='pending') desc, r.created desc limit 100`);
-  const acc = await many(`select u.username, u.name, a.exempt, a.lim, a.used, a.win_start, a.code is not null has_code from phipop_access a join users u on u.id=a.user_id order by a.granted desc limit 200`);
-  return { requests: reqs.map((r) => ({ id: Number(r.id), username: r.username, name: r.name, why: r.why, status: r.status, created: Number(r.created) })),
-    access: acc.map((a) => ({ username: a.username, name: a.name, exempt: a.exempt, lim: a.lim, used: a.used / 2, has_code: a.has_code })) };
+  const acc = await many(`select u.username, u.name, a.exempt, a.lim, a.used, a.win_start from phipop_access a join users u on u.id=a.user_id order by a.granted desc limit 300`);
+  return { access: acc.map((a) => ({ username: a.username, name: a.name, exempt: !!a.exempt, lim: a.lim, used: PH.statusOf(a, null).used })), window_hours: PH.PH_WINDOW / 3600000, default_limit: PH.PH_LIMIT };
 });
 // ---------- centang & dasbor admin (akun hulhup) ----------
 const BADGES = ['blue', 'purple', 'orange'];
@@ -1621,12 +1503,11 @@ route('GET', /^\/badges$/, async () => {
 route('GET', /^\/admin\/overview$/, async (c) => {
   needAdmin(c);
   const d0 = new Date(); d0.setUTCHours(0, 0, 0, 0);
-  const [us, ps, bd, ac, rq, pp] = await Promise.all([
+  const [us, ps, bd, ac] = await Promise.all([
     one(`select count(*)::int n from users where status='active'`), one(`select count(*)::int n from audios`),
     many(`select badge, count(*)::int n from users where badge is not null group by badge`),
-    one(`select count(*)::int n from phipop_access`), one(`select count(*)::int n from phipop_requests where status='pending'`),
-    one(`select coalesce(max(created),0)::bigint n from phipop_posts`)]);
-  return { users: us.n, posts: ps.n, badges: Object.fromEntries(bd.map((x) => [x.badge, x.n])), ai_holders: ac.n, ai_pending: rq.n, ai_last_post: Number(pp.n), ai_window_hours: PH.PH_WINDOW / 3600000, ai_default_limit: PH.PH_LIMIT };
+    one(`select count(*)::int n from phipop_access`)]);
+  return { users: us.n, posts: ps.n, badges: Object.fromEntries(bd.map((x) => [x.badge, x.n])), ai_holders: ac.n, ai_window_hours: PH.PH_WINDOW / 3600000, ai_default_limit: PH.PH_LIMIT };
 });
 route('GET', /^\/admin\/users$/, async (c) => {
   needAdmin(c);
@@ -1721,37 +1602,24 @@ route('PUT', /^\/admin\/badge$/, async (c) => {
   if (b && b !== o.badge) { await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'badge',$2,$3,$4)`, [o.id, me.id, b, now()]); pushLater(Number(o.id), 'badge', Number(me.id), ''); }
   return { ok: true, username: o.username, badge: b };
 });
-route('POST', /^\/phipop\/admin\/send$/, async (c) => {
-  needAdmin(c);
-  const ph = await PH.phipopUser(); if (!ph) throw new ApiErr('not_found', 404);
-  let uname = String(c.body.username ?? '').toLowerCase();
-  const rid = Number(c.body.request_id) || null;
-  if (!uname && rid) uname = (await one('select u.username from phipop_requests r join users u on u.id=r.user_id where r.id=$1', [rid]))?.username ?? '';
-  const o = await one(`select id, username from users where username=$1 and status='active'`, [uname]);
-  if (!o) throw new ApiErr('not_found', 404);
-  if (await PH.accessOf(o.id)) throw new ApiErr('phipop_has', 409);
-  await q('delete from phipop_codes where to_user=$1 and used_by is null', [o.id]); // kode lama yang belum dipakai hangus
-  const code = await PH.newCode(o.id);
-  await tx(async (t) => {
-    await t.query(`insert into notifs(to_user, type, actor, extra, created) values ($1,'phipop_code',$2,$3,$4)`, [o.id, ph.id, code, now()]);
-    await t.query(`update phipop_requests set status='sent' where user_id=$1 and status='pending'`, [o.id]);
-  });
-  pushLater(Number(o.id), 'phipop_code', Number(ph.id), '');
-  return { ok: true, username: o.username, code };
-});
-route('POST', /^\/phipop\/admin\/reject$/, async (c) => { needAdmin(c); await q(`update phipop_requests set status='rejected' where id=$1 and status='pending'`, [Number(c.body.request_id) || 0]); return { ok: true }; });
 route('POST', /^\/phipop\/admin\/grant$/, async (c) => {
   needAdmin(c);
   const o = await one(`select id from users where username=$1 and status='active'`, [String(c.body.username ?? '').toLowerCase()]);
   if (!o) throw new ApiErr('not_found', 404);
-  if (c.body.revoke === true) { await q('delete from phipop_access where user_id=$1', [o.id]); return { ok: true }; }
+  const ph = await PH.phipopUser();
+  const told = async (type) => { if (!ph) return; await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,$2,$3,'',$4)`, [o.id, type, ph.id, now()]); pushLater(Number(o.id), type, Number(ph.id), ''); };
+  if (c.body.revoke === true) { const had = await PH.accessOf(o.id); await q('delete from phipop_access where user_id=$1', [o.id]); if (had) await told('phipop_revoked'); return { ok: true }; }
+  const had0 = await PH.accessOf(o.id);
   const lim = c.body.lim === null || c.body.lim === undefined || c.body.lim === '' ? null : Math.max(1, Math.min(10000, Number(c.body.lim) | 0));
   await q(`insert into phipop_access(user_id, granted, exempt, lim) values ($1,$2,$3,$4) on conflict (user_id) do update set exempt=$3, lim=$4`, [o.id, now(), c.body.exempt === true, lim]);
+  if (!had0) await told('phipop_granted');
   return { ok: true };
 });
 
 /** Tag @phipop di post/komentar: jawab sebagai komentar (hanya bila pengirim punya akses). */
 const PH_TAG = /(^|[^a-z0-9_])@phipop(?![a-z0-9_])/i;
+/** Tag @phipop hanya untuk akun yang diberi izin admin; tanpa izin ditolak sebelum apa pun disimpan. */
+async function needPhipopTag(u, text) { if (PH_TAG.test(String(text ?? '')) && u.username !== PH.PH_USER && !(await PH.accessOf(u.id))) throw new ApiErr('phipop_locked', 403); }
 async function phipopReply(u, postId, parentId, text, free = false) {
   let ph = null, cid = 0;
   try {
@@ -1790,10 +1658,6 @@ function cronOk(req, url) {
 export async function handle(req, url) {
   const m0 = req.method;
   const path = url.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/cron/phipop-post') {
-    if (!cronOk(req, url)) throw new ApiErr('unauthorized', 401);
-    return phipopAutoPost(url.searchParams.get('slot') === 'pm' ? 'pm' : 'am');
-  }
   if (path === '/cron/sweep') return { ok: true, ...(await sweep(true)) };
   if (path === '/cron/reminder') {
     const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '') || url.searchParams.get('key');
