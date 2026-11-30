@@ -3,7 +3,7 @@ export function Icon({ n, size = 24, color, style }: { n: string; size?: number;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={color || 'currentColor'} aria-hidden="true" style={{ flex: 'none', ...style }} dangerouslySetInnerHTML={{ __html: ICONS[n] || '' }} />;
 }
 
-export type HK = 'sorot' | 'comment' | 'hups' | 'acak' | 'save' | 'share' | 'add';
+export type HK = 'sorot' | 'comment' | 'hups' | 'acak' | 'save' | 'share' | 'add' | 'menu';
 /** Ikon buatan sendiri (terjemahan _HPainter): garis tipis berujung bulat. */
 export function HIcon({ k, filled, size = 24, color = 'currentColor', burst = 1 }: { k: HK; filled?: boolean; size?: number; color?: string; burst?: number }) {
   const st = { stroke: color, strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -30,6 +30,7 @@ export function HIcon({ k, filled, size = 24, color = 'currentColor', burst = 1 
     case 'hups': body = <><circle cx="5.6" cy="6" r="2.4" {...st} /><circle cx="5.6" cy="17.4" r="2.4" {...st} />{L(5.6, 8.4, 5.6, 15)}{L(10.6, 5, 20, 5)}{L(10.6, 8.4, 16.4, 8.4)}{L(10.6, 16.4, 20, 16.4)}{L(10.6, 19.8, 15.4, 19.8)}</>; break;
     case 'acak': body = <><path d="M3 7.5H6.4C10.4 7.5 11.4 16.5 15.4 16.5H19.4" {...st} /><path d="M3 16.5H6.4C10.4 16.5 11.4 7.5 15.4 7.5H19.4" {...st} /><path d="M17.2 14.3L19.4 16.5L17.2 18.7" {...st} /><path d="M17.2 5.3L19.4 7.5L17.2 9.7" {...st} /></>; break;
     case 'share': body = <><circle cx="6.5" cy="12" r="2.6" {...st} /><circle cx="17.5" cy="5.8" r="2.6" {...st} /><circle cx="17.5" cy="18.2" r="2.6" {...st} />{L(8.8, 10.8, 15.2, 7)}{L(8.8, 13.2, 15.2, 17)}</>; break;
+    case 'menu': body = <>{L(4, 7, 20, 7, { ...st, strokeWidth: 2.1 })}{L(4, 12, 13, 12, { ...st, strokeWidth: 2.1 })}{L(4, 17, 17, 17, { ...st, strokeWidth: 2.1 })}</>; break;
     case 'add': body = <>{L(12, 5, 12, 19)}{L(5, 12, 19, 12)}</>; break;
   }
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ flex: 'none' }}>{body}</svg>;

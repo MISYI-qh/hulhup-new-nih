@@ -93,6 +93,8 @@ val LocalDark = compositionLocalOf { false }
         if (dot) Box(Modifier.align(Alignment.TopEnd).padding(top = 11.dp, end = 11.dp).size(9.dp).background(Heart, CircleShape).border(1.5.dp, bgOf(), CircleShape))
     } }
 
+@Composable fun MenuBtn(onTap: () -> Unit) = Tap(onTap = onTap) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { HIcon(HK.menu, size = 26.dp, color = ink()) } }
+
 @Composable fun PBtn(label: String, onTap: (() -> Unit)?, icon: ImageVector? = null, loading: Boolean = false, ghost: Boolean = false, color: Color? = null, fgc: Color? = null, modifier: Modifier = Modifier) {
     val fg = fgc ?: if (ghost) ink() else if (color == null && isDark()) Color(0xFF111111) else Color.White
     val bg = if (ghost) soft() else (color ?: ink())
@@ -411,7 +413,7 @@ fun officialUser(u: String?) = u == "phipop" || u == "misyi" || u == "hulhup"
     }
 }
 
-enum class HK { sorot, comment, hups, acak, save, share, add }
+enum class HK { sorot, comment, hups, acak, save, share, add, menu }
 
 /** Ikon buatan sendiri, garis tipis berujung bulat (padanan _HPainter). */
 @Composable fun HIcon(k: HK, filled: Boolean = false, size: Dp = 24.dp, color: Color, burst: Float = 1f) {
@@ -461,6 +463,7 @@ enum class HK { sorot, comment, hups, acak, save, share, add }
                     line(Offset(8.8f, 10.8f), Offset(15.2f, 7f)); line(Offset(8.8f, 13.2f), Offset(15.2f, 17f))
                 }
                 HK.add -> { line(Offset(12f, 5f), Offset(12f, 19f)); line(Offset(5f, 12f), Offset(19f, 12f)) }
+                HK.menu -> { val w = 2.1f; drawLine(color, Offset(4f, 7f), Offset(20f, 7f), w, StrokeCap.Round); drawLine(color, Offset(4f, 12f), Offset(13f, 12f), w, StrokeCap.Round); drawLine(color, Offset(4f, 17f), Offset(17f, 17f), w, StrokeCap.Round) }
             }
         }
     }

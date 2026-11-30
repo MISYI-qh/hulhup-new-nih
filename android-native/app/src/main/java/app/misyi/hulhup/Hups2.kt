@@ -278,7 +278,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
 
     if (loading) { Loader(); return }
     if (error != null) { Empty(Icons.Rounded.CloudOff, error!!, action = { PBtn(s.t("retry"), { loading = true; sc.launch { load() } }, modifier = Modifier.width(160.dp)) }); return }
-    LogoRefresh({ load() }) {
+    LogoRefresh({ load(); ls.scrollToItem(0) }) {
         if (items.isEmpty()) LazyColumn(Modifier.fillMaxSize()) { item { Spacer(Modifier.height(80.dp)); Empty(Icons.Outlined.Forum, s.t("no_hups"), custom = { HIcon(HK.hups, size = 32.dp, color = sub()) }) } }
         else Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(16.dp, if (pins.isEmpty()) 6.dp else 50.dp, 16.dp, 110.dp)) {

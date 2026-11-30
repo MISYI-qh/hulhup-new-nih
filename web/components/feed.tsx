@@ -90,7 +90,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
   if (error) return <Empty icon="cloud_off_rounded" text={error} action={<div style={{ width: 160 }}><PBtn onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</PBtn></div>} />;
   const openPins = () => sheet<void>((close) => <div style={{ padding: '0 4px 12px', maxHeight: '70vh', overflowY: 'auto' }}><div style={{ fontWeight: 800, fontSize: 18, padding: '2px 12px 10px' }}>{s.t('pin_title')}</div>
     {pins.map((a) => <PostCard key={a.id} a={a} scope={scope.current} onDeleted={() => { setPins((c) => c.filter((e) => e.id !== a.id)); setItems((c) => c.filter((e) => e.id !== a.id)); close(undefined as any); }} />)}</div>);
-  return <LogoRefresh onRefresh={load}><div ref={sc} style={{ padding: '6px 16px 110px' }}>
+  return <LogoRefresh onRefresh={async () => { await load(); window.scrollTo({ top: 0 }); }}><div ref={sc} style={{ padding: '6px 16px 110px' }}>
     <PinPill n={pins.length} onOpen={openPins} />
     {pins.length ? <div style={{ height: 40 }} /> : null}
     {header}
