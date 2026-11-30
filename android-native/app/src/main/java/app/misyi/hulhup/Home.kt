@@ -154,25 +154,28 @@ val kBuild get() = BuildConfig.BUILD
     var down by remember { mutableStateOf(false) }; val sc = rememberCoroutineScope(); val hap = LocalHapticFeedback.current
     val scale by animateFloatAsState(if (down) .94f else 1f, tween(150), label = "s")
     val shadow by animateFloatAsState(if (down) 24f else 52f, tween(150), label = "sh")
-    Box(Modifier.size(330.dp).drawBehind {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val k = minOf(1f, (cfg.screenWidthDp - 32) / 330f, cfg.screenHeightDp * .44f / 330f).coerceAtLeast(.55f) // menyesuaikan layar kecil/pendek
+    Box(Modifier.size((330 * k).dp).drawBehind {
         val b = burst.value
         if (b > 0f && b < 1f) for (i in 0 until 3) {
             val k = (b * 1.4f - i * .18f).coerceIn(0f, 1f); if (k <= 0f || k >= 1f) continue
             val e = 1 - (1 - k).pow(3)
-            drawCircle(ring.copy(alpha = ((1 - k) * (.34f - i * .08f)).coerceIn(0f, 1f)), (104 + e * 60).dp.toPx(), center, style = Stroke((2.2f - i * .5f).dp.toPx()))
+            drawCircle(ring.copy(alpha = ((1 - k) * (.34f - i * .08f)).coerceIn(0f, 1f)), ((104 + e * 60) * k).dp.toPx(), center, style = Stroke((2.2f - i * .5f).dp.toPx()))
         }
     }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(204.dp).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(shadow.dp, CircleShape, ambientColor = Brand, spotColor = Brand).background(Brand, CircleShape)
+        Box(Modifier.size((204 * k).dp).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(shadow.dp, CircleShape, ambientColor = Brand, spotColor = Brand).background(Brand, CircleShape)
             .pointerInput(Unit) { detectTapGestures(onPress = { down = true; tryAwaitRelease(); down = false }, onTap = { hap.performHapticFeedback(HapticFeedbackType.LongPress); sc.launch { burst.snapTo(0f); burst.animateTo(1f, tween(1000, easing = LinearEasing)) }; ctl.play?.invoke(null); onTap() }) },
             contentAlignment = Alignment.Center) {
-            AnimMark(122.dp, auto = true, ms = 1500, first = 0, colors = listOf(Color.White, Brand, BrandDeep), ctl = ctl)
+            AnimMark((122 * k).dp, auto = true, ms = 1500, first = 0, colors = listOf(Color.White, Brand, BrandDeep), ctl = ctl)
         }
     }
 }
 
 @Composable fun SideMenu(open: Boolean, close: () -> Unit) {
     val s = Store; val sc = rememberCoroutineScope(); var more by remember { mutableStateOf(false) }
-    val x by animateDpAsState(if (open) 0.dp else (-320).dp, tween(380, easing = FastOutSlowInEasing), label = "menu")
+    val dw = minOf(300f, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp * .82f)
+    val x by animateDpAsState(if (open) 0.dp else (-(dw + 24)).dp, tween(380, easing = FastOutSlowInEasing), label = "menu")
     val fade by animateFloatAsState(if (open) 1f else 0f, tween(300), label = "fade")
     @Suppress("UNUSED_EXPRESSION") s.rev
     @Composable fun item(i: androidx.compose.ui.graphics.vector.ImageVector, k: String, net: Boolean = false, on: () -> Unit) =
@@ -180,7 +183,7 @@ val kBuild get() = BuildConfig.BUILD
             Row(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(i, null, Modifier.size(24.dp), tint = ink()); Spacer(Modifier.width(16.dp)); HText(s.t(k), 16f, FontWeight.SemiBold) }
         }
     if (open || fade > 0f) Box(Modifier.fillMaxSize().alpha(fade).background(Color.Black.copy(alpha = .45f)).pointerInput(open) { if (open) detectTapGestures { close() } })
-    Column(Modifier.graphicsLayer { translationX = x.toPx() }.width(300.dp).fillMaxHeight().shadow(20.dp, RoundedCornerShape(topEnd = 36.dp, bottomEnd = 36.dp)).background(bgOf(), RoundedCornerShape(topEnd = 36.dp, bottomEnd = 36.dp))
+    Column(Modifier.graphicsLayer { translationX = x.toPx() }.width(dw.dp).fillMaxHeight().shadow(20.dp, RoundedCornerShape(topEnd = 36.dp, bottomEnd = 36.dp)).background(bgOf(), RoundedCornerShape(topEnd = 36.dp, bottomEnd = 36.dp))
         .statusBarsPadding().navigationBarsPadding().padding(20.dp, 18.dp)) {
         HBrand()
         Spacer(Modifier.height(28.dp))

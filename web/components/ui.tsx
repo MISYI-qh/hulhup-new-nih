@@ -5,14 +5,14 @@ import { useStore } from '@/lib/store';
 import { useRouter } from 'next/navigation';
 
 // ---------- overlay: toast, sheet, confirm ----------
-type Item = { id: number; kind: 'sheet' | 'dlg'; render: (close: (v?: any) => void) => React.ReactNode; res: (v: any) => void };
+type Item = { closing?: boolean; id: number; kind: 'sheet' | 'dlg'; render: (close: (v?: any) => void) => React.ReactNode; res: (v: any) => void };
 let items: Item[] = [], toasts: { id: number; m: string; bad: boolean }[] = [], seq = 0; const subs = new Set<() => void>();
 const emit = () => { snap = { items, toasts }; subs.forEach((f) => f()); };
 let snap = { items, toasts };
 const sub = (f: () => void) => { subs.add(f); return () => subs.delete(f); };
 export function toast(m: string, o: { bad?: boolean } = {}) { const id = ++seq; toasts = [...toasts, { id, m, bad: !!o.bad }]; emit(); setTimeout(() => { toasts = toasts.filter((t) => t.id !== id); emit(); }, 2900); }
 function open<T>(kind: Item['kind'], render: Item['render']): Promise<T | undefined> {
-  return new Promise((res) => { const id = ++seq; items = [...items, { id, kind, render, res: (v) => { items = items.filter((i) => i.id !== id); emit(); res(v); } }]; emit(); });
+  return new Promise((res) => { const id = ++seq; items = [...items, { id, kind, render, res: (v) => { if (items.find((i) => i.id === id)?.closing) return; items = items.map((i) => i.id === id ? { ...i, closing: true } : i); emit(); setTimeout(() => { items = items.filter((i) => i.id !== id); emit(); }, 240); res(v); } }]; emit(); });
 }
 export const sheet = <T,>(render: Item['render']) => open<T>('sheet', render);
 export async function confirmDlg(title: string, body: string, yes: string, danger = false): Promise<boolean> {
@@ -27,11 +27,11 @@ export async function confirmDlg(title: string, body: string, yes: string, dange
 }
 export function Overlays() {
   const s = useSyncExternalStore(sub, () => snap, () => snap);
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && items.length) items[items.length - 1].res(undefined); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
+  useEffect(() => { const k = (e: KeyboardEvent) => { const o = items.filter((i) => !i.closing); if (e.key === 'Escape' && o.length) o[o.length - 1].res(undefined); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <>
     {s.items.map((i) => i.kind === 'sheet'
-      ? <div key={i.id} className="ovl" onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(undefined); }}><div className="hsheet" role="dialog"><div className="grab" />{i.render(i.res)}</div></div>
-      : <div key={i.id} className="ovl center" onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(false); }}><div className="hdlg" role="alertdialog">{i.render(i.res)}</div></div>)}
+      ? <div key={i.id} className={`ovl${i.closing ? ' out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(undefined); }}><div className="hsheet" role="dialog"><div className="grab" />{i.render(i.res)}</div></div>
+      : <div key={i.id} className={`ovl center${i.closing ? ' out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(false); }}><div className="hdlg" role="alertdialog">{i.render(i.res)}</div></div>)}
     {s.toasts.map((t) => <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`} role="status"><div><Icon n={t.bad ? 'error_outline_rounded' : 'check_circle_outline_rounded'} size={20} />{t.m}</div></div>)}
   </>;
 }

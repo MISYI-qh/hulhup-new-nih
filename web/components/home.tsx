@@ -15,12 +15,14 @@ import { type A, store, useStore } from '@/lib/store';
 
 function TapButton({ onTap }: { onTap: () => void }) {
   const [down, setDown] = useState(false); const [burst, setBurst] = useState(0); const mark = useRef<HTMLDivElement>(null);
-  return <div style={{ width: 330, height: 330, position: 'relative', display: 'grid', placeItems: 'center', maxWidth: '100%' }}>
-    {burst ? [0, 1, 2].map((i) => <span key={`${burst}${i}`} style={{ position: 'absolute', width: 208, height: 208, borderRadius: '50%', border: `${2.2 - i * .5}px solid var(--ink)`, opacity: 0, willChange: 'transform, opacity', animation: `ring3 1s ${i * .18}s cubic-bezier(.2,.8,.2,1) both`, pointerEvents: 'none' }} />) : null}
+  const [k, setK] = useState(1);
+  useEffect(() => { const f = () => setK(Math.max(.55, Math.min(1, (innerWidth - 32) / 330, innerHeight * .44 / 330))); f(); addEventListener('resize', f); return () => removeEventListener('resize', f); }, []);
+  return <div style={{ width: 330 * k, height: 330 * k, position: 'relative', display: 'grid', placeItems: 'center', maxWidth: '100%' }}>
+    {burst ? [0, 1, 2].map((i) => <span key={`${burst}${i}`} style={{ position: 'absolute', width: 208 * k, height: 208 * k, borderRadius: '50%', border: `${2.2 - i * .5}px solid var(--ink)`, opacity: 0, willChange: 'transform, opacity', animation: `ring3 1s ${i * .18}s cubic-bezier(.2,.8,.2,1) both`, pointerEvents: 'none' }} />) : null}
     <button className="tap" aria-label={store.t('rand_tab')} onPointerDown={() => setDown(true)} onPointerUp={() => setDown(false)} onPointerLeave={() => setDown(false)}
       onClick={() => { setBurst((b) => b + 1); (mark.current?.firstElementChild as any)?.__play?.(); try { navigator.vibrate?.(12); } catch {} onTap(); }}
-      style={{ width: 204, height: 204, borderRadius: '50%', background: 'var(--brand)', display: 'grid', placeItems: 'center', transform: `scale(${down ? .94 : 1})`, transition: 'transform .15s ease-out, box-shadow .15s', boxShadow: `0 ${down ? 10 : 26}px ${down ? 24 : 52}px rgba(91,71,245,${down ? .22 : .38})` }}>
-      <div ref={mark} style={{ width: 124, height: 124 * .5 / .72, flex: 'none' }}><AnimMark width={124} auto ms={1500} first={0} colors={['#fff', '#5b47f5', '#4330d0']} /></div>
+      style={{ width: 204 * k, height: 204 * k, borderRadius: '50%', background: 'var(--brand)', display: 'grid', placeItems: 'center', transform: `scale(${down ? .94 : 1})`, transition: 'transform .15s ease-out, box-shadow .15s', boxShadow: `0 ${down ? 10 : 26}px ${down ? 24 : 52}px rgba(91,71,245,${down ? .22 : .38})` }}>
+      <div ref={mark} style={{ width: 124 * k, height: 124 * k * .5 / .72, flex: 'none' }}><AnimMark width={124 * k} auto ms={1500} first={0} colors={['#fff', '#5b47f5', '#4330d0']} /></div>
     </button></div>;
 }
 

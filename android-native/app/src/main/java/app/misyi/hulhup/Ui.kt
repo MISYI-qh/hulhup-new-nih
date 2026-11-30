@@ -171,21 +171,7 @@ suspend fun confirm(title: String, body: String, yes: String, danger: Boolean = 
 fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.nanoTime(), m, bad)) }
 
 @Composable fun OverlayHost() {
-    Overlay.sheets.toList().forEach { q ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { q.result.complete(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            val dv = androidx.compose.ui.platform.LocalView.current
-            SideEffect { (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w -> // jendela dialog memanjang sampai bilah navigasi, tanpa garis putih di tema gelap
-                w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
-                w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                w.navigationBarColor = 0; w.statusBarColor = 0; if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false } }
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f)).pointerInput(Unit) { detectTapGestures { q.result.complete(null) } }, contentAlignment = Alignment.BottomCenter) {
-                Column(Modifier.padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().imePadding().navigationBarsPadding().clip(RoundedCornerShape(32.dp)).background(cardC()).pointerInput(Unit) { detectTapGestures { } }.padding(if (q.full) 0.dp else 20.dp, 10.dp, if (q.full) 0.dp else 20.dp, if (q.full) 0.dp else 22.dp)) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp).size(38.dp, 4.dp).background(ink().copy(alpha = .18f), RoundedCornerShape(2.dp)))
-                    q.content { v -> q.result.complete(v) }
-                }
-            }
-        }
-    }
+    Overlay.sheets.toList().forEach { q -> key(q) { SheetDialog(q) } }
     Overlay.confirms.toList().forEach { q ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { q.result.complete(false) }) {
             Column(Modifier.background(cardC(), RoundedCornerShape(32.dp)).padding(24.dp)) {
@@ -205,6 +191,32 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
         }
     }
     Overlay.toasts.toList().forEach { t -> key(t.id) { ToastView(t) } }
+}
+
+/** Lembar bawah: latar memudar, lembar naik dari bawah dan turun lagi saat ditutup (mulus, ukuran menyesuaikan layar). */
+@Composable private fun SheetDialog(q: SheetReq) {
+    var shown by remember { mutableStateOf(false) }
+    val sc = rememberCoroutineScope()
+    fun dismiss(v: Any?) { if (q.result.isCompleted) return; sc.launch { shown = false; delay(230); q.result.complete(v) } }
+    LaunchedEffect(Unit) { shown = true }
+    val t by animateFloatAsState(if (shown) 1f else 0f, if (shown) tween(360, easing = CubicBezierEasing(.22f, 1f, .36f, 1f)) else tween(230, easing = CubicBezierEasing(.4f, 0f, 1f, 1f)), label = "sheet")
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .92f).dp
+    androidx.compose.ui.window.Dialog(onDismissRequest = { dismiss(null) }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        val dv = androidx.compose.ui.platform.LocalView.current
+        SideEffect { (dv.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { w -> // jendela dialog memanjang sampai bilah navigasi, tanpa garis putih di tema gelap
+            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)); androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
+            w.setWindowAnimations(0)
+            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            w.navigationBarColor = 0; w.statusBarColor = 0; if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false } }
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f * t)).pointerInput(Unit) { detectTapGestures { dismiss(null) } }, contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.graphicsLayer { translationY = (1f - t) * (size.height + 48.dp.toPx()); alpha = (t * 1.6f).coerceAtMost(1f) }
+                .padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = maxH).imePadding().navigationBarsPadding().clip(RoundedCornerShape(32.dp)).background(cardC()).pointerInput(Unit) { detectTapGestures { } }
+                .padding(if (q.full) 0.dp else 20.dp, 10.dp, if (q.full) 0.dp else 20.dp, if (q.full) 0.dp else 22.dp)) {
+                Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp).size(38.dp, 4.dp).background(ink().copy(alpha = .18f), RoundedCornerShape(2.dp)))
+                q.content { v -> dismiss(v) }
+            }
+        }
+    }
 }
 
 @Composable private fun ToastView(t: ToastMsg) {

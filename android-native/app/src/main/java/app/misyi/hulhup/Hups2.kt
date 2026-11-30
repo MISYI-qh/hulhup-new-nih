@@ -300,7 +300,7 @@ object HupsCache {
 
 /** Daftar post yang disematkan admin (dibuka dari tombol pin yang selalu mengikuti saat menggulir Hups). */
 @Composable fun PinSheet(pins: List<A>, owner: Any) {
-    Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 22.dp)) {
+    Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .72f).dp).verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 22.dp)) {
         HText(Store.t("pin_title"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
         for (a in pins) PostCard(a, scope = owner)
     }
