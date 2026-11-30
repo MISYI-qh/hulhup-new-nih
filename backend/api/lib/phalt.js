@@ -1,4 +1,4 @@
-// Mesin cadangan bergaya OpenAI (OpenRouter, Clauvia) untuk Phipop saat Gemini penuh/ditolak.
+// Mesin cadangan bergaya OpenAI (OpenRouter, Clauvia) untuk Ddouq saat Gemini penuh/ditolak.
 // Menerima isi permintaan format Gemini, mengembalikan balasan berformat Gemini supaya sisa kode tidak berubah.
 
 const lower = (s) => Array.isArray(s) ? s.map(lower) : s && typeof s === 'object' ? Object.fromEntries(Object.entries(s).map(([k, v]) => [k, k === 'type' && typeof v === 'string' ? v.toLowerCase() : lower(v)])) : s;
@@ -10,13 +10,13 @@ async function discover() {
   const base = (process.env.CLAUVIA_BASE_URL || 'https://router.clouvia.id/v1').replace(/\/+$/, '');
   try {
     const r = await fetch(base + '/models', { headers: { authorization: 'Bearer ' + cv }, signal: AbortSignal.timeout(6000) });
-    if (!r.ok) { console.error('phipop clouvia /models', r.status, String(await r.text().catch(() => '')).slice(0, 200)); return; }
+    if (!r.ok) { console.error('ddouq clouvia /models', r.status, String(await r.text().catch(() => '')).slice(0, 200)); return; }
     const ids = ((await r.json())?.data || []).map((x) => x.id).filter(Boolean);
     const want = [/gemini.*flash(?!.*(lite|image|tts))/i, /gpt-4o-mini|gpt-4\.1-mini|gpt-5.*mini/i, /claude.*(haiku|sonnet)/i, /deepseek.*(chat|v3)/i, /llama.*(70b|maverick)/i, /qwen/i];
     const pick = []; for (const w of want) { const m = ids.find((i) => w.test(i) && !pick.includes(i)); if (m) pick.push(m); }
     cvModels = pick.length ? pick.slice(0, 3) : ids.slice(0, 2);
-    console.error('phipop clouvia models', ids.length, '->', cvModels.join(','));
-  } catch (e) { console.error('phipop clouvia /models gagal', String(e.message || e).slice(0, 100)); }
+    console.error('ddouq clouvia models', ids.length, '->', cvModels.join(','));
+  } catch (e) { console.error('ddouq clouvia /models gagal', String(e.message || e).slice(0, 100)); }
 }
 
 // kemampuan media per model: img = gambar; av = audio+video langsung (Gemini lewat OpenRouter). Selain itu audio/video diubah jadi transkrip.
@@ -41,8 +41,8 @@ async function transcribe(part) {
       const fd = new FormData(); fd.append('file', new Blob([Buffer.from(d.data, 'base64')], { type: d.mimeType }), 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'text'); fd.append('language', 'id');
       const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + k }, body: fd, signal: AbortSignal.timeout(25000) });
       if (r.ok) { out = (await r.text()).trim(); break; }
-      console.error('phipop whisper', r.status);
-    } catch (e) { console.error('phipop whisper gagal', String(e.message || e).slice(0, 80)); }
+      console.error('ddouq whisper', r.status);
+    } catch (e) { console.error('ddouq whisper gagal', String(e.message || e).slice(0, 80)); }
   }
   if (out !== null) { txCache.set(key, out); if (txCache.size > 30) txCache.delete(txCache.keys().next().value); }
   return out;
@@ -139,9 +139,9 @@ export async function altcall(body, deadline, perCall = 20000, lvls = [3, 2, 1])
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), Math.min(perCall, left));
     try {
       const r = await fetch(p.url, { method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + p.key, ...p.headers }, body: JSON.stringify(toOpenAI(body, p.model, p.caps || {}, tx)) });
-      if (!r.ok) { const e = new Error('alt'); e.status = r.status; console.error('phipop alt', p.name, p.model, r.status, String(await r.text().catch(() => '')).slice(0, 300).replace(/(sk-|sk_|clv_|gsk_|mstrl_|key_)[\w-]+/g, '***')); throw e; }
+      if (!r.ok) { const e = new Error('alt'); e.status = r.status; console.error('ddouq alt', p.name, p.model, r.status, String(await r.text().catch(() => '')).slice(0, 300).replace(/(sk-|sk_|clv_|gsk_|mstrl_|key_)[\w-]+/g, '***')); throw e; }
       const j = await r.json(); const out = fromOpenAI(j);
-      if (!out.candidates[0].content.parts.length) { console.error('phipop alt empty', p.name, p.model); throw new Error('empty'); }
+      if (!out.candidates[0].content.parts.length) { console.error('ddouq alt empty', p.name, p.model); throw new Error('empty'); }
       return out;
     } catch (e) { last = e; cool.set(id, Date.now() + (e.status === 402 || e.status === 401 || e.status === 404 || e.status === 400 ? 10 * 60000 : 30000)); }
     finally { clearTimeout(tm); }

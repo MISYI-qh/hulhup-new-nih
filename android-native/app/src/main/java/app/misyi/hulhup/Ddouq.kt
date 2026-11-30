@@ -36,8 +36,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Logo ddouq apa adanya (tidak diwarnai ulang). */
-@Composable fun PhipopLogo(size: androidx.compose.ui.unit.Dp) {
-    Image(painterResource(R.drawable.phipop_logo), null, Modifier.size(size).clip(CircleShape).background(bgOf()))
+@Composable fun DdouqLogo(size: androidx.compose.ui.unit.Dp) {
+    Image(painterResource(R.drawable.ddouq_logo), null, Modifier.size(size).clip(CircleShape).background(bgOf()))
 }
 
 private fun JSONObject.lng(k: String): Double? = if (isNull(k) || !has(k)) null else optDouble(k)

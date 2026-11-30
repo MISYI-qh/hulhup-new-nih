@@ -22,7 +22,7 @@ export function AdminScreen() {
     <div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4, marginBottom: 14 }}>
       {tabs.map((t, i) => <button key={t} className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 40, borderRadius: 22, fontWeight: 800, fontSize: 13.5, background: tab === i ? 'var(--ink)' : 'transparent', color: tab === i ? 'var(--bg)' : 'var(--ink)' }}>{t}</button>)}
     </div>
-    {tab === 0 ? <Overview /> : tab === 1 ? <Reports /> : tab === 2 ? <Pins /> : tab === 3 ? <Badges /> : <PhipopAccess />}
+    {tab === 0 ? <Overview /> : tab === 1 ? <Reports /> : tab === 2 ? <Pins /> : tab === 3 ? <Badges /> : <DdouqAccess />}
   </div></Screen>;
 }
 function useLoad<T>(path: string, dep: any = ''): [T | null, () => void] {
@@ -134,12 +134,12 @@ function Content({ onDone }: { onDone: () => void }) {
 }
 
 /** Izin ddouq: hanya akun berizin yang bisa tag @ddouq. Pemberian/pencabutan mengirim notifikasi ke pemilik akun. */
-function PhipopAccess() {
+function DdouqAccess() {
   const s = useStore(); const [q, setQ] = useState('');
-  const [h, loadH] = useLoad<any>('/phipop/admin');
+  const [h, loadH] = useLoad<any>('/ddouq/admin');
   const [r, loadR] = useLoad<any>(`/admin/users?q=${encodeURIComponent(q)}`, q);
   const refresh = () => { loadH(); loadR(); };
-  const call = async (body: any, ok: string) => { try { await Api.req('POST', '/phipop/admin/grant', body); toast(ok); refresh(); } catch (e) { toast(s.err(e), { bad: true }); } };
+  const call = async (body: any, ok: string) => { try { await Api.req('POST', '/ddouq/admin/grant', body); toast(ok); refresh(); } catch (e) { toast(s.err(e), { bad: true }); } };
   const revoke = async (u: string) => { if (await confirmDlg(s.t('pz_revoke'), s.t('pz_revoke_q').replace('{u}', u), s.t('pz_revoke'), true)) call({ username: u, revoke: true }, s.t('pz_ok_revoke')); };
   const setLim = async (a: any) => {
     const v = (window.prompt(s.t('pz_limit_ph'), a.lim ?? '') ?? null); if (v === null) return;
@@ -150,7 +150,7 @@ function PhipopAccess() {
   const cand = (r?.users ?? []).filter((u: any) => !u.ai && u.username !== 'ddouq' && u.status === 'active' && !u.banned);
   return <div>
     <div style={{ ...card, display: 'flex', gap: 14, alignItems: 'center', background: 'linear-gradient(135deg, rgba(255,138,61,.14), rgba(255,79,154,.14))' }}>
-      <img src="/phipop.png" alt="" width={56} height={56} style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--bg)', flex: 'none' }} />
+      <img src="/ddouq.png" alt="" width={56} height={56} style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--bg)', flex: 'none' }} />
       <div style={{ minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 800 }}>{s.t('pz_title')}</div><div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.4, marginTop: 3 }}>{s.t('pz_sub')}</div></div>
     </div>
     <div style={{ color: 'var(--sub)', fontSize: 12.5, lineHeight: 1.45, margin: '0 4px 14px' }}>{s.t('pz_quota').replace('{l}', `${def}`).replace('{w}', `${win}`)} · {s.t('pz_note')}</div>

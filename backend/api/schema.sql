@@ -283,23 +283,23 @@ ALTER TABLE rels ADD COLUMN IF NOT EXISTS lb BIGINT REFERENCES rel_labels(id) ON
 ALTER TABLE rels DROP CONSTRAINT IF EXISTS rels_type_check;
 ALTER TABLE rels ADD CONSTRAINT rels_type_check CHECK (type IN ('friend','best','partner','family','custom'));
 
--- Phipop (AI): akses hanya lewat kode satu-akun yang dikirim admin; batas masukan per jendela waktu.
-CREATE TABLE IF NOT EXISTS phipop_requests (
+-- Ddouq (AI): akses hanya lewat kode satu-akun yang dikirim admin; batas masukan per jendela waktu.
+CREATE TABLE IF NOT EXISTS ddouq_requests (
   id      BIGSERIAL PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   why     TEXT NOT NULL CHECK (length(why) BETWEEN 1 AND 600),
   status  TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','rejected')),
   created BIGINT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS phipop_requests_st ON phipop_requests(status, created);
-CREATE TABLE IF NOT EXISTS phipop_codes (
+CREATE INDEX IF NOT EXISTS ddouq_requests_st ON ddouq_requests(status, created);
+CREATE TABLE IF NOT EXISTS ddouq_codes (
   code     TEXT PRIMARY KEY,
   to_user  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   used_by  BIGINT UNIQUE REFERENCES users(id) ON DELETE SET NULL,
   created  BIGINT NOT NULL,
   used_at  BIGINT
 );
-CREATE TABLE IF NOT EXISTS phipop_access (
+CREATE TABLE IF NOT EXISTS ddouq_access (
   user_id   BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   code      TEXT UNIQUE,
   granted   BIGINT NOT NULL,
@@ -314,31 +314,31 @@ CREATE TABLE IF NOT EXISTS media_slot (id INT PRIMARY KEY, started BIGINT NOT NU
 INSERT INTO media_slot(id) VALUES (1) ON CONFLICT DO NOTHING;
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS ai_comment BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS ai_view BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE phipop_access ADD COLUMN IF NOT EXISTS persona TEXT NOT NULL DEFAULT 'brutal';
-CREATE TABLE IF NOT EXISTS phipop_chat (
+ALTER TABLE ddouq_access ADD COLUMN IF NOT EXISTS persona TEXT NOT NULL DEFAULT 'brutal';
+CREATE TABLE IF NOT EXISTS ddouq_chat (
   id      BIGSERIAL PRIMARY KEY,
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role    TEXT NOT NULL CHECK (role IN ('user','phipop')),
+  role    TEXT NOT NULL CHECK (role IN ('user','ddouq')),
   body    TEXT NOT NULL,
   created BIGINT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS phipop_chat_u ON phipop_chat(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS ddouq_chat_u ON ddouq_chat(user_id, id DESC);
 
--- Phipop v2: memori per user, progres pencarian, tag khusus, log posting otomatis
-CREATE TABLE IF NOT EXISTS phipop_mem (
+-- Ddouq v2: memori per user, progres pencarian, tag khusus, log posting otomatis
+CREATE TABLE IF NOT EXISTS ddouq_mem (
   user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   notes   TEXT NOT NULL DEFAULT '',
   buf     TEXT NOT NULL DEFAULT '',
   turns   INT NOT NULL DEFAULT 0,
   updated BIGINT NOT NULL DEFAULT 0
 );
-ALTER TABLE phipop_chat ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE phipop_chat ADD COLUMN IF NOT EXISTS steps JSONB NOT NULL DEFAULT '[]'::jsonb;
-ALTER TABLE phipop_chat ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'done';
+ALTER TABLE ddouq_chat ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE ddouq_chat ADD COLUMN IF NOT EXISTS steps JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE ddouq_chat ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'done';
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS ptag BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE comments ADD COLUMN IF NOT EXISTS ptag BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE comments ADD COLUMN IF NOT EXISTS ph_state TEXT NOT NULL DEFAULT '';
-CREATE TABLE IF NOT EXISTS phipop_posts (
+CREATE TABLE IF NOT EXISTS ddouq_posts (
   id      BIGSERIAL PRIMARY KEY,
   day     TEXT NOT NULL,
   slot    TEXT NOT NULL,
@@ -347,10 +347,10 @@ CREATE TABLE IF NOT EXISTS phipop_posts (
   UNIQUE (day, slot)
 );
 
-ALTER TABLE phipop_chat ADD COLUMN IF NOT EXISTS reply_to BIGINT;
+ALTER TABLE ddouq_chat ADD COLUMN IF NOT EXISTS reply_to BIGINT;
 ALTER TABLE users ALTER COLUMN verified SET DEFAULT FALSE;
 
-CREATE TABLE IF NOT EXISTS phipop_media (ref TEXT PRIMARY KEY, descr TEXT NOT NULL, created BIGINT NOT NULL);
+CREATE TABLE IF NOT EXISTS ddouq_media (ref TEXT PRIMARY KEY, descr TEXT NOT NULL, created BIGINT NOT NULL);
 
 -- Voting, masa aktif post, pin admin
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS expires_at BIGINT;
@@ -386,7 +386,7 @@ ALTER TABLE polls ADD COLUMN IF NOT EXISTS ends_at BIGINT NOT NULL DEFAULT 0;
 ALTER TABLE polls ADD COLUMN IF NOT EXISTS allow_change BOOLEAN NOT NULL DEFAULT TRUE;
 
 -- ddouq: memori per post (post_id=0: catatan umum dari seluruh post publik)
-CREATE TABLE IF NOT EXISTS phipop_pmem (
+CREATE TABLE IF NOT EXISTS ddouq_pmem (
   post_id BIGINT PRIMARY KEY,
   notes   TEXT NOT NULL DEFAULT '',
   buf     TEXT NOT NULL DEFAULT '',

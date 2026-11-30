@@ -18,18 +18,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
-val PhipopGrad = Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4F9A)))
+val DdouqGrad = Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4F9A)))
 
 /** Tag @ddouq khusus (ala Meta AI di Threads): logo bulat kecil + teks "ddouq" bergradasi. */
-@Composable fun PhipopChip(fs: Float) {
+@Composable fun DdouqChip(fs: Float) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PhipopLogo((fs * 1.15f).dp); Spacer(Modifier.width(4.dp))
-        androidx.compose.material3.Text("ddouq", style = TextStyle(brush = PhipopGrad, fontSize = fs.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit))
+        DdouqLogo((fs * 1.15f).dp); Spacer(Modifier.width(4.dp))
+        androidx.compose.material3.Text("ddouq", style = TextStyle(brush = DdouqGrad, fontSize = fs.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit))
     }
 }
 
 /** Baris animasi saat ddouq menyiapkan jawaban: ikon sesuai langkah + label berdenyut. [k] hulhup|web|page|media, null = mikir. */
-@Composable fun PhipopRunRow(k: String?, label: String?, size: Float = 13.5f) {
+@Composable fun DdouqRunRow(k: String?, label: String?, size: Float = 13.5f) {
     val tr = rememberInfiniteTransition(label = "phrun")
     val a by tr.animateFloat(.45f, 1f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pha")
     Row(Modifier.alpha(a), verticalAlignment = Alignment.CenterVertically) {
@@ -37,7 +37,7 @@ val PhipopGrad = Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4F9A
             "web" -> Icon(Icons.Rounded.Language, null, Modifier.size(16.dp), tint = sub())
             "page" -> Icon(Icons.Rounded.Link, null, Modifier.size(16.dp), tint = sub())
             "media" -> Icon(Icons.Rounded.Headphones, null, Modifier.size(16.dp), tint = sub())
-            else -> PhipopLogo(16.dp)
+            else -> DdouqLogo(16.dp)
         }
         Spacer(Modifier.width(8.dp))
         HText(if (label.isNullOrBlank()) Store.t("ph_mikir") else label, size, FontWeight.SemiBold, sub(), maxLines = 2)
@@ -45,9 +45,9 @@ val PhipopGrad = Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4F9A
 }
 
 /** Dari penanda komentar "run:<k>|<label>" atau "run:mikir". */
-@Composable fun PhipopRunFromPh(ph: String) {
+@Composable fun DdouqRunFromPh(ph: String) {
     val b = ph.removePrefix("run:")
-    if (b.contains('|')) PhipopRunRow(b.substringBefore('|').ifEmpty { null }, b.substringAfter('|')) else PhipopRunRow(null, null)
+    if (b.contains('|')) DdouqRunRow(b.substringBefore('|').ifEmpty { null }, b.substringAfter('|')) else DdouqRunRow(null, null)
 }
 
 // ───────── kutipan post di penulis (post baru & komentar) ─────────

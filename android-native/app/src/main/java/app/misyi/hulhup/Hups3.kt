@@ -237,7 +237,7 @@ import org.json.JSONObject
             }
             if (c.optBoolean("pinned")) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PushPin, null, Modifier.size(12.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("pinned"), 11.5f, FontWeight.Bold, sub()) }
             val ph = c.optString("ph"); val isPh = c.optString("username") == "ddouq"
-            if (ph.startsWith("run:")) Box(Modifier.padding(top = 5.dp, bottom = 3.dp)) { PhipopRunFromPh(ph) }
+            if (ph.startsWith("run:")) Box(Modifier.padding(top = 5.dp, bottom = 3.dp)) { DdouqRunFromPh(ph) }
             else {
                 if (shown.isNotEmpty()) Box(Modifier.padding(top = 3.dp)) { MentionText(shown, TextStyle(fontSize = 15.sp, lineHeight = (15 * 1.45).sp), selectable = true, hideQuote = isPh, ptag = c.optBoolean("ptag")) }
                 if (isPh) { quoteRef(shown)?.let { QuoteCard(it.id) }; MediaStrip(postMedia(shown, emptyList())) }

@@ -56,7 +56,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
             for (m in mentionRe.findAll(text)) {
                 val raw = m.value; val isTag = m.groups[2] != null
                 val shown = if (isTag) raw else trimLink(raw); if (shown.isEmpty()) continue
-                if (isTag && ptag && m.groupValues[2].equals("ddouq", true)) { if (m.range.first > last) append(text.substring(last, m.range.first)); appendInlineContent("phipop", "@ddouq"); last = m.range.first + shown.length; continue }
+                if (isTag && ptag && m.groupValues[2].equals("ddouq", true)) { if (m.range.first > last) append(text.substring(last, m.range.first)); appendInlineContent("ddouq", "@ddouq"); last = m.range.first + shown.length; continue }
                 if (!isTag && m.range.first in qs) { if (m.range.first > last) append(text.substring(last, m.range.first).trimEnd()); last = m.range.first + shown.length; continue }
                 if (m.range.first > last) append(text.substring(last, m.range.first))
                 val st = length
@@ -74,7 +74,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
         val fsz = if (st.fontSize.isSp) st.fontSize.value else 15f
         val tmeas = rememberTextMeasurer(); val dens = androidx.compose.ui.platform.LocalDensity.current
         val chipW = remember(fsz) { with(dens) { (tmeas.measure(AnnotatedString("ddouq"), TextStyle(fontSize = fsz.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit)).size.width.toDp() + (fsz * 1.15f).dp + 6.dp).toSp() } }
-        val inl = mapOf("phipop" to androidx.compose.foundation.text.InlineTextContent(androidx.compose.ui.text.Placeholder(chipW, (fsz * 1.4f).sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter)) { PhipopChip(fsz) })
+        val inl = mapOf("ddouq" to androidx.compose.foundation.text.InlineTextContent(androidx.compose.ui.text.Placeholder(chipW, (fsz * 1.4f).sp, androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter)) { DdouqChip(fsz) })
         androidx.compose.foundation.text.BasicText(ann, style = st, maxLines = maxLines, overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis, inlineContent = inl, onTextLayout = { lay = it },
             modifier = Modifier.pointerInput(ann) { detectTapGestures { pos ->
                 val l = lay ?: return@detectTapGestures; val off = l.getOffsetForPosition(pos)
@@ -97,7 +97,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
     val locked = Store.me != null && q.length >= 2 && done == q && "ddouq".startsWith(q) && users.none { it.optString("username") == "ddouq" }
     if (users.isEmpty() && !locked) return
     LazyRow(Modifier.height(46.dp)) {
-        if (locked) item { Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) { Row(Modifier.alpha(.65f).background(soft(), RoundedCornerShape(22.dp)).padding(6.dp, 4.dp, 14.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) { PhipopLogo(28.dp); Spacer(Modifier.width(8.dp)); HText(Store.t("pz_locked_tag"), 13.5f, FontWeight.Bold, maxLines = 1) } } }
+        if (locked) item { Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) { Row(Modifier.alpha(.65f).background(soft(), RoundedCornerShape(22.dp)).padding(6.dp, 4.dp, 14.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) { DdouqLogo(28.dp); Spacer(Modifier.width(8.dp)); HText(Store.t("pz_locked_tag"), 13.5f, FontWeight.Bold, maxLines = 1) } } }
         items(users) { u ->
             Box(Modifier.padding(end = 8.dp, bottom = 6.dp)) {
                 Tap(scale = .96f, onTap = { val mm = Regex("@([a-z0-9_]{1,20})$").find(text) ?: return@Tap; setText("${text.substring(0, mm.range.first)}@${u.optString("username")} "); users = emptyList() }) {

@@ -38,12 +38,12 @@ export function openLink(raw: string, push: (p: string) => void) {
 
 /** Teks dengan @nama dan tautan yang bisa diketuk. */
 /** Tag khusus @ddouq (ala Meta AI di Threads): hanya untuk akun yang punya akses. */
-export const PhTag = () => <Link href="/@ddouq" className="phtag" onClick={(e) => e.stopPropagation()}><img src="/phipop.png" alt="" width={18} height={18} />ddouq</Link>;
+export const PhTag = () => <Link href="/@ddouq" className="phtag" onClick={(e) => e.stopPropagation()}><img src="/ddouq.png" alt="" width={18} height={18} />ddouq</Link>;
 /** Baris "ddouq lagi mikir/nyari" (animasi). label = "run:<jenis>|<teks>". */
 export function PhRun({ label, size = 26 }: { label?: string; size?: number }) {
   const m = /^run:([a-z]+)(?:\|(.*))?$/.exec(label ?? ''); const k = m?.[1] ?? 'mikir'; const t = m?.[2] || 'mikir…';
   const ic = k === 'web' ? 'language_rounded' : k === 'page' ? 'link_rounded' : k === 'media' ? 'headphones_rounded' : null;
-  return <div className="phrun"><span className="phlogo" style={{ width: size, height: size }}><img src="/phipop.png" alt="" width={size} height={size} /></span>{ic ? <Icon n={ic} size={16} color="var(--sub)" /> : null}<span className="phl">{t}</span><i /><i /><i /></div>;
+  return <div className="phrun"><span className="phlogo" style={{ width: size, height: size }}><img src="/ddouq.png" alt="" width={size} height={size} /></span>{ic ? <Icon n={ic} size={16} color="var(--sub)" /> : null}<span className="phl">{t}</span><i /><i /><i /></div>;
 }
 export function MentionText({ text, className, style, clamp, hideQuote, ptag }: { text: string; className?: string; style?: React.CSSProperties; clamp?: number; hideQuote?: boolean; ptag?: boolean }) {
   const out: React.ReactNode[] = []; let last = 0, k = 0; const qr = hideQuote ? quoteRef(text) : null; const hid = hideQuote ? (qr ? [qr] : mediaRefs(text, !!store.me)) : []; const hat = new Set(hid.map((x) => x.at)); const q = hid.length ? hid[0] : null;
@@ -79,7 +79,7 @@ export function MentionBar({ value, onPick }: { value: string; onPick: (v: strin
   const m0 = /@([a-z0-9_]{1,20})$/.exec(value), cur = m0?.[1] ?? '';
   const locked = !!s.me && cur.length >= 2 && done === cur && 'ddouq'.startsWith(cur) && !users.some((u) => u.username === 'ddouq');
   if (!users.length && !locked) return null;
-  return <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>{locked ? <div className="chip" style={{ flex: 'none', padding: '4px 14px 4px 6px', opacity: .65 }}><img src="/phipop.png" alt="" width={28} height={28} style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--bg)' }} /><span style={{ fontWeight: 700 }}>{s.t('pz_locked_tag')}</span></div> : null}{users.map((u) => (
+  return <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 6 }}>{locked ? <div className="chip" style={{ flex: 'none', padding: '4px 14px 4px 6px', opacity: .65 }}><img src="/ddouq.png" alt="" width={28} height={28} style={{ width: 28, height: 28, borderRadius: '50%', background: 'var(--bg)' }} /><span style={{ fontWeight: 700 }}>{s.t('pz_locked_tag')}</span></div> : null}{users.map((u) => (
     <button key={u.username} className="tap chip" style={{ padding: '4px 14px 4px 6px', flex: 'none' }} onClick={() => { const m = /@([a-z0-9_]{1,20})$/.exec(value); if (m) { onPick(`${value.slice(0, m.index)}@${u.username} `); setUsers([]); } }}>
       <Avatar url={u.avatar} name={u.name} size={28} /><span style={{ fontWeight: 700 }}>@{u.username}</span></button>))}</div>;
 }

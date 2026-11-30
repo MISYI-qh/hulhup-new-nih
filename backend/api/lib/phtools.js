@@ -258,7 +258,7 @@ export async function viewAvatar(username, askerId = 0) {
   const un = String(username || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '').slice(0, 20);
   const u = await one(`select id, username, pvis, status, av_ver from users where username=$1`, [un]);
   if (!u || u.status !== 'active') return { info: { error: 'akun tidak ada' }, parts: [] };
-  const official = ['ddouq', 'phipop', 'misyi', 'hulhup'].includes(u.username);
+  const official = ['ddouq', 'ddouq', 'misyi', 'hulhup'].includes(u.username);
   if (u.pvis !== 'public' && !official && Number(u.id) !== Number(askerId)) return { info: { error: 'akun privat: kamu tidak boleh melihat isinya' }, parts: [] };
   const r = await one(`select mime, data from photos where user_id=$1 and kind='avatar'`, [u.id]);
   if (!r || !(Number(u.av_ver) > 0)) return { info: { ok: true, catatan: `@${u.username} belum punya foto profil` }, parts: [] };

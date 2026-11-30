@@ -5,7 +5,7 @@ import { q, one, many, tx } from './db.js';
 import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
 import { randomInt, timingSafeEqual, createHash } from 'node:crypto';
-import * as PH from './phipop.js';
+import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
@@ -730,7 +730,7 @@ route('GET', /^\/audios\/(\d+)\/file$/, async (c, m) => {
 });
 
 
-/** Akun resmi (phipop, hulhup, misyi): foto profil dipasang/diperbarui otomatis dari aset tertanam, tanpa label AI. Sekali per instance. */
+/** Akun resmi (ddouq, hulhup, misyi): foto profil dipasang/diperbarui otomatis dari aset tertanam, tanpa label AI. Sekali per instance. */
 const OFFICIAL = Object.keys(OFFICIAL_IMG);
 let officialDone = null;
 function ensureOfficial() {
@@ -1078,7 +1078,7 @@ async function sweep(force = false) {
       if (Array.isArray(d.media) && d.media.length) await PH.later(PH.watchPost(Number(d.id)));
       const ou = await one('select * from users where id=$1', [d.owner]);
       const text = await readText(d.body, d.body_key);
-      if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(phipopReply(ou, Number(d.id), null, text)); }
+      if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(ddouqReply(ou, Number(d.id), null, text)); }
     } catch {}
   }
   const dead = await many('select id, owner, descr from audios where expires_at is not null and expires_at <= $1 limit 50', [t]);
@@ -1150,7 +1150,7 @@ route('POST', /^\/posts$/, async (c) => {
   }
   if (b.ai_comment === false || b.ai_view === false) await q('update audios set ai_comment=$2, ai_view=$3 where id=$1', [id, b.ai_comment !== false, b.ai_view !== false]);
   if (media.length && !schedAt) await PH.later(PH.watchPost(id));
-  if (!schedAt && b.ai_comment !== false && PH_TAG.test(text) && await PH.accessOf(u.id)) { await q('update audios set ptag=true where id=$1', [id]); await PH.later(phipopReply(u, id, null, text)); }
+  if (!schedAt && b.ai_comment !== false && PH_TAG.test(text) && await PH.accessOf(u.id)) { await q('update audios set ptag=true where id=$1', [id]); await PH.later(ddouqReply(u, id, null, text)); }
   return { ok: true, id };
 });
 
@@ -1380,9 +1380,9 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
   if (tagged) await q('update comments set ptag=true where id=$1', [id]);
   // 10 komentar pertama di postingan ddouq dijawab otomatis: siapa pun, tanpa akses, tanpa tag
   let auto = false;
-  const phu = await PH.phipopUser();
+  const phu = await PH.ddouqUser();
   if (phu && Number(post.owner) === Number(phu.id) && u.username !== PH.PH_USER) auto = Number((await one(`select count(*)::int n from comments c join users cu on cu.id=c.owner where c.post_id=$1 and c.id<=$2 and cu.username<>$3 and not c.pending`, [post.id, id, PH.PH_USER])).n) <= 10;
-  if (auto || tagged) await PH.later(phipopReply(u, post.id, id, text, auto));
+  if (auto || tagged) await PH.later(ddouqReply(u, post.id, id, text, auto));
   return { ok: true, id };
 });
 
@@ -1447,7 +1447,7 @@ route('DELETE', /^\/comments\/(\d+)$/, async (c, m) => {
     ...(await many(`${tree} select body_key from t where body_key is not null`, [r.id])).map((x) => ({ store: 'mongo', key: x.body_key })),
     ...(await many(`${tree} select ca.store, ca.blob_key from comment_audios ca join t on t.id=ca.comment_id`, [r.id])).map((x) => ({ store: x.store, key: x.blob_key })),
   ];
-  const phU = await PH.phipopUser().catch(() => null);
+  const phU = await PH.ddouqUser().catch(() => null);
   const phIn = phU ? await one(`${tree} select 1 x from t where exists (select 1 from comments c where c.id=t.id and c.owner=$2) limit 1`, [r.id, phU.id]) : null;
   await q('delete from comments where id=$1', [r.id]);
   await recount(r.post_id);
@@ -1475,7 +1475,7 @@ route('POST', /^\/comments\/(\d+)\/like$/, async (c, m) => {
 const needAdmin = (c) => { const u = c.need(); if (u.role !== 'admin') throw new ApiErr('forbidden', 403); return u; };
 const phStatus = async (u) => ({ ...PH.statusOf(await PH.accessOf(u.id), null), admin: u.role === 'admin' });
 
-route('GET', /^\/phipop\/status$/, async (c) => ({ ok: true, ...(await phStatus(c.need())) }));
+route('GET', /^\/ddouq\/status$/, async (c) => ({ ok: true, ...(await phStatus(c.need())) }));
 
 
 
@@ -1488,9 +1488,9 @@ route('POST', /^\/clientlog$/, async (c) => { // laporan error dari browser, sup
 });
 
 // admin (hanya akun ber-role admin): tinjau permintaan, kirim kode lewat notifikasi, atur pengecualian batas
-route('GET', /^\/phipop\/admin$/, async (c) => {
+route('GET', /^\/ddouq\/admin$/, async (c) => {
   needAdmin(c);
-  const acc = await many(`select u.username, u.name, a.exempt, a.lim, a.used, a.win_start from phipop_access a join users u on u.id=a.user_id order by a.granted desc limit 300`);
+  const acc = await many(`select u.username, u.name, a.exempt, a.lim, a.used, a.win_start from ddouq_access a join users u on u.id=a.user_id order by a.granted desc limit 300`);
   return { access: acc.map((a) => ({ username: a.username, name: a.name, exempt: !!a.exempt, lim: a.lim, used: PH.statusOf(a, null).used })), window_hours: PH.PH_WINDOW / 3600000, default_limit: PH.PH_LIMIT };
 });
 // ---------- centang & dasbor admin (akun hulhup) ----------
@@ -1505,13 +1505,13 @@ route('GET', /^\/admin\/overview$/, async (c) => {
   const [us, ps, bd, ac] = await Promise.all([
     one(`select count(*)::int n from users where status='active'`), one(`select count(*)::int n from audios`),
     many(`select badge, count(*)::int n from users where badge is not null group by badge`),
-    one(`select count(*)::int n from phipop_access`)]);
+    one(`select count(*)::int n from ddouq_access`)]);
   return { users: us.n, posts: ps.n, badges: Object.fromEntries(bd.map((x) => [x.badge, x.n])), ai_holders: ac.n, ai_window_hours: PH.PH_WINDOW / 3600000, ai_default_limit: PH.PH_LIMIT };
 });
 route('GET', /^\/admin\/users$/, async (c) => {
   needAdmin(c);
   const qs = String(c.query.q ?? '').toLowerCase().replace(/[\\%_]/g, '').slice(0, 40);
-  const r = await many(`select u.username, u.name, u.badge, u.role, u.status, a.user_id is not null ai, a.exempt, a.lim, a.used, a.win_start from users u left join phipop_access a on a.user_id=u.id where ($1='' or u.username like $2 or lower(u.name) like $2) order by (u.badge is null), u.id limit 60`, [qs, `%${qs}%`]);
+  const r = await many(`select u.username, u.name, u.badge, u.role, u.status, a.user_id is not null ai, a.exempt, a.lim, a.used, a.win_start from users u left join ddouq_access a on a.user_id=u.id where ($1='' or u.username like $2 or lower(u.name) like $2) order by (u.badge is null), u.id limit 60`, [qs, `%${qs}%`]);
   return { users: r.map((x) => ({ username: x.username, name: x.name, badge: x.badge, role: x.role, status: x.status, banned: x.status === 'banned', ai: x.ai, exempt: !!x.exempt, lim: x.lim, used: x.ai ? PH.statusOf(x, null).used : 0 })) };
 });
 route('GET', /^\/admin\/reports$/, async (c) => {
@@ -1601,31 +1601,31 @@ route('PUT', /^\/admin\/badge$/, async (c) => {
   if (b && b !== o.badge) { await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'badge',$2,$3,$4)`, [o.id, me.id, b, now()]); pushLater(Number(o.id), 'badge', Number(me.id), ''); }
   return { ok: true, username: o.username, badge: b };
 });
-route('POST', /^\/phipop\/admin\/grant$/, async (c) => {
+route('POST', /^\/ddouq\/admin\/grant$/, async (c) => {
   needAdmin(c);
   const o = await one(`select id from users where username=$1 and status='active'`, [String(c.body.username ?? '').toLowerCase()]);
   if (!o) throw new ApiErr('not_found', 404);
-  const ph = await PH.phipopUser();
+  const ph = await PH.ddouqUser();
   const told = async (type) => { if (!ph) return; await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,$2,$3,'',$4)`, [o.id, type, ph.id, now()]); pushLater(Number(o.id), type, Number(ph.id), ''); };
-  if (c.body.revoke === true) { const had = await PH.accessOf(o.id); await q('delete from phipop_access where user_id=$1', [o.id]); if (had) await told('phipop_revoked'); return { ok: true }; }
+  if (c.body.revoke === true) { const had = await PH.accessOf(o.id); await q('delete from ddouq_access where user_id=$1', [o.id]); if (had) await told('ddouq_revoked'); return { ok: true }; }
   const had0 = await PH.accessOf(o.id);
   const lim = c.body.lim === null || c.body.lim === undefined || c.body.lim === '' ? null : Math.max(1, Math.min(10000, Number(c.body.lim) | 0));
-  await q(`insert into phipop_access(user_id, granted, exempt, lim) values ($1,$2,$3,$4) on conflict (user_id) do update set exempt=$3, lim=$4`, [o.id, now(), c.body.exempt === true, lim]);
-  if (!had0) await told('phipop_granted');
+  await q(`insert into ddouq_access(user_id, granted, exempt, lim) values ($1,$2,$3,$4) on conflict (user_id) do update set exempt=$3, lim=$4`, [o.id, now(), c.body.exempt === true, lim]);
+  if (!had0) await told('ddouq_granted');
   return { ok: true };
 });
 
 /** Tag @ddouq di post/komentar: jawab sebagai komentar (hanya bila pengirim punya akses). */
-const PH_TAG = /(^|[^a-z0-9_])@(?:ddouq|phipop)(?![a-z0-9_])/i;
+const PH_TAG = /(^|[^a-z0-9_])@(?:ddouq|ddouq)(?![a-z0-9_])/i;
 /** Tag @ddouq hanya untuk akun yang diberi izin admin; tanpa izin ditolak sebelum apa pun disimpan. */
-async function needddouqTag(u, text) { if (PH_TAG.test(String(text ?? '')) && u.username !== PH.PH_USER && !(await PH.accessOf(u.id))) throw new ApiErr('phipop_locked', 403); }
-async function phipopReply(u, postId, parentId, text, free = false) {
+async function needddouqTag(u, text) { if (PH_TAG.test(String(text ?? '')) && u.username !== PH.PH_USER && !(await PH.accessOf(u.id))) throw new ApiErr('ddouq_locked', 403); }
+async function ddouqReply(u, postId, parentId, text, free = false) {
   let ph = null, cid = 0;
   try {
-    ph = await PH.phipopUser(); if (!ph || Number(u.id) === Number(ph.id)) return;
+    ph = await PH.ddouqUser(); if (!ph || Number(u.id) === Number(ph.id)) return;
     const post = await one(`select a.id, a.rand, a.body, a.body_key, a.descr, o.username ou from audios a join users o on o.id=a.owner where a.id=$1`, [postId]);
     if (!post) return;
-    const clean = String(text).replace(/@(?:ddouq|phipop)(?![a-z0-9_])/ig, '').trim() || 'halo';
+    const clean = String(text).replace(/@(?:ddouq|ddouq)(?![a-z0-9_])/ig, '').trim() || 'halo';
     // balasan langsung muncul sebagai komentar "sedang mikir/mencari" (animasi), lalu diisi saat jawaban jadi
     cid = Number((await one(`insert into comments(post_id, owner, parent, body, body_len, pending, n_audio, created, ph_state) values ($1,$2,$3,'',0,false,0,$4,'run:mikir') returning id`, [postId, ph.id, parentId, now()])).id);
     const label = (st) => { const x = st[st.length - 1]; return x ? `run:${x.k}|${x.t}`.slice(0, 120) : 'run:mikir'; };
@@ -1635,7 +1635,7 @@ async function phipopReply(u, postId, parentId, text, free = false) {
     try {
       const r = await PH.askFull(u.id, clean, { ctx, allowId: Number(postId), who: `@${u.username}`, where: 'komentar', priv, free, onStep: (st) => { q('update comments set ph_state=$2 where id=$1', [cid, label(st)]).catch(() => {}); } });
       reply = r.reply; links = r.links;
-    } catch (e) { if (e.code === 'phipop_limit') reply = PH.LIMIT_LINES[Math.floor(Math.random() * PH.LIMIT_LINES.length)]; else throw e; }
+    } catch (e) { if (e.code === 'ddouq_limit') reply = PH.LIMIT_LINES[Math.floor(Math.random() * PH.LIMIT_LINES.length)]; else throw e; }
     const web = links.filter((x) => !/hulhup\.my\.id\/p\//.test(x)), hul = links.find((x) => /hulhup\.my\.id\/p\//.test(x));
     const body = (reply + (hul && !priv && /\b(post|ini|itu)\b/i.test(reply) ? `\n${hul}` : '') + (web.length ? '\n' + web.slice(0, 3).join('\n') : '')).slice(0, 4000);
     await tx(async (t) => {

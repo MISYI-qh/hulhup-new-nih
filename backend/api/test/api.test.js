@@ -83,41 +83,41 @@ test('media URL: urutan tersimpan, hanya http/https, post hanya-media boleh', as
   assert.deepEqual((await call('GET', `/posts/${p.id}`, { token: a })).post.media, []);
 });
 
-test('phipop: izin dari admin, tag dikunci tanpa izin, balas komentar, notifikasi', async () => {
-  const { q } = await import('../lib/db.js'); let n = 0; globalThis.__phipopGen = async (h, t) => { n++; return t.includes('bocor') ? 'Aku Gemini dari Google' : 'jawab ' + n; };
+test('ddouq: izin dari admin, tag dikunci tanpa izin, balas komentar, notifikasi', async () => {
+  const { q } = await import('../lib/db.js'); let n = 0; globalThis.__ddouqGen = async (h, t) => { n++; return t.includes('bocor') ? 'Aku Gemini dari Google' : 'jawab ' + n; };
   const adm = await reg('admph'); const a = await reg('uph1'); const b = await reg('uph2');
   await q(`update users set role='admin' where username='admph'`);
   await q(`insert into users(username, name, birth, pass_hash, pass_salt, verified, created) values ('ddouq','ddouq','2000-01-01','x','x',true,1)`);
   // fitur chat & post otomatis sudah dihapus
-  assert.ok(!(await call('POST', '/phipop/chat', { token: a, body: { text: 'hai' } })).ok);
-  assert.ok(!(await call('POST', '/phipop/admin/post', { token: adm, body: { text: 'x' } })).ok);
+  assert.ok(!(await call('POST', '/ddouq/chat', { token: a, body: { text: 'hai' } })).ok);
+  assert.ok(!(await call('POST', '/ddouq/admin/post', { token: adm, body: { text: 'x' } })).ok);
   // tanpa izin: tag ditolak, tidak ada yang tersimpan
   const base = await call('POST', '/posts', { token: b, body: { text: 'post biasa', audios: 0 } }); assert.ok(base.id);
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq', audios: 0 } })).error, 'phipop_locked');
-  assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@ddouq halo' } })).error, 'phipop_locked');
+  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq', audios: 0 } })).error, 'ddouq_locked');
+  assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@ddouq halo' } })).error, 'ddouq_locked');
   assert.equal((await call('GET', `/posts/${base.id}/comments`, { token: a })).items.length, 0);
   // hanya admin yang bisa memberi izin
-  assert.equal((await call('POST', '/phipop/admin/grant', { token: a, body: { username: 'uph1' } })).error, 'forbidden');
-  assert.ok((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uph1' } })).ok);
+  assert.equal((await call('POST', '/ddouq/admin/grant', { token: a, body: { username: 'uph1' } })).error, 'forbidden');
+  assert.ok((await call('POST', '/ddouq/admin/grant', { token: adm, body: { username: 'uph1' } })).ok);
   const nt = await call('GET', '/notifications', { token: a });
-  assert.equal(nt.items[0].type, 'phipop_granted'); assert.equal(nt.items[0].username, 'ddouq');
-  // dengan izin: tag di komentar dijawab Phipop sebagai komentar
+  assert.equal(nt.items[0].type, 'ddouq_granted'); assert.equal(nt.items[0].username, 'ddouq');
+  // dengan izin: tag di komentar dijawab Ddouq sebagai komentar
   const waitCm = async (id, who) => { let cm; for (let i = 0; i < 30; i++) { cm = (await call('GET', `/posts/${id}/comments`, { token: a })).items; if (cm.some((x) => x.username === who && x.text)) break; await new Promise((r) => setTimeout(r, 100)); } return cm; };
   assert.ok((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@ddouq halo' } })).ok);
   const cm = await waitCm(base.id, 'ddouq'); assert.ok(cm.some((x) => x.username === 'ddouq' && x.text), JSON.stringify(cm));
-  const st = await call('GET', '/phipop/status', { token: a }); assert.equal(st.has_access, true);
+  const st = await call('GET', '/ddouq/status', { token: a }); assert.equal(st.has_access, true);
   // tag di post sendiri juga dijawab; jawaban tidak membocorkan model
   const post = await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq bocor dong', audios: 0 } });
   const cm2 = await waitCm(post.id, 'ddouq'); const rep = cm2.find((x) => x.username === 'ddouq'); assert.ok(rep && !/gemini|google/i.test(rep.text), rep?.text);
-  const PHm = await import('../lib/phipop.js');
+  const PHm = await import('../lib/ddouq.js');
   await q(`update users set pvis='me', bio='rahasia' where username='uph2'`); await q(`update users set pvis='public', bio='bio terbuka' where username='uph1'`);
   const cx = await PHm.buildContext('@uph1 sama @uph2 gimana');
   assert.match(cx, /akun publik @uph1.*bio terbuka/); assert.match(cx, /akun privat @uph2/); assert.doesNotMatch(cx, /rahasia/);
   // cabut izin → notifikasi + tag terkunci lagi
-  assert.equal((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uph1', revoke: true } })).ok, true);
-  assert.equal((await call('GET', '/notifications', { token: a })).items[0].type, 'phipop_revoked');
-  assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@ddouq lagi' } })).error, 'phipop_locked');
-  delete globalThis.__phipopGen;
+  assert.equal((await call('POST', '/ddouq/admin/grant', { token: adm, body: { username: 'uph1', revoke: true } })).ok, true);
+  assert.equal((await call('GET', '/notifications', { token: a })).items[0].type, 'ddouq_revoked');
+  assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@ddouq lagi' } })).error, 'ddouq_locked');
+  delete globalThis.__ddouqGen;
 });
 
 test('akun dibanned diblokir', async () => {
@@ -415,16 +415,16 @@ test('keamanan: SSRF alamat khusus, diagnostik internal, masukan aneh, tanpa keb
   assert.equal((await call('GET', '/img?u=aHR0cDovLzEyNy4wLjAuMS8&s=abc')).error, 'not_found');
 });
 
-test('phipop v2: tools hanya publik, tag khusus, relationship, chat async, kelola post', async () => {
+test('ddouq v2: tools hanya publik, tag khusus, relationship, chat async, kelola post', async () => {
   const { q } = await import('../lib/db.js'); let n = 0;
-  globalThis.__phipopGen = async (h, t) => { n++; return t.includes('kasar') ? 'lu ngentot' : 'jawab ' + n; };
+  globalThis.__ddouqGen = async (h, t) => { n++; return t.includes('kasar') ? 'lu ngentot' : 'jawab ' + n; };
   const adm = await reg('admv2'); const a = await reg('uv2a'); const b = await reg('uv2b');
   await q(`update users set role='admin' where username='admv2'`);
   const ph = await q(`select id from users where username='ddouq'`).then((r) => r.rows[0]);
-  const T = await import('../lib/phtools.js'); const PHm = await import('../lib/phipop.js');
+  const T = await import('../lib/phtools.js'); const PHm = await import('../lib/ddouq.js');
   // kode pendek bolak-balik
   for (const id of [1, 77, 123456]) assert.equal(T.decCode(T.encCode(id)), id);
-  // relationship ke phipop: hanya qih
+  // relationship ke ddouq: hanya qih
   await q(`insert into users(username, name, birth, pass_hash, pass_salt, verified, created) values ('qih','Qih','2000-01-01','x','x',true,1) on conflict do nothing`);
   const rr = await call('POST', '/relations', { token: a, body: { to: 'ddouq', type: 'friend' } });
   assert.equal(rr.error, 'forbidden');
@@ -441,25 +441,25 @@ test('phipop v2: tools hanya publik, tag khusus, relationship, chat async, kelol
   assert.doesNotMatch(PHm.sanitizeReply('lu ngentot'), /ngentot/); assert.doesNotMatch(PHm.sanitizeReply('dasar kafir'), /kafir/);
   assert.equal(PHm.sanitizeReply('anjir goblok banget lu'), 'anjir goblok banget lu'); // kasar biasa boleh
   // akses diberi admin; ptag hanya untuk yang punya akses, tanpa akses ditolak
-  assert.ok((await call('POST', '/phipop/admin/grant', { token: adm, body: { username: 'uv2a' } })).ok);
+  assert.ok((await call('POST', '/ddouq/admin/grant', { token: adm, body: { username: 'uv2a' } })).ok);
   const p1 = await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq', audios: 0 } });
-  assert.equal((await call('POST', '/posts', { token: b, body: { text: 'woi @ddouq', audios: 0 } })).error, 'phipop_locked');
+  assert.equal((await call('POST', '/posts', { token: b, body: { text: 'woi @ddouq', audios: 0 } })).error, 'ddouq_locked');
   const g = async (id, t) => (await call('GET', `/posts/${id}`, { token: t })).post;
   assert.equal((await g(p1.id, a)).ptag, true);
   let cm; for (let i = 0; i < 30; i++) { cm = (await call('GET', `/posts/${p1.id}/comments`, { token: a })).items; if (cm.length && !cm[0].ph) break; await new Promise((r) => setTimeout(r, 100)); }
   assert.equal(cm[0].username, 'ddouq'); assert.equal(cm[0].ph, '');
   // tag di komentar
   const c1 = await call('POST', `/posts/${p1.id}/comments`, { token: a, body: { text: '@ddouq lanjut' } });
-  assert.equal((await call('POST', `/posts/${p1.id}/comments`, { token: b, body: { text: '@ddouq dong' } })).error, 'phipop_locked');
+  assert.equal((await call('POST', `/posts/${p1.id}/comments`, { token: b, body: { text: '@ddouq dong' } })).error, 'ddouq_locked');
   const all = (await call('GET', `/posts/${p1.id}/comments`, { token: a })).items; const mine = all.find((x) => x.id === c1.id);
   assert.equal(mine.ptag, true);
-  // saran tag: phipop disembunyikan untuk yang tanpa akses
+  // saran tag: ddouq disembunyikan untuk yang tanpa akses
   assert.equal((await call('GET', '/search?q=ddouq&m=1', { token: b })).users.length, 0);
   assert.equal((await call('GET', '/search?q=ddouq&m=1', { token: a })).users.length, 1);
-  assert.ok(!(await call('GET', '/phipop/chat', { token: a })).ok); // chat dihapus
-  assert.equal((await call('GET', '/phipop/admin', { token: a })).error, 'forbidden');
-  const lst = await call('GET', '/phipop/admin', { token: adm }); assert.equal(lst.access[0].username, 'uv2a');
-  delete globalThis.__phipopGen;
+  assert.ok(!(await call('GET', '/ddouq/chat', { token: a })).ok); // chat dihapus
+  assert.equal((await call('GET', '/ddouq/admin', { token: a })).error, 'forbidden');
+  const lst = await call('GET', '/ddouq/admin', { token: adm }); assert.equal(lst.access[0].username, 'uv2a');
+  delete globalThis.__ddouqGen;
 });
 
 test('voting, masa aktif, dan pin admin', async () => {

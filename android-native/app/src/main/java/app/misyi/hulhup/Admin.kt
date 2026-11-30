@@ -35,7 +35,7 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
-            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); else -> PhipopAccess() }
+            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); else -> DdouqAccess() }
         }
     }
 }
@@ -198,21 +198,21 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
     }
 }
 
-/** Izin ddouq: hanya akun berizin yang bisa tag @ddouq. Memberi/mencabut izin mengirim notifikasi ke pemilik akun (padanan PhipopAccess di web admin.tsx). */
-@Composable private fun PhipopAccess() {
+/** Izin ddouq: hanya akun berizin yang bisa tag @ddouq. Memberi/mencabut izin mengirim notifikasi ke pemilik akun (padanan DdouqAccess di web admin.tsx). */
+@Composable private fun DdouqAccess() {
     val s = Store; val sc = rememberCoroutineScope()
     var h by remember { mutableStateOf<JSONObject?>(null) }; var r by remember { mutableStateOf<JSONObject?>(null) }; var q by remember { mutableStateOf("") }
-    suspend fun loadH() { try { h = Api.req("GET", "/phipop/admin") } catch (e: Exception) { toast(s.err(e), true) } }
+    suspend fun loadH() { try { h = Api.req("GET", "/ddouq/admin") } catch (e: Exception) { toast(s.err(e), true) } }
     suspend fun loadR() { try { r = Api.req("GET", "/admin/users?q=${java.net.URLEncoder.encode(q, "UTF-8")}") } catch (e: Exception) { toast(s.err(e), true) } }
     LaunchedEffect(Unit) { loadH() }
     LaunchedEffect(q) { kotlinx.coroutines.delay(250); loadR() }
-    fun call(body: JSONObject, ok: String) { sc.launch { try { Api.req("POST", "/phipop/admin/grant", body); toast(ok); loadH(); loadR() } catch (e: Exception) { toast(s.err(e), true) } } }
+    fun call(body: JSONObject, ok: String) { sc.launch { try { Api.req("POST", "/ddouq/admin/grant", body); toast(ok); loadH(); loadR() } catch (e: Exception) { toast(s.err(e), true) } } }
     @Composable fun chip(label: String, on: Boolean = false, danger: Boolean = false, tap: () -> Unit) = Tap(onTap = tap) {
         Box(Modifier.background(if (on) ink() else if (danger) Heart.copy(alpha = .13f) else bgOf(), RoundedCornerShape(50)).padding(14.dp, 9.dp)) { HText(label, 13f, FontWeight.ExtraBold, if (on) bgOf() else if (danger) Heart else ink(), maxLines = 1) }
     }
     val dl = h?.optDouble("default_limit", 10.0) ?: 10.0; val win = h?.optDouble("window_hours", 24.0) ?: 24.0
     Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(Brush.linearGradient(listOf(Color(0x24FF8A3D), Color(0x24FF4F9A))), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        PhipopLogo(56.dp); Spacer(Modifier.width(14.dp))
+        DdouqLogo(56.dp); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) { HText(s.t("pz_title"), 19f, FontWeight.ExtraBold); HText(s.t("pz_sub"), 13f, color = sub(), modifier = Modifier.padding(top = 3.dp), lh = 18f) }
     }
     HText(s.t("pz_quota").replace("{l}", fmtH(dl)).replace("{w}", fmtH(win)) + " · " + s.t("pz_note"), 12.5f, color = sub(), modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 14.dp), lh = 18f)
