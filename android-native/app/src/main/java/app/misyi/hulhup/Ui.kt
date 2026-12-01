@@ -1,5 +1,6 @@
 package app.misyi.hulhup
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.*
@@ -212,7 +213,7 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
                 .padding(if (q.full) 0.dp else 20.dp, 10.dp, if (q.full) 0.dp else 20.dp, if (q.full) 0.dp else 22.dp)) {
                 // Pegangan: geser ke bawah untuk menutup (lewat 90dp atau cukup cepat), lepas sebelum itu = kembali.
                 Box(Modifier.fillMaxWidth().height(34.dp).pointerInput(Unit) {
-                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                    detectVerticalDragGestures(
                         onVerticalDrag = { ch, dy -> ch.consume(); sc.launch { drag.snapTo((drag.value + dy).coerceAtLeast(-18f)) } },
                         onDragEnd = { if (drag.value > 90.dp.toPx()) dismiss(null) else sc.launch { drag.animateTo(0f, tween(220)) } },
                         onDragCancel = { sc.launch { drag.animateTo(0f, tween(220)) } })
