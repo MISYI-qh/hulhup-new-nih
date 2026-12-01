@@ -1,13 +1,15 @@
 'use client';
 import { useEffect } from 'react';
-import { hardRefresh } from '@/components/fresh';
 import { reportErr } from '@/lib/report';
+import { useAutoRetry, Spin } from '@/components/autoretry';
 
-/** Kalau halaman error (biasanya karena file lama di cache), segarkan otomatis sekali; kalau masih error tampilkan tombol. */
+/** Error halaman: pulih otomatis (muat ulang bersih lalu coba lagi), tanpa perlu menekan tombol. */
 export default function Err({ error, reset }: { error: Error; reset: () => void }) {
-  useEffect(() => { reportErr(error); hardRefresh('err-' + (process.env.NEXT_PUBLIC_BUILD ?? '')); }, []);
+  useEffect(() => { reportErr(error); }, [error]);
+  const gaveUp = useAutoRetry(error, () => location.reload());
+  if (!gaveUp) return <Spin />;
   return <div style={{ padding: 32, textAlign: 'center' }}>
-    <p style={{ fontWeight: 700 }}>Ada yang error. Coba lagi ya.</p>
-    <button onClick={() => { try { sessionStorage.removeItem('hh_fresh'); } catch {} location.reload(); }} style={{ padding: '10px 20px', borderRadius: 20, fontWeight: 700 }}>Muat ulang</button>
+    <p style={{ fontWeight: 700 }}>Koneksi bermasalah.</p>
+    <button onClick={() => { try { sessionStorage.removeItem('hh_try'); } catch {} location.reload(); }} style={{ padding: '10px 20px', borderRadius: 20, fontWeight: 700 }}>Coba lagi</button>
     <div style={{ height: 8 }} /><button onClick={reset} style={{ padding: 8, color: 'gray' }}>Coba tanpa muat ulang</button></div>;
 }
