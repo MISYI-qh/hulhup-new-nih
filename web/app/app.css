@@ -73,7 +73,8 @@ body{font-family:Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;bac
 .ovl.out .hsheet{animation:sd .23s cubic-bezier(.4,0,1,1) both}
 .ovl.out .hdlg{animation:dd .2s both}
 .hsheet{background:var(--card);border-radius:32px;margin:12px;padding:10px 20px 22px;width:calc(100% - 24px);max-width:496px;max-height:92dvh;overflow:auto;box-shadow:0 0 40px rgba(0,0,0,.18);animation:su .36s cubic-bezier(.22,1,.36,1)}
-.hsheet .grab{width:38px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 18%,transparent);margin:0 auto 16px}
+.hsheet .grabzone{touch-action:none;cursor:grab;padding:4px 0 12px;margin:0 -20px}
+.hsheet .grab{width:38px;height:4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 18%,transparent);margin:0 auto}
 .hdlg{background:var(--card);border-radius:32px;margin:0 28px;padding:24px;max-width:380px;width:100%;animation:di .26s cubic-bezier(.22,1,.36,1)}
 .sh-t{font-weight:800;font-size:18px;margin:0 0 4px 4px}
 .sh-n{color:var(--sub);font-size:13px;margin:0 0 12px 4px}

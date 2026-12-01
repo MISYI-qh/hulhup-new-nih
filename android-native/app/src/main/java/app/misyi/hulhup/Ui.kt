@@ -199,6 +199,7 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
     var shown by remember { mutableStateOf(false) }
     val sc = rememberCoroutineScope()
     fun dismiss(v: Any?) { if (q.result.isCompleted) return; sc.launch { shown = false; delay(230); q.result.complete(v) } }
+    val drag = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { shown = true }
     val t by animateFloatAsState(if (shown) 1f else 0f, if (shown) tween(360, easing = CubicBezierEasing(.22f, 1f, .36f, 1f)) else tween(230, easing = CubicBezierEasing(.4f, 0f, 1f, 1f)), label = "sheet")
     val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .92f).dp
@@ -206,10 +207,18 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
     androidx.activity.compose.BackHandler { dismiss(null) }
     run {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .38f * t)).pointerInput(Unit) { detectTapGestures { dismiss(null) } }, contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.graphicsLayer { translationY = (1f - t) * (size.height + 48.dp.toPx()); alpha = (t * 1.6f).coerceAtMost(1f) }
+            Column(Modifier.graphicsLayer { translationY = (1f - t) * (size.height + 48.dp.toPx()) + drag.value; alpha = (t * 1.6f).coerceAtMost(1f) }
                 .padding(12.dp).widthIn(max = 520.dp).fillMaxWidth().heightIn(max = maxH).imePadding().navigationBarsPadding().clip(RoundedCornerShape(32.dp)).background(cardC()).pointerInput(Unit) { detectTapGestures { } }
                 .padding(if (q.full) 0.dp else 20.dp, 10.dp, if (q.full) 0.dp else 20.dp, if (q.full) 0.dp else 22.dp)) {
-                Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp).size(38.dp, 4.dp).background(ink().copy(alpha = .18f), RoundedCornerShape(2.dp)))
+                // Pegangan: geser ke bawah untuk menutup (lewat 90dp atau cukup cepat), lepas sebelum itu = kembali.
+                Box(Modifier.fillMaxWidth().height(34.dp).pointerInput(Unit) {
+                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                        onVerticalDrag = { ch, dy -> ch.consume(); sc.launch { drag.snapTo((drag.value + dy).coerceAtLeast(-18f)) } },
+                        onDragEnd = { if (drag.value > 90.dp.toPx()) dismiss(null) else sc.launch { drag.animateTo(0f, tween(220)) } },
+                        onDragCancel = { sc.launch { drag.animateTo(0f, tween(220)) } })
+                }, contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.padding(top = 2.dp).size(38.dp, 4.dp).background(ink().copy(alpha = .18f), RoundedCornerShape(2.dp)))
+                }
                 q.content { v -> dismiss(v) }
             }
         }

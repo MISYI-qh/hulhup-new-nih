@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPE } from 'react';
 import { Icon } from './Icon';
 import { useStore } from '@/lib/store';
 import { useRouter } from 'next/navigation';
@@ -30,7 +30,7 @@ export function Overlays() {
   useEffect(() => { const k = (e: KeyboardEvent) => { const o = items.filter((i) => !i.closing); if (e.key === 'Escape' && o.length) o[o.length - 1].res(undefined); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <>
     {s.items.map((i) => i.kind === 'sheet'
-      ? <div key={i.id} className={`ovl${i.closing ? ' out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(undefined); }}><div className="hsheet" role="dialog"><div className="grab" />{i.render(i.res)}</div></div>
+      ? <div key={i.id} className={`ovl${i.closing ? ' out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(undefined); }}><div className="hsheet" role="dialog"><Grab onClose={() => i.res(undefined)} />{i.render(i.res)}</div></div>
       : <div key={i.id} className={`ovl center${i.closing ? ' out' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) i.res(false); }}><div className="hdlg" role="alertdialog">{i.render(i.res)}</div></div>)}
     {s.toasts.map((t) => <div key={t.id} className={`toast${t.bad ? ' bad' : ''}`} role="status"><div><Icon n={t.bad ? 'error_outline_rounded' : 'check_circle_outline_rounded'} size={20} />{t.m}</div></div>)}
   </>;
@@ -80,3 +80,23 @@ export function TopBar({ title, back, actions, lead, center }: { title?: string;
     <div style={{ display: 'flex' }}>{actions}</div></div>;
 }
 export function Page({ children }: { children: React.ReactNode }) { const s = useStore(); void s; return <div className="app">{children}</div>; }
+
+/** Pegangan lembar: geser ke bawah untuk menutup; lepas sebelum jauh = kembali. */
+function Grab({ onClose }: { onClose: () => void }) {
+  const st = useRef<{ y: number; el: HTMLElement | null; dy: number } | null>(null);
+  const down = (e: RPE<HTMLDivElement>) => {
+    const el = (e.currentTarget.parentElement as HTMLElement) || null;
+    st.current = { y: e.clientY, el, dy: 0 }; e.currentTarget.setPointerCapture(e.pointerId);
+    if (el) el.style.animation = 'none';
+  };
+  const move = (e: RPE<HTMLDivElement>) => {
+    const s = st.current; if (!s || !s.el) return;
+    s.dy = Math.max(-18, e.clientY - s.y); s.el.style.transition = 'none'; s.el.style.transform = `translateY(${s.dy}px)`;
+  };
+  const up = () => {
+    const s = st.current; st.current = null; if (!s || !s.el) return;
+    if (s.dy > 90) { s.el.style.transition = 'transform .2s ease-in'; s.el.style.transform = 'translateY(110%)'; setTimeout(onClose, 150); }
+    else { s.el.style.transition = 'transform .22s cubic-bezier(.22,1,.36,1)'; s.el.style.transform = ''; }
+  };
+  return <div className="grabzone" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><div className="grab" /></div>;
+}

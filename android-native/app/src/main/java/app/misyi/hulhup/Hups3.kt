@@ -94,6 +94,7 @@ import org.json.JSONObject
             val j = Api.req("POST", "/posts/$id/comments", JSONObject().put("text", t).put("parent", replyTo?.optInt("id") ?: JSONObject.NULL))
             cid = j.optInt("id"); input = TextFieldValue(""); replyTo = null; autoTag = ""; cq = null
             loadComments(); reloadPost()
+            if (t.contains("@ddouq", true)) sc.launch(kotlinx.coroutines.Dispatchers.IO) { delay(12000); try { Store.app.getSharedPreferences("hulhup", 0).getString("token", null)?.let { DdouqQuota.check(Store.app, it) } } catch (_: Exception) {} } // HP memeriksa sendiri jatah ddouq
         } catch (e: Exception) {
             if (cid != null) { try { Api.req("DELETE", "/comments/$cid") } catch (_: Exception) {} }
             toast(s.err(e), true)

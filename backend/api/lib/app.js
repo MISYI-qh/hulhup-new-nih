@@ -1670,6 +1670,7 @@ export async function handle(req, url) {
   const m0 = req.method;
   const path = url.pathname.replace(/\/+$/, '') || '/';
   if (path === '/cron/sweep') return { ok: true, ...(await sweep(true)) };
+  if (path === '/cron/links') { if (!cronOk(req, url)) throw new ApiErr('unauthorized', 401); return { ok: true, ...(await (await import('./crawler.js')).crawlLinks()) }; }
   if (path === '/cron/reminder') {
     const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '') || url.searchParams.get('key');
     const ga = Buffer.from(String(got)), ka = Buffer.from(String(k || ''));

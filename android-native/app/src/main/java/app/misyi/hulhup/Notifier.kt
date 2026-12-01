@@ -136,6 +136,49 @@ class NotifWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
                     NotificationManagerCompat.from(c).notify(1, Notifier.build(c, "Hulhup", if (en) "You have $n new notifications" else "Kamu punya $n notifikasi baru", if (en) "Notification" else "Notifikasi", "/notifications").build())
             }
             sp.edit().putInt("pushed", n).apply()
+            try { DdouqQuota.check(applicationContext, tok) } catch (_: Exception) {}
+        } catch (_: Exception) {}
+        return Result.success()
+    }
+}
+
+/** Jatah ddouq: HP sendiri yang memeriksa (bukan kiriman server). Saat jatah habis muncul notifikasi lokal, lalu satu lagi saat jatah kembali. */
+object DdouqQuota {
+    private fun post(c: Context, id: Int, title: String, body: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            NotificationManagerCompat.from(c).notify(id, Notifier.build(c, title, body, "ddouq", "/hups").build())
+        } catch (_: Exception) {}
+    }
+
+    /** Panggil dari thread latar. Aman dipanggil berulang: satu notifikasi per jendela jatah. */
+    fun check(c: Context, tok: String) {
+        val sp = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE)
+        val rq = okhttp3.Request.Builder().url(BuildConfig.API_URL + "/ddouq/status").header("Authorization", "Bearer $tok").build()
+        val r = okhttp3.OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build().newCall(rq).execute()
+        if (r.code != 200) return
+        val j = JSONObject(r.body!!.string())
+        if (!j.optBoolean("has_access") || j.optBoolean("exempt") || j.isNull("limit")) return
+        val reset = j.optLong("reset_at"); val now = System.currentTimeMillis()
+        if (j.optDouble("left", 1.0) > 0 || reset <= now) return
+        if (sp.getLong("dq_note", 0L) == reset) return
+        sp.edit().putLong("dq_note", reset).apply()
+        val en = sp.getString("lang", "id") == "en"
+        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(reset))
+        post(c, 7001, if (en) "ddouq limit reached" else "Jatah ddouq habis", if (en) "You can tag @ddouq again at $hm." else "Kamu bisa tag @ddouq lagi jam $hm.")
+        try {
+            WorkManager.getInstance(c).enqueueUniqueWork("dq-back", ExistingWorkPolicy.REPLACE,
+                OneTimeWorkRequestBuilder<DdouqBackWorker>().setInitialDelay(reset - now, TimeUnit.MILLISECONDS).build())
+        } catch (_: Exception) {}
+    }
+}
+
+class DdouqBackWorker(c: Context, p: WorkerParameters) : Worker(c, p) {
+    override fun doWork(): Result {
+        val c = applicationContext; val en = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE).getString("lang", "id") == "en"
+        try {
+            if (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+                NotificationManagerCompat.from(c).notify(7002, Notifier.build(c, if (en) "ddouq limit is back" else "Jatah ddouq sudah kembali", if (en) "You can tag @ddouq again." else "Kamu bisa tag @ddouq lagi.", "ddouq", "/hups").build())
         } catch (_: Exception) {}
         return Result.success()
     }
