@@ -211,7 +211,7 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
         Box(Modifier.background(if (on) ink() else if (danger) Heart.copy(alpha = .13f) else bgOf(), RoundedCornerShape(50)).padding(14.dp, 9.dp)) { HText(label, 13f, FontWeight.ExtraBold, if (on) bgOf() else if (danger) Heart else ink(), maxLines = 1) }
     }
     val dl = h?.optDouble("default_limit", 10.0) ?: 10.0; val win = h?.optDouble("window_hours", 24.0) ?: 24.0
-    Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(Brush.linearGradient(listOf(Color(0x24FF8A3D), Color(0x24FF4F9A))), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(Brush.linearGradient(listOf(Color(0x244C1D95), Color(0x248B5CF6))), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         DdouqLogo(56.dp); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) { HText(s.t("pz_title"), 19f, FontWeight.ExtraBold); HText(s.t("pz_sub"), 13f, color = sub(), modifier = Modifier.padding(top = 3.dp), lh = 18f) }
     }

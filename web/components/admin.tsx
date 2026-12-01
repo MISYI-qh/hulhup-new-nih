@@ -149,7 +149,7 @@ function DdouqAccess() {
   const def = h?.default_limit ?? 10, win = h?.window_hours ?? 24;
   const cand = (r?.users ?? []).filter((u: any) => !u.ai && u.username !== 'ddouq' && u.status === 'active' && !u.banned);
   return <div>
-    <div style={{ ...card, display: 'flex', gap: 14, alignItems: 'center', background: 'linear-gradient(135deg, rgba(255,138,61,.14), rgba(255,79,154,.14))' }}>
+    <div style={{ ...card, display: 'flex', gap: 14, alignItems: 'center', background: 'linear-gradient(135deg, rgba(76,29,149,.14), rgba(139,92,246,.14))' }}>
       <img src="/ddouq.png" alt="" width={56} height={56} style={{ width: 56, height: 56, borderRadius: '50%', background: 'var(--bg)', flex: 'none' }} />
       <div style={{ minWidth: 0 }}><div style={{ fontSize: 19, fontWeight: 800 }}>{s.t('pz_title')}</div><div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.4, marginTop: 3 }}>{s.t('pz_sub')}</div></div>
     </div>

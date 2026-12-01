@@ -285,7 +285,7 @@ button:has(.avatar),button:has(.avatar):focus,button:has(.avatar):focus-visible,
 
 .phtag{display:inline-flex;align-items:center;gap:4px;padding:1px 9px 1px 4px;margin:0 1px;border-radius:999px;font-weight:800;text-decoration:none;vertical-align:baseline;line-height:1.35;background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .phtag img{width:18px;height:18px;border-radius:50%;object-fit:contain;background:var(--bg)}
-.phtag{background-image:linear-gradient(90deg,#ff6a00,#ff2d95);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;position:relative}
+.phtag{background-image:linear-gradient(90deg,#4c1d95,#8b5cf6);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;position:relative}
 .phtag::before{content:"";position:absolute;inset:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);z-index:-1}
 .phrun{display:flex;align-items:center;gap:8px;color:var(--sub);font-weight:700;font-size:13.5px;padding:4px 0}
 .phrun .phlogo{display:inline-grid;place-items:center;border-radius:50%;background:var(--bg);flex:none;animation:phbob 1.1s ease-in-out infinite}

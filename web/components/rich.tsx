@@ -54,7 +54,7 @@ export function MentionText({ text, className, style, clamp, hideQuote, ptag }: 
     const at = m.index!;
     if (hat.size && !tag && hat.has(at)) { if (at > last) out.push(text.slice(last, at).replace(/\s+$/, '')); last = at + shown.length; continue; }
     if (at > last) out.push(text.slice(last, at));
-    out.push(tag && ptag && m[2].toLowerCase() === 'ddouq' ? <PhTag key={k++} />
+    out.push(tag && ptag && ['ddouq','phipop'].includes(m[2].toLowerCase()) ? <PhTag key={k++} />
       : tag
       ? <Link key={k++} href={`/@${m[2].toLowerCase()}`} className="mention" onClick={(e) => e.stopPropagation()}>{shown}</Link>
       : <a key={k++} className="hlink" href={linkUri(shown)?.toString() ?? '#'} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={(e) => e.stopPropagation()}>{shown}</a>);

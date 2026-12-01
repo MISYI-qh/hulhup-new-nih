@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 
-val DdouqGrad = Brush.linearGradient(listOf(Color(0xFFFF8A3D), Color(0xFFFF4F9A)))
+val DdouqGrad = Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF8B5CF6)))
 
 /** Tag @ddouq khusus (ala Meta AI di Threads): logo bulat kecil + teks "ddouq" bergradasi. */
 @Composable fun DdouqChip(fs: Float) {
