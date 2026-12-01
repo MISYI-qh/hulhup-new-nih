@@ -14,7 +14,7 @@ async function pglite() {
 }
 
 function p() {
-  return (pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000 }));
+  return (pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, statement_timeout: 15000, keepAlive: true }));
 }
 
 const norm = (r) => { if (r && r.rowCount === undefined) r.rowCount = r.affectedRows ?? 0; return r; };
