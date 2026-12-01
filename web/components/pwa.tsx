@@ -1,0 +1,27 @@
+'use client';
+import { useEffect, useState } from 'react';
+
+/** Daftarkan service worker dan tawarkan "pasang ke layar utama" sekali (bisa ditutup). */
+export function Pwa() {
+  const [ev, setEv] = useState<any>(null); const [ios, setIos] = useState(false); const [show, setShow] = useState(false);
+  useEffect(() => {
+    try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch {}
+    const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;
+    let dismissed = false; try { dismissed = !!localStorage.getItem('hh_pwa_no'); } catch {}
+    if (standalone || dismissed) return;
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent); setIos(isIos);
+    const h = (e: Event) => { e.preventDefault(); setEv(e); setTimeout(() => setShow(true), 8000); };
+    window.addEventListener('beforeinstallprompt', h);
+    if (isIos) { const t = setTimeout(() => setShow(true), 12000); return () => { clearTimeout(t); window.removeEventListener('beforeinstallprompt', h); }; }
+    return () => window.removeEventListener('beforeinstallprompt', h);
+  }, []);
+  if (!show || (!ev && !ios)) return null;
+  const id = !navigator.language.startsWith('en');
+  const close = () => { setShow(false); try { localStorage.setItem('hh_pwa_no', '1'); } catch {} };
+  return <div role="dialog" style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom))', zIndex: 60, maxWidth: 460, margin: '0 auto', background: '#111', color: '#fff', borderRadius: 18, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 10px 30px rgba(0,0,0,.28)' }}>
+    <img src="/icons/Icon-192.png" alt="" width={40} height={40} style={{ borderRadius: 10 }} />
+    <div style={{ flex: 1, fontSize: 13.5, lineHeight: 1.35 }}><b>{id ? 'Pasang Hulhup' : 'Install Hulhup'}</b><br />{ev ? (id ? 'Buka cepat dari layar utama, tanpa toko aplikasi.' : 'Open fast from your home screen, no app store.') : (id ? 'Ketuk Bagikan lalu "Tambah ke Layar Utama".' : 'Tap Share, then "Add to Home Screen".')}</div>
+    {ev && <button onClick={async () => { try { ev.prompt(); await ev.userChoice; } catch {} close(); }} style={{ background: '#fff', color: '#111', border: 0, borderRadius: 999, padding: '8px 14px', fontWeight: 800 }}>{id ? 'Pasang' : 'Install'}</button>}
+    <button onClick={close} aria-label="Tutup" style={{ background: 'none', border: 0, color: '#aaa', fontSize: 20, padding: 4 }}>×</button>
+  </div>;
+}
