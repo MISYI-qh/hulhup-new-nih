@@ -35,7 +35,14 @@ const UN = /^[a-z0-9_]{3,20}$/;
 const SESSION_MS = 90 * 24 * 3600 * 1000;
 
 // ---------- pembatasan laju ----------
+const MEM_HITS = new Map(); // pembatas ringan di memori (per instance) untuk jalur baca ber-frekuensi tinggi: tidak menulis ke database tiap permintaan
+function memHit(key, limit, windowSec) {
+  const win = Math.floor(now() / 1000 / windowSec), e = MEM_HITS.get(key);
+  if (!e || e.w !== win) { if (MEM_HITS.size > 5000) MEM_HITS.clear(); MEM_HITS.set(key, { w: win, n: 1 }); return; }
+  if (++e.n > limit) throw new ApiErr('rate_limited', 429);
+}
 async function hit(key, limit, windowSec) {
+  if (!process.env.PGLITE && (key.startsWith('ip:') || key.startsWith('hups:'))) return memHit(key, limit, windowSec);
   const win = Math.floor(now() / 1000 / windowSec);
   const r = await one(
     `insert into rate_hits(k, win, n) values ($1, $2, 1) on conflict (k, win) do update set n = rate_hits.n + 1 returning n`,
@@ -1672,7 +1679,7 @@ export async function handle(req, url) {
   if (path === '/' || path === '/health') { if (url.searchParams.get('warm')) await one('select 1 as x'); if (url.searchParams.get('push') && cronOk(req, url)) return { ok: true, push: await pushDiag() }; return { ok: true, service: 'hulhup-api' }; }
   if (path === '/deks/selftest') { if (!cronOk(req, url)) throw new ApiErr('not_found', 404); return runSelfTest(); }
   await ensureOfficial();
-  await sweep().catch(() => {});
+  if (process.env.PGLITE) await sweep().catch(() => {}); else PH.later(sweep().catch(() => {})); // pekerjaan berkala tidak menahan respons pengguna
   const me = await authUser(req);
   const ip = ipOf(req);
   if (!/^\/users\/[a-z0-9_]+\/(avatar|cover)$/.test(path)) await hit(`ip:${ip}`, 600, 60); // foto profil di-cache lama; tidak dihitung agar daftar panjang tidak terblokir
