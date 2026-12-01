@@ -1213,6 +1213,7 @@ route('POST', /^\/posts\/(\d+)\/vote$/, async (c, m) => {
   return { poll: (await addTo([av(row)], c.me))[0].poll };
 });
 
+const HUPS_CACHE = new Map(); // tamu: hasil daftar Hups disimpan 15 detik per instance
 route('GET', /^\/hups$/, async (c) => {
   await hit(`hups:${c.me ? 'u' + c.me.id : c.ip}`, 240, 60);
   const f = filterOf(c.query.f);
@@ -1222,6 +1223,8 @@ route('GET', /^\/hups$/, async (c) => {
   // percakapan dua arah (komentar yang dibalas), keterbacaan (diputar/dibaca sampai habis), kedekatan dengan penulis,
   // kesegaran. Dikurangi untuk: post bermedia tautan keluar, penulis yang posting >2x dalam 1 jam, dan dominasi satu penulis.
   // Tidak ada normalisasi terhadap post terbaik, jadi satu post viral tidak menenggelamkan yang lain.
+  const gk = !vid ? `${f}|${seed}|${off}` : '', gh = gk && HUPS_CACHE.get(gk);
+  if (gh && gh.t > Date.now()) return gh.v;
   const T1 = 3600000;
   const score = `((2.0 * ln(1 + 3 * (select count(*) from comments c where c.post_id=a.id and c.created - a.created < ${T1}) + (select count(*) from saves sv where sv.post_id=a.id and sv.created - a.created < ${T1}))
     + 2.5 * ln(1 + 2 * (select count(*) from comments c where c.post_id=a.id and exists(select 1 from comments d where d.parent=c.id)))
@@ -1249,12 +1252,14 @@ route('GET', /^\/hups$/, async (c) => {
     kws = [...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 12).map((x) => x[0]);
   }
   const rows = await many(
-    `${AUD_SQL} where a.in_hups and not a.hidden and not a.pending and u.status='active' and (${audCond(f)} or (a.owner=$1 and ${HAS('public')} and '${f}'='public')) order by ${score} desc, a.id desc offset ${off} limit 21`,
+    `${AUD_SQL} where a.in_hups and not a.hidden and not a.pending and u.status='active' and a.id in (select a2.id from audios a2 where a2.in_hups and not a2.hidden and not a2.pending order by a2.created desc limit 1500) and (${audCond(f)} or (a.owner=$1 and ${HAS('public')} and '${f}'='public')) order by ${score} desc, a.id desc offset ${off} limit 21`,
     [vid, kws]);
   const items = await addTo(rows.slice(0, 20).map(av), c.me);
   let pins = [];
   if (off === 0 && f === 'public') pins = await addTo((await many(`${AUD_SQL} where a.pin_until > ${now()} and not a.hidden and not a.pending and u.status='active' and ${HAS('public')} order by a.pin_at desc limit 5`, [vid])).map(av), c.me);
-  return { items, pins, next: rows.length > 20 ? off + 20 : 0, seed };
+  const out = { items, pins, next: rows.length > 20 ? off + 20 : 0, seed };
+  if (gk) { if (HUPS_CACHE.size > 200) HUPS_CACHE.clear(); HUPS_CACHE.set(gk, { t: Date.now() + 15000, v: out }); }
+  return out;
 });
 
 route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {
