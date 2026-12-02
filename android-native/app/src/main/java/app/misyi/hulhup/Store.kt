@@ -251,7 +251,7 @@ object Store {
     fun relName(x: String) = if (x in listOf("friend", "best", "partner", "family", "custom")) t("a_$x").lowercase() else x
     fun labelName(id: Int) = me?.labels?.get(id) ?: t("a_custom")
     fun notifText(type: String, extra: String): String = when (type) {
-        "like" -> t("n_like"); "comment" -> t("n_comment"); "reply" -> t("n_reply"); "mention" -> t("n_mention")
+        "like" -> t("n_like"); "comment" -> t("n_comment"); "reply" -> t("n_reply"); "mention" -> t("n_mention"); "sent" -> t("n_sent")
         "rel_req" -> t("n_rel_req").replace("{r}", relName(extra)); "rel_ok" -> t("n_rel_ok").replace("{r}", relName(extra))
         "expiring" -> t("n_expiring").replace("{r}", if (extra.isEmpty()) "" else ": $extra"); "expired" -> t("n_expired").replace("{r}", if (extra.isEmpty()) "" else ": $extra"); "posted" -> t("n_posted").replace("{r}", if (extra.isEmpty()) "" else ": $extra")
         "takedown_post" -> t("n_td_post").replace("{r}", extra); "takedown_comment" -> t("n_td_comment").replace("{r}", extra)

@@ -51,6 +51,7 @@ import org.json.JSONObject
     var replyTo by remember { mutableStateOf<JSONObject?>(null) }
     var autoTag by remember { mutableStateOf("") }
     var hl by remember { mutableStateOf(comment) }
+    val openT = remember { mutableStateListOf<Int>() }
     val focus = remember { FocusRequester() }
     val ls = rememberLazyListState()
     val me = remember { Nav.stack.lastOrNull() }
@@ -134,8 +135,14 @@ import org.json.JSONObject
         for (c in cmts) { var p = c.optInt("parent"); if (p != 0 && p !in ids) p = 0; kids.getOrPut(p) { mutableListOf() }.add(c) }
         val top = (kids[0] ?: mutableListOf()).sortedByDescending { if (it.optBoolean("pinned")) 1 else 0 }
         val out = mutableListOf<Pair<JSONObject, Int>>()
-        fun walk(c: JSONObject, d: Int) { out.add(c to d); kids[c.optInt("id")]?.forEach { walk(it, d + 1) } }
-        top.forEach { walk(it, 0) }
+        top.forEach { c ->
+            val all = mutableListOf<Pair<JSONObject, Int>>()
+            fun w2(x: JSONObject, d: Int) { all.add(x to d); kids[x.optInt("id")]?.forEach { w2(it, d + 1) } }
+            kids[c.optInt("id")]?.forEach { w2(it, 1) }
+            out.add(c to 0)
+            if (all.size <= 2 || c.optInt("id") in openT || all.any { it.first.optInt("id") == hl }) out.addAll(all)
+            else { out.addAll(all.take(2)); out.add(JSONObject().put("id", -c.optInt("id")).put("more", all.size - 2).put("top", c.optInt("id")) to 1) }
+        }
         return out
     }
 
@@ -168,6 +175,7 @@ import org.json.JSONObject
                     }
                     itemsIndexed(flat(), key = { _, e -> e.first.optInt("id") }) { _, e ->
                         val c = e.first
+                        if (c.has("more")) { Tap(Modifier.padding(start = (16 + e.second * 16).dp, bottom = 14.dp), onTap = { openT.add(c.optInt("top")) }) { HText(s.t("more_replies").replace("{n}", c.optInt("more").toString()), 13.5f, FontWeight.Bold, acc()) }; return@itemsIndexed }
                         Box(Modifier.background(if (hl == c.optInt("id")) acc().copy(alpha = .12f) else Color.Transparent, RoundedCornerShape(16.dp))) {
                             CommentTile(c, minOf(e.second, 3), p.id, p.owner, owner, onReply = { reply(c) }, onLike = { sc.launch { likeCmt(c) } }, onDelete = { sc.launch { delCmt(c) } }, onPin = { sc.launch { pinCmt(c) } }, rev = tick)
                         }

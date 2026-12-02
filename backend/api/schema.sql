@@ -114,6 +114,7 @@ CREATE TABLE IF NOT EXISTS notifs (
   created BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS notifs_to ON notifs(to_user, created DESC);
+ALTER TABLE notifs ADD COLUMN IF NOT EXISTS cmt BIGINT;
 
 -- Moderasi: diisi/dibaca hanya lewat database (tidak ada endpoint publik).
 CREATE TABLE IF NOT EXISTS reports (

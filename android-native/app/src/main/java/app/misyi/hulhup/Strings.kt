@@ -454,6 +454,8 @@ object Strings {
         "rel_vis" to listOf("Siapa yang bisa melihat hubunganmu", "Who can see your relationships"),
         "rel_locked" to listOf("Daftar hubungan ini privat", "This relationship list is private"),
         "n_mention" to listOf("menyebutmu", "mentioned you"),
+        "more_replies" to listOf("Lihat selengkapnya ({n})", "See more ({n})"),
+        "n_sent" to listOf("mengirim postingan untukmu", "sent you a post"),
         "author" to listOf("Penulis", "Author"),
         "pin" to listOf("Sematkan komentar", "Pin comment"),
         "unpin" to listOf("Lepas sematan", "Unpin comment"),

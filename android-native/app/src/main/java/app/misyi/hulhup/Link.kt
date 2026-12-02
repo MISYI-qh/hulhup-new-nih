@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -200,6 +201,13 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     val player = remember(started) { if (started) ExoPlayer.Builder(ctx).build() else null }
     DisposableEffect(player) { onDispose { player?.release() } }
     var ratio by remember { mutableStateOf<Float?>(null) }
+    var frame by remember(url) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(url, poster) {
+        if (poster != null) return@LaunchedEffect
+        val net = if (url.startsWith("/")) Api.base + url else url
+        val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { val m = android.media.MediaMetadataRetriever(); try { m.setDataSource(net, HashMap<String, String>()); m.getFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) } finally { m.release() } } catch (_: Throwable) { null } }
+        if (b != null) { frame = b; if (b.height > 0) ratio = b.width.toFloat() / b.height }
+    }
     var playing by remember { mutableStateOf(false) }; var buffering by remember { mutableStateOf(true) }
     var muted by remember { mutableStateOf(silent) }; var speed by remember { mutableStateOf(1f) }
     var pos by remember { mutableStateOf(0L) }; var dur by remember { mutableStateOf(0L) }
@@ -243,6 +251,8 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (poster != null && (player == null || failed)) ImgR(proxied(poster), Modifier.fillMaxSize()) { ratio = it }
+            val fr = frame
+            if (poster == null && fr != null && (player == null || failed)) androidx.compose.foundation.Image(fr.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (player != null && !failed) {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false; resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
                     modifier = Modifier.fillMaxSize(), update = { it.player = if (fs) null else player })

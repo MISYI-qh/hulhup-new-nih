@@ -787,6 +787,10 @@
 "Tulisan maksimal 1.000 karakter",
 "Text is limited to 1,000 characters"
 ],
+"more_replies": [
+"Lihat selengkapnya ({n})",
+"See more ({n})"
+],
 "read_more": [
 "Selengkapnya",
 "Read more"
@@ -830,6 +834,10 @@
 "rel_locked": [
 "Daftar hubungan ini privat",
 "This relationship list is private"
+],
+"n_sent": [
+"mengirim postingan untukmu",
+"sent you a post"
 ],
 "n_mention": [
 "menyebutmu",

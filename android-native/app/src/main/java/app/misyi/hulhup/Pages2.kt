@@ -628,7 +628,10 @@ private fun Modifier.androidx_focus(f: androidx.compose.ui.focus.FocusRequester)
     fun open(n: JSONObject) {
         val k = n.optString("type"); val post = n.optInt("post")
         if (k == "ddouq_code" || k == "ddouq_granted" || k == "ddouq_revoked") return
-        if ((k == "comment" || k == "reply" || k == "mention" || k == "like") && post != 0) go("/p/${PostCode.enc(post.toLong())}") else go("/@${n.optString("username")}")
+        val cm = n.optInt("comment")
+        if (k == "sent") { s.setFilter("me"); go("/") }
+        else if ((k == "comment" || k == "reply") && post != 0 && cm != 0) go("/p/${PostCode.enc(post.toLong())}/c/$cm")
+        else if ((k == "comment" || k == "reply" || k == "mention" || k == "like") && post != 0) go("/p/${PostCode.enc(post.toLong())}") else go("/@${n.optString("username")}")
     }
     @Composable fun body(n: JSONObject, i: Int) {
         val k = n.optString("type"); val sys = k == "streak" || k == "missed" || k == "tired" || k == "badge"; val like = k == "like"; val cm = k == "comment" || k == "reply"; val relk = k == "rel_req" || k == "rel_ok"

@@ -227,7 +227,7 @@ export class Store {
   labelName(id: number) { return this.me?.labels[id] ?? this.t('a_custom'); }
   notifText(type: string, extra: string) {
     switch (type) {
-      case 'like': return this.t('n_like'); case 'comment': return this.t('n_comment'); case 'reply': return this.t('n_reply'); case 'mention': return this.t('n_mention');
+      case 'like': return this.t('n_like'); case 'comment': return this.t('n_comment'); case 'reply': return this.t('n_reply'); case 'mention': return this.t('n_mention'); case 'sent': return this.t('n_sent');
       case 'rel_req': return this.t('n_rel_req').replace('{r}', this.relName(extra)); case 'rel_ok': return this.t('n_rel_ok').replace('{r}', this.relName(extra));
       case 'ddouq_code': return this.t('n_ddouq_code').replace('{c}', extra);
       case 'ddouq_granted': return this.t('n_ddouq_granted'); case 'ddouq_revoked': return this.t('n_ddouq_revoked');

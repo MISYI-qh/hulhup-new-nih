@@ -73,7 +73,7 @@ export function PostScreen({ id, comment, seed }: { id: number; comment?: number
   const s = useStore(); const n = useNav();
   const [a, setA] = useState<A | null>(seed ?? null); const [text, setText] = useState(seed?.text ?? seed?.desc ?? ''); const [cmts, setCmts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true), [sending, setSending] = useState(false); const [err, setErr] = useState<string | null>(null);
-  const [input, setInput] = useState(''); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef(''); const [hl, setHl] = useState<number | null>(comment ?? null);
+  const [input, setInput] = useState(''); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef(''); const [hl, setHl] = useState<number | null>(comment ?? null); const [openT, setOpenT] = useState<Set<number>>(new Set());
   const scope = useRef({}); const ta = useRef<HTMLTextAreaElement>(null); const busy = useRef(false);
   const comments = async () => setCmts(((await Api.req('GET', `/posts/${id}/comments`)).items as any[]).map((c) => ({ ...c })));
   const bgm = (p: A) => { if (p.bgm && p.files.length) store.playBgm(p.id, p.files[Math.min(p.files.length - 1, Math.max(0, p.bgmIdx))].url, scope.current); };
@@ -118,7 +118,14 @@ export function PostScreen({ id, comment, seed }: { id: number; comment?: number
     for (const c of cmts) { let p = c.parent as number; if (p !== 0 && !ids.has(p)) p = 0; (kids.get(p) ?? kids.set(p, []).get(p)!).push(c); }
     const top = [...(kids.get(0) ?? [])].sort((x, y) => (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0)); const out: [any, number][] = [];
     const walk = (c: any, d: number) => { out.push([c, d]); for (const k of kids.get(c.id) ?? []) walk(k, d + 1); };
-    top.forEach((c) => walk(c, 0)); return out;
+    top.forEach((c) => {
+      const all: [any, number][] = []; const w2 = (x: any, d: number) => { all.push([x, d]); for (const k of kids.get(x.id) ?? []) w2(k, d + 1); };
+      for (const k of kids.get(c.id) ?? []) w2(k, 1);
+      out.push([c, 0]);
+      if (all.length <= 2 || openT.has(c.id) || all.some(([x]) => x.id === hl)) out.push(...all);
+      else { out.push(...all.slice(0, 2)); out.push([{ id: -c.id, more: all.length - 2, top: c.id }, 1]); }
+    });
+    void walk; return out;
   };
   const p = a; const q = quoteRef(text), url = q ? null : firstUrl(text);
   return <div className="app" style={{ height: '100dvh' }}>
@@ -136,7 +143,7 @@ export function PostScreen({ id, comment, seed }: { id: number; comment?: number
       <hr style={{ border: 0, borderTop: '1px solid var(--hair)', margin: '12px 0' }} />
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>{s.t('comments')} ({p.comments})</div>
       {!cmts.length ? <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--sub)' }}>{s.t('empty_cmt')}</div> : null}
-      {flat().map(([c, d]) => <div key={c.id} id={`c${c.id}`} className={hl === c.id ? 'hl' : undefined}><CommentTile c={c} depth={d > 3 ? 3 : d} postId={p.id} postOwner={p.owner} scope={scope.current} onReply={() => reply(c)} onLike={() => like(c)} onDelete={() => del(c)} onPin={() => pin(c)} /></div>)}
+      {flat().map(([c, d]) => c.more ? <button key={c.id} className="tap" style={{ paddingLeft: 16 + d * 16, paddingBottom: 14, color: 'var(--acc)', fontWeight: 700, fontSize: 13.5 }} onClick={() => setOpenT((m) => new Set(m).add(c.top))}>{s.t('more_replies').replace('{n}', `${c.more}`)}</button> : <div key={c.id} id={`c${c.id}`} className={hl === c.id ? 'hl' : undefined}><CommentTile c={c} depth={d > 3 ? 3 : d} postId={p.id} postOwner={p.owner} scope={scope.current} onReply={() => reply(c)} onLike={() => like(c)} onDelete={() => del(c)} onPin={() => pin(c)} /></div>)}
     </div> : null}</div>
     {!s.me ? <div style={{ padding: '8px 16px 14px' }}><PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login_comment')}</PBtn></div>
       : <div className="cmtbar"><MentionBar value={input} onPick={setInput} />

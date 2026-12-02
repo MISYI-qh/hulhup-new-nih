@@ -212,8 +212,8 @@ export function VideoEmbed({ url, poster, orig }: { url: string; poster?: string
   const [on, setOn] = useState(false), [bad, setBad] = useState(false);
   if (bad) return <a className="embed" style={{ display: 'grid', placeItems: 'center', height: 120, marginRight: 8, background: 'var(--soft)', color: 'var(--ink)' }} href={orig ?? url} target="_blank" rel="noopener noreferrer"><Icon n="open_in_new_rounded" size={34} /></a>;
   return <div className="embed vemb" style={{ marginRight: 8 }} onClick={(e) => e.stopPropagation()}>
-    {on ? <VPlayer url={url} poster={poster} onBad={() => setBad(true)} /> : <div className={'vpre' + (poster ? '' : ' np')}>
-      {poster ? <img src={poster} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} /> : null}
+    {on ? <VPlayer url={url} poster={poster} onBad={() => setBad(true)} /> : <div className={'vpre' + (poster ? '' : ' np')} style={poster ? undefined : { width: '100%' }}>
+      {poster ? <img src={poster} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} /> : <video src={mediaUrl(url) + '#t=0.4'} preload="metadata" muted playsInline style={{ display: 'block', width: '100%', maxHeight: 'min(70vh,560px)', objectFit: 'contain', background: '#000' }} />}
       <button className="vp-big tap" aria-label="Putar" onClick={() => { store.stop(); setOn(true); }}><Icon n="play_arrow_rounded" size={40} /></button></div>}
   </div>;
 }

@@ -219,11 +219,11 @@ async function addTo(items, me) {
 }
 const mini = (u) => ({ username: u.username, name: u.name, avatar: avUrl(u), verified: u.verified });
 
-async function notify(c, to, type, actor, audio, extra = '') {
+async function notify(c, to, type, actor, audio, extra = '', cmt = null) {
   if (to === actor) return null;
   const d = await c.query(`select 1 from notifs where to_user=$1 and type=$2 and actor=$3 and audio is not distinct from $4 and extra=$5`, [to, type, actor, audio, extra]);
   if (d.rows.length) return null;
-  await c.query(`insert into notifs(to_user, type, actor, audio, extra, created) values ($1,$2,$3,$4,$5,$6)`, [to, type, actor, audio, extra, now()]);
+  await c.query(`insert into notifs(to_user, type, actor, audio, extra, created, cmt) values ($1,$2,$3,$4,$5,$6,$7)`, [to, type, actor, audio, extra, now(), cmt]);
   pushLater(to, type, actor, extra);
 }
 
@@ -432,7 +432,7 @@ route('GET', /^\/search$/, async (c) => {
 });
 
 async function unreadCounts(id) {
-  const r = await one(`select count(*)::int u, count(*) filter (where type in ('like','follow','rel_req','rel_ok','comment','reply','mention'))::int s from notifs where to_user=$1 and not seen`, [id]);
+  const r = await one(`select count(*)::int u, count(*) filter (where type in ('like','follow','rel_req','rel_ok','comment','reply','mention','sent'))::int s from notifs where to_user=$1 and not seen`, [id]);
   return { unread: r.u, unread_social: r.s };
 }
 
@@ -615,11 +615,11 @@ route('GET', /^\/me\/liked$/, async (c) => {
 route('GET', /^\/notifications$/, async (c) => {
   const u = c.need();
   const rows = await many(
-    `select n.id, n.type, n.created, n.seen, n.n, n.extra, n.actor, n.audio, a.username, a.name, a.av_ver, au.descr from notifs n
+    `select n.id, n.type, n.created, n.seen, n.n, n.extra, n.actor, n.audio, n.cmt, a.username, a.name, a.av_ver, au.descr from notifs n
      left join users a on a.id=n.actor left join audios au on au.id=n.audio where n.to_user=$1 order by n.created desc, n.id desc limit 60`, [u.id]);
   const items = rows.filter((r) => r.actor === null || r.username).map((r) => (r.actor === null
     ? { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, n: r.n, username: '', name: 'Hulhup', avatar: null, desc: '' }
-    : { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, username: r.username, name: r.name, avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, desc: r.descr ?? '', extra: r.extra, post: r.audio ? Number(r.audio) : 0 }));
+    : { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, username: r.username, name: r.name, avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, desc: r.descr ?? '', extra: r.extra, post: r.audio ? Number(r.audio) : 0, comment: r.cmt ? Number(r.cmt) : 0 }));
   await q('update notifs set seen=true where to_user=$1 and not seen', [u.id]);
   return { items };
 });
@@ -713,7 +713,7 @@ route('POST', /^\/audios$/, async (c) => {
     newId = await tx(async (t) => {
       const r = await t.query(`insert into audios(owner, descr, secs, store, blob_key, mime, rand, pprof, created, in_rand, in_hups, ai, ai_kind, deks) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,true,true,$10,$11,$12) returning id`,
         [u.id, desc, secs, store, key, mime, rnd, f.pprof !== '0', now(), dk.ai, dk.kind, brief(dk)]);
-      for (const id of to) await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, id]);
+      for (const id of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, id]); await notify(t, Number(id), 'sent', u.id, Number(r.rows[0].id)); }
       return Number(r.rows[0].id);
     });
   } catch (e) { await delAudio(store, key); throw e; }
@@ -1138,7 +1138,7 @@ route('POST', /^\/posts$/, async (c) => {
     id = await tx(async (t) => {
       const r = await t.query(`insert into audios(owner, descr, secs, rand, pprof, created, body, body_key, body_len, in_rand, in_hups, n_audio, pending, bgm, mentions, bgm_idx, media) values ($1,$2,0,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb) returning id`,
         [u.id, cutPreview(text), rnd, b.pprof !== false, schedAt || now(), body, key, text.length, inRand, inHups, n, n > 0 || !!schedAt, bgm, mentions.join(','), bgmIdx, JSON.stringify(media)]);
-      for (const x of to) await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]);
+      for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0 || schedAt)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
       const pid = Number(r.rows[0].id);
       if (expAt) await t.query('update audios set expires_at=$2 where id=$1', [pid, expAt]);
       if (schedAt) await t.query('update audios set sched_at=$2 where id=$1', [pid, schedAt]);
@@ -1380,9 +1380,10 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
     id = await tx(async (t) => {
       await markViewed(t, post.id, u.id);
       const r = await t.query('insert into comments(post_id, owner, parent, body, body_key, body_len, pending, n_audio, created) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning id', [post.id, u.id, parent, body, key, text.length, na > 0, na, now()]);
-      if (parentOwner) await notify(t, parentOwner, 'reply', u.id, Number(post.id), snip);
-      if (Number(post.owner) !== parentOwner) await notify(t, Number(post.owner), 'comment', u.id, Number(post.id), snip);
-      return Number(r.rows[0].id);
+      const cid0 = Number(r.rows[0].id);
+      if (parentOwner) await notify(t, parentOwner, 'reply', u.id, Number(post.id), snip, cid0);
+      if (Number(post.owner) !== parentOwner) await notify(t, Number(post.owner), 'comment', u.id, Number(post.id), snip, cid0);
+      return cid0;
     });
   } catch (e) { if (key) await delAudio('mongo', key); throw e; }
   await recount(post.id);
@@ -1652,7 +1653,7 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
     const body = (reply + (hul && !priv && /\b(post|ini|itu)\b/i.test(reply) ? `\n${hul}` : '') + (web.length ? '\n' + web.slice(0, 3).join('\n') : '')).slice(0, 4000);
     await tx(async (t) => {
       await t.query(`update comments set body=$2, body_len=$3, ph_state='', created=$4 where id=$1`, [cid, body, body.length, now()]);
-      await notify(t, Number(u.id), parentId ? 'reply' : 'comment', Number(ph.id), Number(postId), reply.slice(0, 80));
+      await notify(t, Number(u.id), parentId ? 'reply' : 'comment', Number(ph.id), Number(postId), reply.slice(0, 80), Number(cid));
     });
     await recount(postId);
   } catch (e) { if (cid) await q('delete from comments where id=$1', [cid]).catch(() => {}); }
