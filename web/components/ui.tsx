@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as RPE } from 'react';
-import { Icon } from './Icon';
+import { Icon, HIcon, type HK } from './Icon';
 import { useStore } from '@/lib/store';
 import { useRouter } from 'next/navigation';
 
@@ -40,9 +40,9 @@ export function Overlays() {
 export function IconBtn({ n, onClick, dot, color, label }: { n: string; onClick: () => void; dot?: boolean; color?: string; label?: string }) {
   return <button className="tap ibtn" onClick={onClick} aria-label={label || n}><Icon n={n} size={24} color={color} />{dot ? <span className="dot" /> : null}</button>;
 }
-export function PBtn({ children, onClick, icon, loading, ghost, color, fg, disabled }: { children: React.ReactNode; onClick?: () => void; icon?: string; loading?: boolean; ghost?: boolean; color?: string; fg?: string; disabled?: boolean }) {
+export function PBtn({ children, onClick, icon, loading, ghost, color, fg, disabled, hk }: { children: React.ReactNode; onClick?: () => void; icon?: string; hk?: HK; loading?: boolean; ghost?: boolean; color?: string; fg?: string; disabled?: boolean }) {
   return <button className={`tap pbtn${ghost ? ' ghost' : ''}`} disabled={disabled || loading || !onClick} onClick={onClick} style={{ ...(color ? { background: color, color: '#fff' } : {}), ...(fg ? { color: fg } : {}) }}>
-    {loading ? <span className="spin" /> : <>{icon ? <Icon n={icon} size={20} /> : null}<span>{children}</span></>}</button>;
+    {loading ? <span className="spin" /> : <>{hk ? <HIcon k={hk} size={20} /> : icon ? <Icon n={icon} size={20} /> : null}<span>{children}</span></>}</button>;
 }
 export function Field({ label, value, onChange, secret, max, lines = 1, type, auto }: { label: string; value: string; onChange: (v: string) => void; secret?: boolean; max?: number; lines?: number; type?: string; auto?: string }) {
   const [hide, setHide] = useState(true);

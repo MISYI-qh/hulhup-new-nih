@@ -45,7 +45,7 @@ function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDe
   const iAmOwner = s.me?.username === postOwner; const isAuthor = `${c.username}` === postOwner; const shown = full ?? `${c.text}`;
   const loadFull = async () => { setLf(true); try { setFull((await Api.req('GET', `/comments/${c.id}/text`)).text); } catch (e) { toast(store.err(e), { bad: true }); } setLf(false); };
   const menu = () => sheet((close) => <div className="stack" style={{ gap: 10 }}>
-    <PBtn ghost icon="ios_share_rounded" onClick={() => { close(); shareUrl(commentLink(postId, c.id)); }}>{s.t('share')}</PBtn>
+    <PBtn ghost hk="share" onClick={() => { close(); shareUrl(commentLink(postId, c.id)); }}>{s.t('share')}</PBtn>
     {iAmOwner && c.parent === 0 ? <PBtn ghost icon="push_pin_outlined" onClick={() => { close(); onPin(); }}>{s.t(c.pinned ? 'unpin' : 'pin')}</PBtn> : null}
     {c.mine === true || iAmOwner ? <PBtn ghost icon="delete_outline_rounded" fg="var(--heart)" onClick={() => { close(); onDelete(); }}>{s.t('delete')}</PBtn> : null}
     {c.mine !== true && s.me ? <PBtn ghost icon="flag_outlined" onClick={() => { close(); reportSheet({ comment: c.id }); }}>{s.t('report_cmt')}</PBtn> : null}</div>);

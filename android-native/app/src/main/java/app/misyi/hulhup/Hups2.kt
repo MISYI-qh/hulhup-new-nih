@@ -159,7 +159,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val s = Store; val mine = s.me?.username == a.owner
     val r = sheet<String> { done ->
         Column {
-            PBtn(s.t("share"), { done("share") }, ghost = true, icon = Icons.Rounded.IosShare)
+            PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share)
             Spacer(Modifier.height(10.dp))
             if (s.me != null) { PBtn(s.t("quote"), { done("quote") }, ghost = true, icon = Icons.Rounded.FormatQuote); Spacer(Modifier.height(10.dp)) }
             if (mine) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Icons.Rounded.DeleteOutline, fgc = Heart)

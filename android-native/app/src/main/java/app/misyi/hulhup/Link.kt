@@ -512,7 +512,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
     Box(sized) {
         if (!go && yt != null) {
             coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/$yt/hqdefault.jpg", contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Tap(Modifier.fillMaxSize(), .99f, onTap = { go = true }) {
+            Tap(Modifier.fillMaxSize(), .99f, onTap = { openLink(url) }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Box(Modifier.size(64.dp).background(Color.Black.copy(alpha = .62f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(38.dp), tint = Color.White) } }
             }
         }
@@ -534,7 +534,6 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
                 loadDataWithBaseURL("https://hulhup.my.id", html, "text/html", "utf-8", null)
             }
         })
-        if (yt != null) Tap(Modifier.align(Alignment.TopEnd).padding(8.dp), .9f, onTap = { openLink(url) }) { Box(Modifier.size(32.dp).background(Color.Black.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.OpenInNew, null, Modifier.size(17.dp), tint = Color.White) } }
     }
 }
 

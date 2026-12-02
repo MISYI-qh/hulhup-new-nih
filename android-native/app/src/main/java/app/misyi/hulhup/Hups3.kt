@@ -216,7 +216,7 @@ import org.json.JSONObject
         val iAmOwner = s.me?.username == postOwner
         val r = sheet<String> { done ->
             Column {
-                PBtn(s.t("share"), { done("share") }, ghost = true, icon = Icons.Rounded.IosShare); Spacer(Modifier.height(10.dp))
+                PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share); Spacer(Modifier.height(10.dp))
                 if (iAmOwner && c.optInt("parent") == 0) { PBtn(s.t(if (c.optBoolean("pinned")) "unpin" else "pin"), { done("pin") }, ghost = true, icon = Icons.Outlined.PushPin); Spacer(Modifier.height(10.dp)) }
                 if (c.optBoolean("mine") || iAmOwner) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Icons.Rounded.DeleteOutline, fgc = Heart)
                 if (!c.optBoolean("mine") && s.me != null) { if (iAmOwner) Spacer(Modifier.height(10.dp)); PBtn(s.t("report_cmt"), { done("report") }, ghost = true, icon = Icons.Outlined.Flag) }

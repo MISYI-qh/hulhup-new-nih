@@ -97,14 +97,14 @@ val LocalDark = compositionLocalOf { false }
 
 @Composable fun MenuBtn(onTap: () -> Unit) = Tap(onTap = onTap) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { HIcon(HK.menu, size = 26.dp, color = ink()) } }
 
-@Composable fun PBtn(label: String, onTap: (() -> Unit)?, icon: ImageVector? = null, loading: Boolean = false, ghost: Boolean = false, color: Color? = null, fgc: Color? = null, modifier: Modifier = Modifier) {
+@Composable fun PBtn(label: String, onTap: (() -> Unit)?, icon: ImageVector? = null, loading: Boolean = false, ghost: Boolean = false, color: Color? = null, fgc: Color? = null, modifier: Modifier = Modifier, hk: HK? = null) {
     val fg = fgc ?: if (ghost) ink() else if (color == null && isDark()) Color(0xFF111111) else Color.White
     val bg = if (ghost) soft() else (color ?: ink())
     Tap(modifier, onTap = if (loading) null else onTap) {
         Box(Modifier.fillMaxWidth().height(52.dp).background(if (onTap == null && !loading) bg.copy(alpha = .4f) else bg, RoundedCornerShape(26.dp)), contentAlignment = Alignment.Center) {
             if (loading) CircularProgressIndicator(Modifier.size(22.dp), color = fg, strokeWidth = 2.4.dp)
             else Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) Icon(icon, null, Modifier.padding(start = 14.dp).size(20.dp), tint = fg)
+                if (hk != null) Box(Modifier.padding(start = 14.dp)) { HIcon(hk, size = 20.dp, color = fg) } else if (icon != null) Icon(icon, null, Modifier.padding(start = 14.dp).size(20.dp), tint = fg)
                 HText(label, 15f, FontWeight.Bold, fg, Modifier.padding(horizontal = 14.dp), maxLines = 1)
             }
         }

@@ -182,7 +182,7 @@ export function PostActions({ a, onComments }: { a: A; onComments?: () => void }
 export function postMenu(a: A, onDeleted?: () => void) {
   const s = store, mine = s.me?.username === a.owner;
   return sheet((close) => <div className="stack" style={{ gap: 10 }}>
-    <PBtn ghost icon="ios_share_rounded" onClick={() => { close(); sharePost(a); }}>{s.t('share')}</PBtn>
+    <PBtn ghost hk="share" onClick={() => { close(); sharePost(a); }}>{s.t('share')}</PBtn>
     {s.me ? <PBtn ghost icon="format_quote_rounded" onClick={() => { close(); location.assign(`/new?quote=${encodeURIComponent(postLink(a.id))}`); }}>{s.t('quote_act')}</PBtn> : null}
     {mine ? <PBtn ghost icon="delete_outline_rounded" fg="var(--heart)" onClick={async () => {
       close();
