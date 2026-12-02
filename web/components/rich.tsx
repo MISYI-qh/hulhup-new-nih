@@ -134,7 +134,7 @@ export function LinkEmbed({ url }: { url: string }) {
   if (fr) return <FrameEmbedView e={fr} url={url} />;
   if (k === 'video') return <VideoEmbed url={url} />;
   if (k === 'audio') return <AudioEmbed url={url} host={host(url)} />;
-  if (!p) return done && socialHost(url) ? <OpenCard url={url} /> : null;
+  if (!p) return done && k === 'image' ? <ImageEmbed src={url} orig={url} /> : done && socialHost(url) ? <OpenCard url={url} /> : null; // pratinjau gagal: gambar langsung dimuat dari alamat aslinya
   if (p.video) return <VideoEmbed url={`${p.video}`} poster={p.image ? proxied(`${p.image}`) : undefined} tall={socialHost(url)} orig={url} />;
   switch (`${p.kind}`) {
     case 'image': return <ImageEmbed src={proxied(`${p.src}`)} orig={`${p.url}`} />;

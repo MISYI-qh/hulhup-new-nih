@@ -135,7 +135,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var p by remember(url) { mutableStateOf<JSONObject?>(null) }; var done by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url) { p = fetchPreview(url); done = true }
     val pv = p
-    if (pv == null) { if (done && socialHost(url)) OpenCard(url, host); return }
+    if (pv == null) { if (done && k == UrlKind.Image) ImageEmbed(url, url) else if (done && socialHost(url)) OpenCard(url, host); return } // pratinjau gagal: gambar dimuat langsung
     if (pv.optString("video").isNotEmpty()) { VideoEmbed(pv.optString("video"), pv.optString("image").ifEmpty { null }, socialHost(url), url); return }
     when (pv.optString("kind")) {
         "image" -> ImageEmbed(proxied(pv.optString("src")), pv.optString("url"))

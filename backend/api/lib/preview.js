@@ -145,7 +145,7 @@ export async function preview(raw) {
       data = m.title || m.image || m.video ? m : null;
       break;
     }
-  } catch { data = null; }
+  } catch (er) { data = null; console.error('preview_fail', new URL(key).hostname, String(er?.message || er).slice(0, 100)); }
   // Instagram: bila og:video tidak diberikan, ambil dari halaman sematan resminya (video_url).
   if (!data?.video && /(^|\.)instagram\.com$/i.test(u.hostname)) {
     try { const ig = await igEmbed(u); if (ig) data = { ...(data || { kind: 'page', url: key, title: '', desc: '', icon: '', site: 'Instagram', host: 'instagram.com' }), ...ig }; } catch {}
