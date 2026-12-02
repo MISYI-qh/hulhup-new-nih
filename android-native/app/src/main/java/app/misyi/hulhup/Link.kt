@@ -173,8 +173,9 @@ private suspend fun fetchPreview(url: String): JSONObject? {
 
 @Composable private fun ImageEmbed(url: String, orig: String, quiet: Boolean = false) {
     var bad by remember(url) { mutableStateOf(false) }
-    if (bad && quiet) return
     val host = try { Uri.parse(orig.ifEmpty { url }).host ?: "" } catch (_: Exception) { "" }
+    if (bad && quiet) return
+    if (bad) { Row(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.BrokenImage, null, Modifier.size(22.dp), tint = sub()); HText(host, 15f, FontWeight.Bold, sub(), Modifier.padding(start = 10.dp), maxLines = 1) }; return }
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .7f
