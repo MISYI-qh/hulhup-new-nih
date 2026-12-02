@@ -526,8 +526,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
                 settings.javaScriptCanOpenWindowsAutomatically = false; settings.setSupportMultipleWindows(false)
                 isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false; overScrollMode = android.view.View.OVER_SCROLL_NEVER
                 setBackgroundColor(if (yt != null) android.graphics.Color.BLACK else 0)
-                outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: android.view.View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, 20f * v.resources.displayMetrics.density) } }
-                clipToOutline = true
+                setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
