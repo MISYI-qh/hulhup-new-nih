@@ -263,6 +263,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
                 if (failed) Tap(onTap = { openLink(orig ?: url) }) { Icon(Icons.Rounded.OpenInNew, null, Modifier.size(34.dp), tint = if (poster != null) Color.White else sub()) }
                 else Tap(onTap = { started = true }) { Box(Modifier.size(58.dp).background(Color.Black.copy(alpha = .45f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(38.dp), tint = Color.White) } }
             }
+            HText(Store.t("ext_note").replace("{h}", e.host), 11.5f, color = Color.White.copy(alpha = .8f), align = TextAlign.Center, modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp))
         }
     }
     if (fs && player != null) androidx.compose.ui.window.Dialog(onDismissRequest = { fs = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -512,7 +513,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
     Box(sized) {
         if (!go && yt != null) {
             coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/$yt/hqdefault.jpg", contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            Tap(Modifier.fillMaxSize(), .99f, onTap = { openLink(url) }) {
+            Tap(Modifier.fillMaxSize(), .99f, onTap = { go = true }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Box(Modifier.size(64.dp).background(Color.Black.copy(alpha = .62f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(38.dp), tint = Color.White) } }
             }
         }
@@ -527,11 +528,11 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                         if (!r.isForMainFrame) return false
-                        val s = r.url.toString(); if (s.startsWith("about:")) return false
+                        val s = r.url.toString(); if (s.startsWith("about:") || (yt != null && s.startsWith(e.src.substringBefore("?")))) return false
                         openLink(url); return true
                     }
                 }
-                loadDataWithBaseURL("https://hulhup.my.id", html, "text/html", "utf-8", null)
+                if (yt != null) loadUrl(e.src, mapOf("Referer" to "https://hulhup.my.id/")) else loadDataWithBaseURL("https://hulhup.my.id", html, "text/html", "utf-8", null)
             }
         })
     }
