@@ -147,6 +147,7 @@ export function LinkEmbed({ url }: { url: string }) {
 /** Pemutar sematan situs lain langsung tampil di dalam post (iframe resmi, dimuat malas saat mendekati layar). */
 function FrameEmbedView({ e, url }: { e: import('@/lib/links').FrameEmbed; url: string }) {
   const ref = useRef<HTMLDivElement>(null); const [seen, setSeen] = useState(false);
+  const yt = e.host === 'YouTube' ? (e.src.match(/\/embed\/([\w-]+)/)?.[1] ?? '') : ''; const [go, setGo] = useState(false);
   useEffect(() => { // dimuat saat mendekati layar; dilepas (berhenti memutar) saat sudah jauh keluar layar
     const el = ref.current; if (!el) return;
     if (typeof IntersectionObserver === 'undefined') { setSeen(true); return; }
@@ -154,7 +155,8 @@ function FrameEmbedView({ e, url }: { e: import('@/lib/links').FrameEmbed; url: 
     io.observe(el); return () => io.disconnect();
   }, []);
   return <div ref={ref} className="embed frame" style={{ marginRight: 8, background: 'var(--soft)', position: 'relative', ...(e.ratio ? { aspectRatio: e.ratio, maxHeight: 560 } : { height: e.h }) }} onClick={(x) => x.stopPropagation()}>
-    {seen ? <iframe src={e.src} title={e.host} loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} /> : null}
+    {seen && yt && !go ? <button type="button" aria-label="Putar" onClick={(x) => { x.stopPropagation(); setGo(true); }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, padding: 0, cursor: 'pointer', background: `#000 url(https://i.ytimg.com/vi/${yt}/hqdefault.jpg) center/cover` }}><span style={{ position: 'absolute', left: '50%', top: '50%', width: 64, height: 64, marginLeft: -32, marginTop: -32, borderRadius: '50%', background: 'rgba(0,0,0,.62)', display: 'grid', placeItems: 'center' }}><Icon n="play_arrow_rounded" size={38} color="#fff" /></span></button> : null}
+    {seen && (!yt || go) ? <iframe src={go ? e.src + '&autoplay=1' : e.src} title={e.host} loading="lazy" allow="autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }} /> : null}
     <a href={url} target="_blank" rel="noopener noreferrer nofollow ugc" aria-label={e.host} className="frame-open" onClick={(x) => x.stopPropagation()}><Icon n="open_in_new_rounded" size={16} /></a>
   </div>;
 }

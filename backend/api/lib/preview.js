@@ -107,6 +107,7 @@ function signed(d) {
 }
 
 // Facebook/Instagram hanya memberi og:video kepada penjelajah tautan resmi mereka.
+const BROWSER_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36';
 const uaFor = (url) => (/(^|\.)(instagram|facebook|threads)\.(com|net)$|(^|\.)fb\.watch$/i.test(new URL(url).hostname) ? 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)' : undefined);
 const unesc = (v) => String(v || '').replace(/\\+u0026/g, '&').replace(/\\+\//g, '/').replace(/\\+/g, '');
 function igField(html, name) {
@@ -131,13 +132,13 @@ export async function preview(raw) {
   const key = u.toString(), h = createHash('sha256').update('v2:' + key).digest('hex');
   await ensure();
   const c = await one('select data, at from link_previews where h=$1', [h]);
-  if (c && Date.now() - Number(c.at) < (c.data ? 86400e3 : 3600e3)) return signed(c.data);
+  if (c && Date.now() - Number(c.at) < (c.data ? 86400e3 : 120e3)) return signed(c.data);
   let data = null;
   try {
     let cur = key;
     for (let i = 0; i <= MAX_HOPS; i++) {
       if (/^\/accounts\/login/.test(new URL(cur).pathname)) { data = null; break; }
-      const r = await get(cur, uaFor(cur));
+      const r = await get(cur, uaFor(cur)).catch((er) => get(cur, BROWSER_UA)); // bila ditolak situs karena UA bot, coba sekali lagi seperti peramban
       if (r.redirect) { cur = r.redirect; continue; }
       if (r.media) { data = { kind: r.media, url: r.url, host: new URL(r.url).hostname.replace(/^www\./, '') }; break; }
       const m = parseMeta(r.body, r.url);
@@ -166,13 +167,13 @@ export function imgUrlOf(u64, s) {
 }
 
 const IMG_MAX = 5 * 1024 * 1024;
-function getImg(url) {
+function getImg(url, ua) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol) || u.username || u.password || (u.port && u.port !== '80' && u.port !== '443')) return reject(new Error('bad_url'));
     if (net.isIP(u.hostname.replace(/^\[|\]$/g, '')) && privateIp(u.hostname)) return reject(new Error('blocked'));
     const lib = u.protocol === 'https:' ? https : http;
-    const req = lib.request(u, { method: 'GET', lookup: safeLookup, timeout: 8000, headers: { 'user-agent': 'Mozilla/5.0 (compatible; HulhupBot/1.0; +https://hulhup.my.id)', accept: 'image/*' } }, (res) => {
+    const req = lib.request(u, { method: 'GET', lookup: safeLookup, timeout: 8000, headers: { 'user-agent': ua || 'Mozilla/5.0 (compatible; HulhupBot/1.0; +https://hulhup.my.id)', accept: 'image/*' } }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.resume(); return resolve({ redirect: new URL(res.headers.location, u).toString() }); }
       const mime = String(res.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
       if (res.statusCode !== 200 || !/^image\/(jpeg|png|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon)$/.test(mime)) { res.resume(); return reject(new Error('not_image')); }
@@ -189,7 +190,7 @@ function getImg(url) {
 export async function fetchImage(url) {
   let cur = url;
   for (let i = 0; i <= 3; i++) {
-    const r = await getImg(cur);
+    const r = await getImg(cur).catch(() => getImg(cur, BROWSER_UA));
     if (r.redirect) { cur = r.redirect; continue; }
     return r;
   }

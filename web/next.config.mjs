@@ -4,7 +4,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: ${API}`,
+  `img-src 'self' data: blob: ${API} https://i.ytimg.com`,
   "media-src 'self' blob: data: https:",
   "font-src 'self' data:",
   `connect-src 'self' ${API}`,

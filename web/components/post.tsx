@@ -61,15 +61,25 @@ export function useRaf(on: boolean, fallbackMs: number, f: (ms: number, dur: num
 export function Wave({ seed, on = false, totalMs = 15000, height = 32 }: { seed: number; on?: boolean; totalMs?: number; height?: number }) {
   const base = useRef<HTMLCanvasElement>(null), top = useRef<HTMLCanvasElement>(null), mover = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const w = base.current!.clientWidth, h = height, dpr = Math.min(devicePixelRatio || 1, 2);
-    const cs = getComputedStyle(base.current!), ink = cs.getPropertyValue('--ink').trim() || '#111';
-    const rest = `color-mix(in srgb, ${ink} 20%, transparent)`;
-    const gap = 3, bw = 3, n = Math.min(80, Math.max(8, Math.floor((w + gap) / (bw + gap)))), hs = waveShape(seed, n);
-    for (const [c, col] of [[base.current!, rest], [top.current!, ink]] as const) {
-      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-      const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = col;
-      for (let i = 0; i < n; i++) { const bh = Math.min(h, Math.max(4, h * hs[i])); g.beginPath(); (g as any).roundRect(i * (bw + gap), (h - bh) / 2, bw, bh, 2); g.fill(); }
-    }
+    const el = base.current!, h = height, dpr = Math.min(devicePixelRatio || 1, 2);
+    // Digambar ulang tiap lebar berubah (lebar 0 saat pertama dipasang membuat gelombang kosong); tanpa color-mix/roundRect agar jalan di semua peramban.
+    const draw = () => {
+      const w = el.clientWidth; if (!w) return;
+      const ink = getComputedStyle(el).getPropertyValue('--ink').trim() || '#111';
+      const gap = 3, bw = 3, n = Math.min(80, Math.max(8, Math.floor((w + gap) / (bw + gap)))), hs = waveShape(seed, n);
+      for (const [c, alpha] of [[base.current!, 0.2], [top.current!, 1]] as const) {
+        if (!c) continue;
+        c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+        const g = c.getContext('2d')!; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.fillStyle = ink; g.globalAlpha = alpha;
+        for (let i = 0; i < n; i++) {
+          const bh = Math.min(h, Math.max(4, h * hs[i])), x = i * (bw + gap), y = (h - bh) / 2;
+          g.beginPath(); if ((g as any).roundRect) (g as any).roundRect(x, y, bw, bh, 2); else g.rect(x, y, bw, bh); g.fill();
+        }
+      }
+    };
+    draw();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(draw) : null; ro?.observe(el);
+    return () => ro?.disconnect();
   }, [seed, height]);
   // kemajuan hanya lewat transform (dua lapis saling berlawanan): tidak memicu layout maupun paint ulang kanvas
   useRaf(on, totalMs, (ms, dur) => { const m = mover.current, t = top.current; if (!m || !t) return; const q = (1 - Math.min(1, Math.max(0, ms / dur))) * 100; m.style.transform = `translate3d(${-q}%,0,0)`; t.style.transform = `translate3d(${q}%,0,0)`; });

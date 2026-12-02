@@ -465,12 +465,12 @@ fun embedOf(url: String): FrameSpec? {
     val u = linkUri(url) ?: return null
     val h = (u.host ?: "").lowercase().replace(Regex("^(www|m|mobile|music)\\."), ""); val seg = (u.path ?: "").split('/').filter { it.isNotEmpty() }
     fun ok(x: String?) = x != null && Regex("^[\\w-]{5,40}$").matches(x)
-    val yt = "https://www.youtube.com/embed/"
-    if (h == "youtu.be" && ok(seg.getOrNull(0))) return FrameSpec("$yt${seg[0]}?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
+    val ytb = "https://www.youtube.com/embed/"
+    if (h == "youtu.be" && ok(seg.getOrNull(0))) return FrameSpec("$ytb${seg[0]}?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
     if (h == "youtube.com") {
         val v = u.getQueryParameter("v")
-        if (seg.getOrNull(0) == "watch" && ok(v)) return FrameSpec("$yt$v?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
-        if (seg.getOrNull(0) in listOf("shorts", "embed", "live") && ok(seg.getOrNull(1))) return FrameSpec("$yt${seg[1]}?rel=0&playsinline=1&origin=https://hulhup.my.id", if (seg[0] == "shorts") 9f / 16 else 16f / 9, null, "YouTube")
+        if (seg.getOrNull(0) == "watch" && ok(v)) return FrameSpec("$ytb$v?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
+        if (seg.getOrNull(0) in listOf("shorts", "embed", "live") && ok(seg.getOrNull(1))) return FrameSpec("$ytb${seg[1]}?rel=0&playsinline=1&origin=https://hulhup.my.id", if (seg[0] == "shorts") 9f / 16 else 16f / 9, null, "YouTube")
     }
     if (h == "vimeo.com" && Regex("^\\d{5,12}$").matches(seg.getOrNull(0) ?: "")) return FrameSpec("https://player.vimeo.com/video/${seg[0]}", 16f / 9, null, "Vimeo")
     if (h == "open.spotify.com") {
@@ -507,8 +507,16 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
     val base = Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(shape).background(soft())
     val sized = if (e.ratio != null) base.aspectRatio(e.ratio) else base.height(e.h!!.dp)
     val html = remember(e.src) { "<!doctype html><html><head><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src=\"${e.src}\" allow=\"autoplay; encrypted-media; fullscreen; picture-in-picture\" allowfullscreen referrerpolicy=\"strict-origin-when-cross-origin\"></iframe></body></html>" }
+    val yt = if (e.host == "YouTube") Regex("/embed/([\\w-]+)").find(e.src)?.groupValues?.get(1) else null
+    var go by remember { mutableStateOf(yt == null) }
     Box(sized) {
-        AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
+        if (!go && yt != null) {
+            coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/$yt/hqdefault.jpg", contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            Tap(Modifier.fillMaxSize(), .99f, onTap = { go = true }) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Box(Modifier.size(64.dp).background(Color.Black.copy(alpha = .62f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(38.dp), tint = Color.White) } }
+            }
+        }
+        if (go) AndroidView(modifier = Modifier.fillMaxSize(), factory = { ctx ->
             WebView(ctx).apply {
                 holder[0] = this
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = true
@@ -526,6 +534,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
                 loadDataWithBaseURL("https://hulhup.my.id", html, "text/html", "utf-8", null)
             }
         })
+        if (yt != null) Tap(Modifier.align(Alignment.TopEnd).padding(8.dp), .9f, onTap = { openLink(url) }) { Box(Modifier.size(32.dp).background(Color.Black.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.OpenInNew, null, Modifier.size(17.dp), tint = Color.White) } }
     }
 }
 
