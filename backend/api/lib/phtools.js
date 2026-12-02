@@ -75,7 +75,6 @@ export async function extraOf(id) {
   if (a.kind === 'image') out.push('[post ini berisi FOTO]'); else if (a.kind === 'video') out.push('[post ini berisi VIDEO]'); else if (Number(a.n_audio) > 0) out.push('[post ini berisi AUDIO]');
   if (Number(a.expires_at) > t) out.push(`[post ini punya masa aktif: terhapus otomatis dalam ${left(Number(a.expires_at) - t)}]`);
   if (Number(a.pin_until) > t) out.push(`[post ini DISEMATKAN admin di Hups, sisa ${left(Number(a.pin_until) - t)}]`);
-  try { const lk = await (await import('./crawler.js')).linkNotes((await one('select media, descr from audios where id=$1', [id]))?.media, (await one('select descr from audios where id=$1', [id]))?.descr); if (lk) out.push(lk); } catch {}
   return out.join(' ');
 }
 
@@ -177,8 +176,6 @@ const safeUrl = (raw) => { try { const u = new URL(String(raw).trim()); return /
 export async function openUrl(raw) {
   const u = safeUrl(raw); if (!u) return { error: 'url tidak valid' };
   if ((u.hostname === 'hulhup.my.id' || u.hostname === 'www.hulhup.my.id') && /^\/p\//.test(u.pathname)) return { error: 'ini post Hulhup, pakai get_post' };
-  const cached = await one('select url, ok, title, descr, body, checked from link_index where url=$1', [u.toString()]).catch(() => null);
-  if (cached && cached.ok && Date.now() - Number(cached.checked) < 21 * 86400e3) return { url: cached.url, judul: cached.title, deskripsi: cached.descr, isi: cached.body, catatan: 'dari indeks perayap, diperiksa ' + new Date(Number(cached.checked)).toISOString().slice(0, 10) };
   let cur = u.toString();
   try {
     for (let i = 0; i < 4; i++) {

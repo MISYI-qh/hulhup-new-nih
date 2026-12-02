@@ -395,8 +395,3 @@ CREATE TABLE IF NOT EXISTS ddouq_pmem (
   updated BIGINT NOT NULL DEFAULT 0
 );
 
--- perayap tautan: ringkasan tiap tautan, diperiksa ulang tiap 3 minggu
-CREATE TABLE IF NOT EXISTS link_index (
-  url TEXT PRIMARY KEY, ok BOOLEAN NOT NULL DEFAULT false, title TEXT NOT NULL DEFAULT '', descr TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '',
-  note TEXT NOT NULL DEFAULT '', checked BIGINT NOT NULL DEFAULT 0, fails INT NOT NULL DEFAULT 0
-);
