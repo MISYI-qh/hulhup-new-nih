@@ -51,7 +51,7 @@ export function get(url, ua) {
       const type = String(res.headers['content-type'] || '');
       const mk = (type.match(/^(image|video|audio)\//i) || [])[1];
       if (res.statusCode === 200 && mk) { res.destroy(); return resolve({ media: mk.toLowerCase(), url: u.toString() }); }
-      if (res.statusCode !== 200 || !/text\/html|application\/xhtml/i.test(type)) { res.resume(); return reject(new Error('not_html')); }
+      if (res.statusCode !== 200 || !/text\/html|application\/xhtml/i.test(type)) { res.resume(); return reject(new Error('not_html ' + res.statusCode + ' ' + type.slice(0, 40))); }
       const parts = []; let n = 0;
       res.on('data', (d) => { n += d.length; parts.push(d); if (n > MAX_BYTES) { res.destroy(); resolve({ body: Buffer.concat(parts).toString('utf8'), url: u.toString() }); } });
       res.on('end', () => resolve({ body: Buffer.concat(parts).toString('utf8'), url: u.toString() }));

@@ -56,7 +56,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
             for (m in mentionRe.findAll(text)) {
                 val raw = m.value; val isTag = m.groups[2] != null
                 val shown = if (isTag) raw else trimLink(raw); if (shown.isEmpty()) continue
-                if (isTag && ptag && (m.groupValues[2].equals("ddouq", true) || m.groupValues[2].equals("phipop", true))) { if (m.range.first > last) append(text.substring(last, m.range.first)); appendInlineContent("ddouq", "@ddouq"); last = m.range.first + shown.length; continue }
+                if (isTag && ptag && m.groupValues[2].equals("ddouq", true)) { if (m.range.first > last) append(text.substring(last, m.range.first)); appendInlineContent("ddouq", "@ddouq"); last = m.range.first + shown.length; continue }
                 if (!isTag && m.range.first in qs) { if (m.range.first > last) append(text.substring(last, m.range.first).trimEnd()); last = m.range.first + shown.length; continue }
                 if (m.range.first > last) append(text.substring(last, m.range.first))
                 val st = length

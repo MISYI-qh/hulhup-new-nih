@@ -135,7 +135,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var p by remember(url) { mutableStateOf<JSONObject?>(null) }; var done by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url) { p = fetchPreview(url); done = true }
     val pv = p
-    if (pv == null) { if (done && k == UrlKind.Image) ImageEmbed(url, url) else if (done && socialHost(url)) OpenCard(url, host); return } // pratinjau gagal: gambar dimuat langsung
+    if (pv == null) { if (done && socialHost(url)) OpenCard(url, host) else if (done) ImageEmbed(url, url, quiet = k != UrlKind.Image); return } // pratinjau gagal: gambar dimuat langsung
     if (pv.optString("video").isNotEmpty()) { VideoEmbed(pv.optString("video"), pv.optString("image").ifEmpty { null }, socialHost(url), url); return }
     when (pv.optString("kind")) {
         "image" -> ImageEmbed(proxied(pv.optString("src")), pv.optString("url"))
@@ -164,14 +164,16 @@ private suspend fun fetchPreview(url: String): JSONObject? {
 }
 
 /** Gambar yang melaporkan rasio aslinya (lebar/tinggi) setelah termuat. */
-@Composable private fun ImgR(url: String, modifier: Modifier, fit: ContentScale = ContentScale.Crop, onRatio: (Float) -> Unit) {
+@Composable private fun ImgR(url: String, modifier: Modifier, fit: ContentScale = ContentScale.Crop, onErr: (() -> Unit)? = null, onRatio: (Float) -> Unit) {
     val net = if (url.startsWith("/")) Api.base + url else url
-    coil.compose.AsyncImage(model = net, contentDescription = null, modifier = modifier, contentScale = fit, onSuccess = { st ->
+    coil.compose.AsyncImage(model = net, contentDescription = null, modifier = modifier, contentScale = fit, onError = { onErr?.invoke() }, onSuccess = { st ->
         val d = st.result.drawable; if (d.intrinsicWidth > 0 && d.intrinsicHeight > 0) onRatio(d.intrinsicWidth.toFloat() / d.intrinsicHeight)
     })
 }
 
-@Composable private fun ImageEmbed(url: String, orig: String) {
+@Composable private fun ImageEmbed(url: String, orig: String, quiet: Boolean = false) {
+    var bad by remember(url) { mutableStateOf(false) }
+    if (bad && quiet) return
     val host = try { Uri.parse(orig.ifEmpty { url }).host ?: "" } catch (_: Exception) { "" }
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
@@ -180,7 +182,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
-                ImgR(url, Modifier.fillMaxSize()) { ratio = it }
+                ImgR(url, Modifier.fillMaxSize(), onErr = { bad = true }) { ratio = it }
             }
         }
     }
@@ -503,12 +505,12 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
 @Composable private fun FrameEmbed(e: FrameSpec, url: String) {
     val holder = remember { arrayOfNulls<WebView>(1) }
     DisposableEffect(Unit) { onDispose { holder[0]?.let { try { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() } catch (_: Exception) {} }; holder[0] = null } }
-    val shape = RoundedCornerShape(20.dp)
-    val base = Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(shape).background(soft())
-    val sized = if (e.ratio != null) base.aspectRatio(e.ratio) else base.height(e.h!!.dp)
-    val html = remember(e.src) { "<!doctype html><html><head><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src=\"${e.src}\" allow=\"autoplay; encrypted-media; fullscreen; picture-in-picture\" allowfullscreen referrerpolicy=\"strict-origin-when-cross-origin\"></iframe></body></html>" }
     val yt = if (e.host == "YouTube") Regex("/embed/([\\w-]+)").find(e.src)?.groupValues?.get(1) else null
     var go by remember { mutableStateOf(yt == null) }
+    val shape = RoundedCornerShape(20.dp)
+    val base = Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().let { if (yt != null && go) it.background(Color.Black, shape) else it.clip(shape).background(soft()) }
+    val sized = if (e.ratio != null) base.aspectRatio(e.ratio) else base.height(e.h!!.dp)
+    val html = remember(e.src) { "<!doctype html><html><head><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src=\"${e.src}\" allow=\"autoplay; encrypted-media; fullscreen; picture-in-picture\" allowfullscreen referrerpolicy=\"strict-origin-when-cross-origin\"></iframe></body></html>" }
     Box(sized) {
         if (!go && yt != null) {
             coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/$yt/hqdefault.jpg", contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
@@ -523,7 +525,9 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.mediaPlaybackRequiresUserGesture = true
                 settings.javaScriptCanOpenWindowsAutomatically = false; settings.setSupportMultipleWindows(false)
                 isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false; overScrollMode = android.view.View.OVER_SCROLL_NEVER
-                setBackgroundColor(0)
+                setBackgroundColor(if (yt != null) android.graphics.Color.BLACK else 0)
+                outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: android.view.View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, 20f * v.resources.displayMetrics.density) } }
+                clipToOutline = true
                 webChromeClient = WebChromeClient()
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {

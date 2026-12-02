@@ -54,7 +54,7 @@ export function MentionText({ text, className, style, clamp, hideQuote, ptag }: 
     const at = m.index!;
     if (hat.size && !tag && hat.has(at)) { if (at > last) out.push(text.slice(last, at).replace(/\s+$/, '')); last = at + shown.length; continue; }
     if (at > last) out.push(text.slice(last, at));
-    out.push(tag && ptag && ['ddouq','phipop'].includes(m[2].toLowerCase()) ? <PhTag key={k++} />
+    out.push(tag && ptag && m[2].toLowerCase() === 'ddouq' ? <PhTag key={k++} />
       : tag
       ? <Link key={k++} href={`/@${m[2].toLowerCase()}`} className="mention" onClick={(e) => e.stopPropagation()}>{shown}</Link>
       : <a key={k++} className="hlink" href={linkUri(shown)?.toString() ?? '#'} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={(e) => e.stopPropagation()}>{shown}</a>);
@@ -134,7 +134,7 @@ export function LinkEmbed({ url }: { url: string }) {
   if (fr) return <FrameEmbedView e={fr} url={url} />;
   if (k === 'video') return <VideoEmbed url={url} />;
   if (k === 'audio') return <AudioEmbed url={url} host={host(url)} />;
-  if (!p) return done && k === 'image' ? <ImageEmbed src={url} orig={url} /> : done && socialHost(url) ? <OpenCard url={url} /> : null; // pratinjau gagal: gambar langsung dimuat dari alamat aslinya
+  if (!p) return done && socialHost(url) ? <OpenCard url={url} /> : done ? <ImageEmbed src={url} orig={url} quiet={k !== 'image'} /> : null; // pratinjau gagal: gambar langsung dimuat dari alamat aslinya
   if (p.video) return <VideoEmbed url={`${p.video}`} poster={p.image ? proxied(`${p.image}`) : undefined} tall={socialHost(url)} orig={url} />;
   switch (`${p.kind}`) {
     case 'image': return <ImageEmbed src={proxied(`${p.src}`)} orig={`${p.url}`} />;
@@ -178,11 +178,12 @@ function PageCard({ url, p }: { url: string; p: any }) {
       {p.desc ? <div className="ds">{p.desc}</div> : null}
     </div></a>;
 }
-export function ImageEmbed({ src, orig }: { src: string; orig: string }) {
+export function ImageEmbed({ src, orig, quiet }: { src: string; orig: string; quiet?: boolean }) {
   const [bad, setBad] = useState(false), [full, setFull] = useState(false);
+  if (bad && quiet) return null;
   if (bad) return <div className="embed" style={{ padding: 14, marginRight: 8, display: 'flex', gap: 10, color: 'var(--sub)' }}><Icon n="broken_image_outlined" />{host(orig || src)}</div>;
   return <>
-    <button className="tap embed im nat" style={{ display: 'block', marginRight: 8, padding: 0, width: '100%' }} aria-label="Perbesar" onClick={(e) => { e.stopPropagation(); setFull(true); }}><img src={src} alt="" loading="lazy" decoding="async" onError={() => setBad(true)} /></button>
+    <button className="tap embed im nat" style={{ display: 'block', marginRight: 8, padding: 0, width: '100%' }} aria-label="Perbesar" onClick={(e) => { e.stopPropagation(); setFull(true); }}><img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBad(true)} /></button>
     {full ? <Lightbox src={src} onClose={() => setFull(false)} /> : null}
   </>;
 }
