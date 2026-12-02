@@ -47,11 +47,8 @@ export function embedOf(url: string): FrameEmbed | null {
   const u = linkUri(url); if (!u) return null;
   const h = u.hostname.toLowerCase().replace(/^(www|m|mobile|music)\./, ''); const seg = u.pathname.split('/').filter(Boolean);
   const idOk = (x?: string) => !!x && /^[\w-]{5,40}$/.test(x);
-  if (h === 'youtu.be' && idOk(seg[0])) return { src: `https://www.youtube.com/embed/${seg[0]}?rel=0&playsinline=1&origin=https://hulhup.my.id`, ratio: '16/9', host: 'YouTube' };
   if (h === 'youtube.com') {
     const v = u.searchParams.get('v');
-    if (seg[0] === 'watch' && idOk(v ?? undefined)) return { src: `https://www.youtube.com/embed/${v}?rel=0&playsinline=1&origin=https://hulhup.my.id`, ratio: '16/9', host: 'YouTube' };
-    if ((seg[0] === 'shorts' || seg[0] === 'embed' || seg[0] === 'live') && idOk(seg[1])) return { src: `https://www.youtube.com/embed/${seg[1]}?rel=0&playsinline=1&origin=https://hulhup.my.id`, ratio: seg[0] === 'shorts' ? '9/16' : '16/9', host: 'YouTube' };
   }
   if (h === 'vimeo.com' && /^\d{5,12}$/.test(seg[0] ?? '')) return { src: `https://player.vimeo.com/video/${seg[0]}`, ratio: '16/9', host: 'Vimeo' };
   if (h === 'open.spotify.com') {

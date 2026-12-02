@@ -469,11 +469,8 @@ fun embedOf(url: String): FrameSpec? {
     val h = (u.host ?: "").lowercase().replace(Regex("^(www|m|mobile|music)\\."), ""); val seg = (u.path ?: "").split('/').filter { it.isNotEmpty() }
     fun ok(x: String?) = x != null && Regex("^[\\w-]{5,40}$").matches(x)
     val ytb = "https://www.youtube.com/embed/"
-    if (h == "youtu.be" && ok(seg.getOrNull(0))) return FrameSpec("$ytb${seg[0]}?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
     if (h == "youtube.com") {
         val v = u.getQueryParameter("v")
-        if (seg.getOrNull(0) == "watch" && ok(v)) return FrameSpec("$ytb$v?rel=0&playsinline=1&origin=https://hulhup.my.id", 16f / 9, null, "YouTube")
-        if (seg.getOrNull(0) in listOf("shorts", "embed", "live") && ok(seg.getOrNull(1))) return FrameSpec("$ytb${seg[1]}?rel=0&playsinline=1&origin=https://hulhup.my.id", if (seg[0] == "shorts") 9f / 16 else 16f / 9, null, "YouTube")
     }
     if (h == "vimeo.com" && Regex("^\\d{5,12}$").matches(seg.getOrNull(0) ?: "")) return FrameSpec("https://player.vimeo.com/video/${seg[0]}", 16f / 9, null, "Vimeo")
     if (h == "open.spotify.com") {
