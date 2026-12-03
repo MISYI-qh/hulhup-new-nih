@@ -9,7 +9,7 @@ import { ActBtn, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commen
 import { A, ApiErr, Api, store, useStore } from '@/lib/store';
 import { mp4Meta, packMeta, prepImage, prepVideo } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
-import { kindOfUrl } from '@/lib/links';
+import { kindOfUrl, proxied } from '@/lib/links';
 import { ExpiryEditor, fmtWhen, PollEditor, expMs, newExp, newPoll, pollError, leftText, ExpiryChip, PollView, PinTag, type ExpDraft, type PollDraft } from './pollx';
 
 // ---------- kolom media (hanya URL yang disimpan) ----------
@@ -23,19 +23,27 @@ function MediaEditor({ items, set }: { items: string[]; set: (v: string[]) => vo
     if (!/^https?:\/\/[^\s]+$/i.test(t) || t.length > 2048) { toast(s.t('media_bad'), { bad: true }); return; }
     if (!items.includes(t)) set([...items, t]); setV(''); setOpen(false);
   };
-  return <div style={{ margin: '12px 0 4px' }}>
-    <div className="med" aria-label={s.t('media_title')}>
-      {items.map((u, i) => { const [ic, nm] = label(u); return <div className="mt" key={u}>
-        <div className="k"><Icon n={ic} size={16} /><span>{nm}</span></div>
-        <div className="u">{host(u)}</div>
-        <div className="a"><button className="tap" aria-label="Geser ke kiri" disabled={i === 0} onClick={() => move(i, -1)}><Icon n="chevron_left_rounded" size={18} /></button>
-          <button className="tap" aria-label="Hapus" onClick={() => set(items.filter((_, k) => k !== i))}><Icon n="close_rounded" size={18} /></button>
-          <button className="tap" aria-label="Geser ke kanan" disabled={i === items.length - 1} onClick={() => move(i, 1)}><Icon n="chevron_right_rounded" size={18} /></button></div></div>; })}
-      <button className="tap add" onClick={() => setOpen(true)}><Icon n="add_rounded" size={22} /><span>{s.t('media_add')}</span></button>
+  const circ: React.CSSProperties = { width: 24, height: 24, borderRadius: 12, background: 'rgba(0,0,0,.6)', color: '#fff', display: 'grid', placeItems: 'center' };
+  return <div style={{ margin: '12px 0 14px' }}>
+    <div style={{ fontSize: 14, fontWeight: 700, padding: '0 6px 8px' }}>{s.t('media_title')}</div>
+    <div className="med" style={{ gap: 10 }}>
+      {items.map((u, i) => { const k = kindOfUrl(u); return <div key={u} style={{ position: 'relative', flex: 'none', width: 112, height: 112, borderRadius: 18, overflow: 'hidden', background: 'var(--soft)', border: '1px solid color-mix(in srgb, var(--ink) 8%, transparent)', scrollSnapAlign: 'start' }}>
+        {k === 'image' ? <img src={proxied(u)} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} /> : null}
+        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: 8, textAlign: 'center', pointerEvents: 'none' }}>
+          {k === 'image' ? null : <><Icon n={k === 'video' ? 'videocam_rounded' : k === 'audio' ? 'music_note_rounded' : 'link_rounded'} size={26} /><span style={{ fontSize: 11, fontWeight: 600, color: 'var(--sub)', marginTop: 4, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', wordBreak: 'break-all' }}>{host(u)}</span></>}</div>
+        <div style={{ ...circ, position: 'absolute', top: 6, left: 6, width: 22, height: 22, borderRadius: 11, fontSize: 11, fontWeight: 800 }}>{i + 1}</div>
+        <button className="tap" aria-label="Hapus" style={{ ...circ, position: 'absolute', top: 6, right: 6 }} onClick={() => set(items.filter((_, q) => q !== i))}><Icon n="close_rounded" size={15} /></button>
+        <div style={{ position: 'absolute', bottom: 6, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 8 }}>
+          {i > 0 ? <button className="tap" aria-label="Geser ke kiri" style={{ ...circ, width: 26, height: 26, borderRadius: 13 }} onClick={() => move(i, -1)}><Icon n="chevron_left_rounded" size={18} /></button> : null}
+          {i < items.length - 1 ? <button className="tap" aria-label="Geser ke kanan" style={{ ...circ, width: 26, height: 26, borderRadius: 13 }} onClick={() => move(i, 1)}><Icon n="chevron_right_rounded" size={18} /></button> : null}</div>
+      </div>; })}
+      <button className="tap" onClick={() => setOpen(true)} style={{ flex: 'none', width: 112, height: 112, borderRadius: 18, border: '1.5px solid color-mix(in srgb, var(--ink) 18%, transparent)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontWeight: 700, fontSize: 13 }}><Icon n="add_rounded" size={28} /><span>{s.t('media_add')}</span></button>
     </div>
-    {open ? <div className="row2" style={{ gap: 8, marginTop: 8 }}>
-      <div className="sheetfield" style={{ flex: 1 }}><input autoFocus value={v} placeholder={s.t('media_url_ph')} inputMode="url" autoCapitalize="none" autoCorrect="off" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} /></div>
-      <PBtn onClick={commit}>{s.t('media_add')}</PBtn></div> : null}
+    {open ? <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', background: 'var(--soft)', borderRadius: 18, padding: '0 6px 0 16px' }}>
+      <input autoFocus value={v} placeholder={s.t('media_url_ph')} inputMode="url" autoCapitalize="none" autoCorrect="off" onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') commit(); }} style={{ flex: 1, minWidth: 0, background: 'transparent', border: 0, outline: 0, fontSize: 14.5, padding: '14px 0', color: 'var(--ink)', fontFamily: 'inherit' }} />
+      <button className="tap" aria-label="OK" style={{ padding: 10 }} onClick={commit}><Icon n="check_rounded" size={22} /></button>
+      <button className="tap" aria-label="Batal" style={{ padding: 10, color: 'var(--sub)' }} onClick={() => { setOpen(false); setV(''); }}><Icon n="close_rounded" size={20} /></button></div> : null}
+    <div style={{ fontSize: 12.5, color: 'var(--sub)', padding: '8px 6px 0' }}>{s.t('media_sub')}</div>
   </div>;
 }
 

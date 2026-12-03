@@ -631,6 +631,10 @@
 "Sudah ada hubungan atau permintaan dengan akun ini",
 "A relationship or request with this account already exists"
 ],
+"media_sub": [
+"Tanpa batas. Geser ke samping untuk melihat urutan. Yang disimpan hanya URL-nya.",
+"No limit. Swipe sideways to see the order. Only the URL is stored."
+],
 "posted_to": [
 "Diposting ke",
 "Posted to"
