@@ -1871,6 +1871,10 @@
 "Post terhapus otomatis saat waktunya habis, kamu dapat pengingat sebelum habis.",
 "The post is deleted automatically when time is up. You get a reminder before it ends."
 ],
+"exp_sec": [
+"detik",
+"sec"
+],
 "exp_min": [
 "menit",
 "min"

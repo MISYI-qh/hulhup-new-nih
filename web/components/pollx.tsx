@@ -5,20 +5,21 @@ import { Api, store, useStore, type A, type Poll } from '@/lib/store';
 import { Toggle, toast } from './ui';
 
 /* ───────── waktu tersisa ───────── */
-export function leftText(ms: number): string {
+export function leftText(ms: number, secs = false): string {
   const t = (k: string) => store.t(k);
-  const m = Math.max(1, Math.round(ms / 60000));
-  if (m >= 1440) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return `${d} ${t('exp_day')}${h && d < 3 ? ` ${h} ${t('exp_hour')}` : ''}`; }
-  if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return `${h} ${t('exp_hour')}${mm ? ` ${mm} ${t('exp_min')}` : ''}`; }
-  return `${m} ${t('exp_min')}`;
+  if (!secs) { const m = Math.max(1, Math.round(ms / 60000)); if (m >= 1440) { const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return `${d} ${t('exp_day')}${h && d < 3 ? ` ${h} ${t('exp_hour')}` : ''}`; } if (m >= 60) { const h = Math.floor(m / 60), mm = m % 60; return `${h} ${t('exp_hour')}${mm ? ` ${mm} ${t('exp_min')}` : ''}`; } return `${m} ${t('exp_min')}`; }
+  const sec = Math.max(0, Math.floor(ms / 1000));
+  if (sec >= 86400) { const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600); return `${d} ${t('exp_day')}${h && d < 3 ? ` ${h} ${t('exp_hour')}` : ''}`; }
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), x = sec % 60;
+  return [h ? `${h} ${t('exp_hour')}` : '', h || m ? `${m} ${t('exp_min')}` : '', `${x} ${t('exp_sec')}`].filter(Boolean).join(' ');
 }
-/** Penanda "berakhir dalam …" pada post yang punya masa aktif. */
+
 export function ExpiryChip({ a }: { a: A }) {
   const s = useStore(); const [, tick] = useState(0);
-  useEffect(() => { if (!a.expiresAt) return; const i = setInterval(() => tick((x) => x + 1), 30000); return () => clearInterval(i); }, [a.expiresAt]);
+  useEffect(() => { if (!a.expiresAt) return; const i = setInterval(() => tick((x) => x + 1), a.expiresAt - Date.now() < 86400000 ? 1000 : 30000); return () => clearInterval(i); }, [a.expiresAt]);
   if (!a.expiresAt) return null;
   const left = a.expiresAt - Date.now();
-  return <div className="pxchip" style={left < 3600000 ? { color: 'var(--heart)' } : undefined}><Icon n="schedule_rounded" size={14} />{left <= 0 ? '…' : s.t('exp_chip').replace('{t}', leftText(left))}</div>;
+  return <div className="pxchip" style={left < 3600000 ? { color: 'var(--heart)' } : undefined}><Icon n="schedule_rounded" size={14} />{left <= 0 ? '…' : s.t('exp_chip').replace('{t}', leftText(left, true))}</div>;
 }
 export function PinTag() { const s = useStore(); return <div className="pxchip"><Icon n="push_pin_rounded" size={14} />{s.t('pinned_tag')}</div>; }
 

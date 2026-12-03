@@ -30,11 +30,16 @@ import org.json.JSONObject
 import kotlin.math.roundToInt
 
 /* ───────── waktu tersisa ───────── */
-fun leftText(ms: Long): String {
-    val s = Store; val m = (ms / 60000.0).roundToInt().coerceAtLeast(1)
-    return if (m >= 1440) { val d = m / 1440; val h = (m % 1440) / 60; "$d ${s.t("exp_day")}" + if (h > 0 && d < 3) " $h ${s.t("exp_hour")}" else "" }
-    else if (m >= 60) { val h = m / 60; val mm = m % 60; "$h ${s.t("exp_hour")}" + if (mm > 0) " $mm ${s.t("exp_min")}" else "" }
-    else "$m ${s.t("exp_min")}"
+fun leftText(ms: Long, secs: Boolean = false): String {
+    val s = Store
+    if (!secs) { val m = (ms / 60000.0).roundToInt().coerceAtLeast(1)
+        return if (m >= 1440) { val d = m / 1440; val h = (m % 1440) / 60; "$d ${s.t("exp_day")}" + if (h > 0 && d < 3) " $h ${s.t("exp_hour")}" else "" }
+        else if (m >= 60) { val h = m / 60; val mm = m % 60; "$h ${s.t("exp_hour")}" + if (mm > 0) " $mm ${s.t("exp_min")}" else "" }
+        else "$m ${s.t("exp_min")}" }
+    val sec = (ms / 1000).coerceAtLeast(0)
+    if (sec >= 86400) { val d = sec / 86400; val h = (sec % 86400) / 3600; return "$d ${s.t("exp_day")}" + if (h > 0 && d < 3) " $h ${s.t("exp_hour")}" else "" }
+    val h = sec / 3600; val m = (sec % 3600) / 60; val x = sec % 60
+    return listOfNotNull(if (h > 0) "$h ${s.t("exp_hour")}" else null, if (h > 0 || m > 0) "$m ${s.t("exp_min")}" else null, "$x ${s.t("exp_sec")}").joinToString(" ")
 }
 
 @Composable private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, color: Color = sub()) =
@@ -46,9 +51,9 @@ fun leftText(ms: Long): String {
 @Composable fun ExpiryChip(a: A) {
     if (a.expiresAt <= 0) return
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(a.expiresAt) { while (true) { delay(30000); now = System.currentTimeMillis() } }
+    LaunchedEffect(a.expiresAt) { while (true) { delay(if (a.expiresAt - System.currentTimeMillis() < 86400000) 1000 else 30000); now = System.currentTimeMillis() } }
     val left = a.expiresAt - now
-    Chip(Icons.Rounded.Schedule, if (left <= 0) "…" else Store.t("exp_chip").replace("{t}", leftText(left)), if (left < 3600000) Color(0xFFE0524A) else sub())
+    Chip(Icons.Rounded.Schedule, if (left <= 0) "…" else Store.t("exp_chip").replace("{t}", leftText(left, true)), if (left < 3600000) Color(0xFFE0524A) else sub())
 }
 @Composable fun PinTag() = Chip(Icons.Rounded.PushPin, Store.t("pinned_tag"))
 

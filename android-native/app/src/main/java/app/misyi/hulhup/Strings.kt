@@ -337,6 +337,7 @@ object Strings {
         "exp_custom" to listOf("Custom", "Custom"),
         "exp_normal_d" to listOf("Post tetap ada sampai kamu hapus.", "The post stays until you delete it."),
         "exp_custom_d" to listOf("Post terhapus otomatis saat waktunya habis, kamu dapat pengingat sebelum habis.", "The post is deleted automatically when time is up. You get a reminder before it ends."),
+        "exp_sec" to listOf("detik", "sec"),
         "exp_min" to listOf("menit", "min"),
         "exp_hour" to listOf("jam", "hours"),
         "exp_day" to listOf("hari", "days"),
