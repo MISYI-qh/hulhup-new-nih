@@ -631,6 +631,18 @@
 "Sudah ada hubungan atau permintaan dengan akun ini",
 "A relationship or request with this account already exists"
 ],
+"posted_to": [
+"Diposting ke",
+"Posted to"
+],
+"where_rand": [
+"Muncul di Acak",
+"Shown in Random"
+],
+"where_hups": [
+"Muncul di Hups",
+"Shown in Hups"
+],
 "e_need_where": [
 "Pilih tampil di Acak atau Hups (boleh keduanya)",
 "Choose Random or Hups (or both)"

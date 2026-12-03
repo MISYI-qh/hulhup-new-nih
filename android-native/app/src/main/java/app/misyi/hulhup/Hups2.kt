@@ -159,6 +159,14 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val s = Store; val mine = s.me?.username == a.owner
     val r = sheet<String> { done ->
         Column {
+            if (mine) {
+                Column(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HText(s.t("posted_to"), 12.5f, FontWeight.Bold, sub())
+                    AudChip(a.rand, a.to)
+                    HText(listOfNotNull(if (a.inRand) s.t("where_rand") else null, if (a.inHups) s.t("where_hups") else null).joinToString(" · "), 14f, FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share)
             Spacer(Modifier.height(10.dp))
             if (s.me != null) { PBtn(s.t("quote"), { done("quote") }, ghost = true, icon = Icons.Rounded.FormatQuote); Spacer(Modifier.height(10.dp)) }
