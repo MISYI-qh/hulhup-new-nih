@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   twitter: { card: 'summary' },
   icons: { icon: '/icons/Icon-192.png', apple: '/icons/Icon-192.png' },
 };
-export const viewport: Viewport = { themeColor: '#0B0B0B', colorScheme: 'light dark', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: [{ media: '(prefers-color-scheme: light)', color: '#ffffff' }, { media: '(prefers-color-scheme: dark)', color: '#0B0B0B' }], colorScheme: 'light dark', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 const CRIT = '@font-face{font-family:Outfit;font-weight:400;font-display:swap;src:url(/fonts/outfit-400.woff2) format("woff2")}@font-face{font-family:Outfit;font-weight:700;font-display:swap;src:url(/fonts/outfit-700.woff2) format("woff2")}html{background:#fff;color:#111}@media(prefers-color-scheme:dark){html:not([data-theme=light]){background:#0b0b0b;color:#f2f2f2}}html[data-theme=dark]{background:#0b0b0b;color:#f2f2f2}html[data-theme=light]{color:#111}body{margin:0}.splash{position:fixed;inset:0;z-index:100;background:inherit;color:inherit;transition:opacity .3s cubic-bezier(.4,0,.2,1),visibility 0s .3s}.splash.out{opacity:0;visibility:hidden;pointer-events:none}';
 const NI = "try{if(sessionStorage.getItem('hi')||matchMedia('(prefers-reduced-motion:reduce)').matches)document.documentElement.classList.add('ni');else sessionStorage.setItem('hi','1')}catch(e){}";

@@ -123,7 +123,7 @@ export function HomeScreen({ mode0 = 0 }: { mode0?: 0 | 1 }) {
   const f = !s.me ? 'public' : s.filter;
   const seg = (i: number, k: 'acak' | 'hups', label: string) => <button className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 14, background: mode === i ? 'var(--ink)' : 'transparent', color: mode === i ? 'var(--bg)' : 'var(--sub)', transition: 'all .26s' }}><HIcon k={k} size={19} />{label}</button>;
 
-  return <div className="app" style={{ height: '100dvh' }}>
+  return <div className="app" style={{ position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, minHeight: 0, height: 'auto' }}>
     <TopBar lead={<button className="tap ibtn" onClick={() => setMenu(true)} aria-label="Menu"><HIcon k="menu" size={26} /></button>} center={<Brand />}
       actions={<><IconBtn n="search_rounded" label="Cari" onClick={() => { if (s.needNet()) n.push('/search'); }} /><IconBtn n="person_outline_rounded" label="Profil" dot={s.unread > 0} onClick={() => n.push(s.me ? `/@${s.me.username}` : '/me')} /></>} />
     <div style={{ flex: 1, minHeight: 0, overflow: mode === 1 ? 'auto' : 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
@@ -138,7 +138,7 @@ export function HomeScreen({ mode0 = 0 }: { mode0?: 0 | 1 }) {
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
       </>}
     </div>
-    <div style={{ padding: '6px 60px 12px' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{s.me?.username === 'hulhup' ? <button className="tap" onClick={() => n.push('/admin')} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontWeight: 800, fontSize: 14 }}><Icon n="admin_panel_settings_rounded" size={18} />Admin</button> : null}{seg(1, 'hups', s.t('hups'))}</div></div>
+    <div style={{ padding: '6px 60px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{s.me?.username === 'hulhup' ? <button className="tap" onClick={() => n.push('/admin')} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontWeight: 800, fontSize: 14 }}><Icon n="admin_panel_settings_rounded" size={18} />Admin</button> : null}{seg(1, 'hups', s.t('hups'))}</div></div>
     <SideMenu open={menu} close={() => setMenu(false)} />
   </div>;
 }

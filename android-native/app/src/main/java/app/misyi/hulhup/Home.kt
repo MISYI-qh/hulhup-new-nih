@@ -158,9 +158,9 @@ val kBuild get() = BuildConfig.BUILD
     Box(Modifier.size((330 * k).dp).drawBehind {
         val b = burst.value
         if (b > 0f && b < 1f) for (i in 0 until 3) {
-            val k = (b * 1.4f - i * .18f).coerceIn(0f, 1f); if (k <= 0f || k >= 1f) continue
-            val e = 1 - (1 - k).pow(3)
-            drawCircle(ring.copy(alpha = ((1 - k) * (.34f - i * .08f)).coerceIn(0f, 1f)), ((104 + e * 60) * k).dp.toPx(), center, style = Stroke((2.2f - i * .5f).dp.toPx()))
+            val p = (b * 1.4f - i * .18f).coerceIn(0f, 1f); if (p <= 0f || p >= 1f) continue
+            val e = 1 - (1 - p).pow(3)
+            drawCircle(ring.copy(alpha = ((1 - p) * (.6f - i * .14f)).coerceIn(0f, 1f)), (104f * (1f + .58f * e) * k).dp.toPx(), center, style = Stroke((3.2f - i * .6f).dp.toPx()))
         }
     }, contentAlignment = Alignment.Center) {
         Box(Modifier.size((204 * k).dp).graphicsLayer { scaleX = scale; scaleY = scale }.shadow(shadow.dp, CircleShape, ambientColor = Brand, spotColor = Brand).background(Brand, CircleShape)
