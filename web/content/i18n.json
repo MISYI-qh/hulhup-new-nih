@@ -631,6 +631,10 @@
 "Sudah ada hubungan atau permintaan dengan akun ini",
 "A relationship or request with this account already exists"
 ],
+"e_need_where": [
+"Pilih tampil di Acak atau Hups (boleh keduanya)",
+"Choose Random or Hups (or both)"
+],
 "e_need_accounts": [
 "Pilih minimal satu akun",
 "Choose at least one account"

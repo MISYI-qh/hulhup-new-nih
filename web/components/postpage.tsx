@@ -215,7 +215,7 @@ function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: R
 // ---------- tulis post ----------
 export function ComposeScreen() {
   const s = useStore(); const n = useNav();
-  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
+  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
   const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [sch, setSch] = useState<ExpDraft>(newExp()), [schOpen, setSchOpen] = useState(false), [expOpen, setExpOpen] = useState(false);
   useEffect(() => { try { const u = new URLSearchParams(location.search).get('quote'); if (u && quoteRef(u)) setCq(u); } catch {} }, []);
   const onText = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setText(r.text); return; } } setText(v); };
@@ -250,11 +250,12 @@ export function ComposeScreen() {
     if (poll && poll.ends.custom && !expMs(poll.ends)) { toast(s.t('exp_bad'), { bad: true }); return; }
     const em = expMs(exp); if (exp.custom && !em) { toast(s.t('exp_bad'), { bad: true }); setExpOpen(true); return; }
     const sm = expMs(sch); if (sch.custom && (!sm || sm < 60000)) { toast(s.t('sched_bad'), { bad: true }); setSchOpen(true); return; }
+    if (!inR && !inH) { toast(s.t('e_need_where'), { bad: true }); return; }
     if (audSplit(rand).includes('accounts') && !Object.keys(picked).length) { toast(s.t('e_need_accounts'), { bad: true }); return; }
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
-      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(em ? { expires_in: em } : {}), ...(sm ? { publish_in: sm } : {}) });
+      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(em ? { expires_in: em } : {}), ...(sm ? { publish_in: sm } : {}) });
       id = Number(j.id);
       if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, clip.blob, 'application/octet-stream');
       else if (pm) await Api.send(`/posts/${id}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream');
@@ -299,6 +300,7 @@ export function ComposeScreen() {
     <div className="cp-sec">
       <Pick label={s.t('who_see')} value={rand} opts={withLabels(uploadAud)} on={async (v) => { setRand(v); if (audSplit(v).includes('accounts') && !Object.keys(picked).length) { const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (r) { setPicked(r); if (!Object.keys(r).length) { const l = audSplit(v).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); } } } }} />
       {hasAcc ? <button className="tap srow" style={{ marginTop: 10, marginBottom: 0, fontSize: 15 }} onClick={pickAcc}><Icon n="person_search_outlined" size={20} /><span style={{ flex: 1 }}>{s.t('pick_acc_n').replace('{n}', `${Object.keys(picked).length}`)}</span><Icon n="edit_outlined" size={18} color="var(--sub)" /></button> : null}
+      <div style={{ marginTop: 10 }}>{setRow(s.t('in_rand'), null, <Toggle v={inR} on={setInR} />)}{setRow(s.t('in_hups'), null, <Toggle v={inH} on={setInH} />)}</div>
       <button className="tap cp-more" onClick={() => setMore((v) => !v)}><Icon n="tune_rounded" size={20} /><span style={{ flex: 1 }}>{s.t('cp_more')}</span><Icon n="expand_more_rounded" size={22} style={{ transform: more ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
       {more ? <div>
         {setRow(s.t('pprof'), null, <Toggle v={pprof} on={setPprof} />)}

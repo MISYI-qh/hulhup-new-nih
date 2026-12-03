@@ -1121,7 +1121,8 @@ route('POST', /^\/posts$/, async (c) => {
   if (n === 0 && !text && !media.length && !poll) throw new ApiErr('empty');
   const mk = n === 1 && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
   if (mk && !(await slotInfo()).open) throw new ApiErr('media_slot_taken', 409);
-  const bgm = n === 1 && !mk && b.bgm === true, bgmIdx = 0, inRand = true, inHups = true; // satu post tampil di Acak dan di Hups
+  const bgm = n === 1 && !mk && b.bgm === true, bgmIdx = 0, inRand = b.in_rand === true, inHups = b.in_hups === true; // default mati; pilih Acak, Hups, atau keduanya
+  if (!inRand && !inHups) throw new ApiErr('need_where');
   const rnd = parseAud(b.rand, false, true) ?? 'public';
   await ownLabels(u.id, rnd);
   const mentions = [...new Set((text.match(/@([a-z0-9_]{3,20})/g) || []).map((x) => x.slice(1)))].slice(0, 10);

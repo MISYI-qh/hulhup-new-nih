@@ -14,7 +14,7 @@ async function call(method, path, { token, body, raw, ip } = {}) {
   catch (e) { if (e instanceof ApiErr) return { ok: false, error: e.code, status: e.status }; throw e; }
 }
 const mp3 = (n = 2000) => Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]), Buffer.alloc(n, 1)]);
-const mkpost = async (t, text, extra = {}, audio = mp3()) => { const r = await call('POST', '/posts', { token: t, body: { text, audios: 1, ...extra } }); if (!r.id) return r; const u = await call('POST', `/posts/${r.id}/audio?secs=3`, { token: t, raw: audio }); assert.equal(u.ok, true, JSON.stringify(u)); return r; };
+const mkpost = async (t, text, extra = {}, audio = mp3()) => { const r = await call('POST', '/posts', { token: t, body: { in_rand: true, in_hups: true, text, audios: 1, in_rand: true, in_hups: true, ...extra } }); if (!r.id) return r; const u = await call('POST', `/posts/${r.id}/audio?secs=3`, { token: t, raw: audio }); assert.equal(u.ok, true, JSON.stringify(u)); return r; };
 const reg = async (u) => { const r = await call('POST', '/register', { body: { name: u, username: u, password: 'secret1', birth: '2000-01-01' }, ip: '9.9.' + u }); if (!r.token) console.log('REG', u, JSON.stringify(r)); return r.token; };
 
 test('alur utama', async () => {
@@ -72,14 +72,14 @@ test('pengunggah ikut mendengar audio publiknya sendiri; maks 15 dtk', async () 
 test('media URL: urutan tersimpan, hanya http/https, post hanya-media boleh', async () => {
   const a = await reg('meda');
   const urls = ['https://x.com/a.jpg', 'https://x.com/b.mp4', 'https://x.com/c.mp3', 'https://x.com/a.jpg'];
-  const r = await call('POST', '/posts', { token: a, body: { text: '', audios: 0, media: urls } });
+  const r = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: '', audios: 0, media: urls } });
   assert.ok(r.id, JSON.stringify(r));
   assert.deepEqual((await call('GET', `/posts/${r.id}`, { token: a })).post.media, urls.slice(0, 3));
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'x', audios: 0, media: ['javascript:alert(1)'] } })).error, 'bad_request');
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'x', audios: 0, media: 'nope' } })).error, 'bad_request');
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, media: ['javascript:alert(1)'] } })).error, 'bad_request');
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, media: 'nope' } })).error, 'bad_request');
   const big = Array.from({ length: 101 }, (_, i) => 'https://x.com/' + i);
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'x', audios: 0, media: big } })).error, 'too_long');
-  const p = await call('POST', '/posts', { token: a, body: { text: 'tanpa media', audios: 0 } });
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, media: big } })).error, 'too_long');
+  const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'tanpa media', audios: 0 } });
   assert.deepEqual((await call('GET', `/posts/${p.id}`, { token: a })).post.media, []);
 });
 
@@ -92,8 +92,8 @@ test('ddouq: izin dari admin, tag dikunci tanpa izin, balas komentar, notifikasi
   assert.ok(!(await call('POST', '/ddouq/chat', { token: a, body: { text: 'hai' } })).ok);
   assert.ok(!(await call('POST', '/ddouq/admin/post', { token: adm, body: { text: 'x' } })).ok);
   // tanpa izin: tag ditolak, tidak ada yang tersimpan
-  const base = await call('POST', '/posts', { token: b, body: { text: 'post biasa', audios: 0 } }); assert.ok(base.id);
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq', audios: 0 } })).error, 'ddouq_locked');
+  const base = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'post biasa', audios: 0 } }); assert.ok(base.id);
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'woi @ddouq', audios: 0 } })).error, 'ddouq_locked');
   assert.equal((await call('POST', `/posts/${base.id}/comments`, { token: a, body: { text: '@ddouq halo' } })).error, 'ddouq_locked');
   assert.equal((await call('GET', `/posts/${base.id}/comments`, { token: a })).items.length, 0);
   // hanya admin yang bisa memberi izin
@@ -107,7 +107,7 @@ test('ddouq: izin dari admin, tag dikunci tanpa izin, balas komentar, notifikasi
   const cm = await waitCm(base.id, 'ddouq'); assert.ok(cm.some((x) => x.username === 'ddouq' && x.text), JSON.stringify(cm));
   const st = await call('GET', '/ddouq/status', { token: a }); assert.equal(st.has_access, true);
   // tag di post sendiri juga dijawab; jawaban tidak membocorkan model
-  const post = await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq bocor dong', audios: 0 } });
+  const post = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'woi @ddouq bocor dong', audios: 0 } });
   const cm2 = await waitCm(post.id, 'ddouq'); const rep = cm2.find((x) => x.username === 'ddouq'); assert.ok(rep && !/gemini|google/i.test(rep.text), rep?.text);
   const PHm = await import('../lib/ddouq.js');
   await q(`update users set pvis='me', bio='rahasia' where username='uph2'`); await q(`update users set pvis='public', bio='bio terbuka' where username='uph1'`);
@@ -167,13 +167,13 @@ test('privasi profil & perangkat', async () => {
 
 test('Hups: aturan post (1 audio wajib, teks maks 1000), komentar tanpa audio, tag, sematan, filter multi', async () => {
   const a = await reg('hupa'), b = await reg('hupb'), c3 = await reg('hupc');
-  assert.equal((await call('POST', '/posts', { token: null, body: { text: 'x', audios: 1 } })).error, 'unauthorized');
+  assert.equal((await call('POST', '/posts', { token: null, body: { in_rand: true, in_hups: true, text: 'x', audios: 1 } })).error, 'unauthorized');
   // wajib tepat 1 audio
-  const txt = await call('POST', '/posts', { token: a, body: { text: 'hanya teks', audios: 0 } });
+  const txt = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'hanya teks', audios: 0 } });
   assert.ok(txt.id, JSON.stringify(txt));
   assert.equal((await call('GET', `/posts/${txt.id}`, { token: a })).post.files.length, 0);
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: '', audios: 0 } })).error, 'empty');
-  const panjang = await call('POST', '/posts', { token: a, body: { text: 'a'.repeat(5000), audios: 0 } });
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: '', audios: 0 } })).error, 'empty');
+  const panjang = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'a'.repeat(5000), audios: 0 } });
   assert.ok(panjang.id, JSON.stringify(panjang));
   const bg = await mkpost(a, 'dengan backsound', { bgm: true });
   const sr = await call('GET', '/search?q=' + encodeURIComponent('backsound'), { token: a });
@@ -181,13 +181,13 @@ test('Hups: aturan post (1 audio wajib, teks maks 1000), komentar tanpa audio, t
   const sr2 = await call('GET', '/search?q=' + encodeURIComponent('hanya teks'), { token: null });
   assert.ok(Array.isArray(sr2.audios));
   assert.equal((await call('GET', `/posts/${bg.id}`, { token: a })).post.bgm, true);
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'dua audio', audios: 2 } })).error, 'need_audio');
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'tiga audio', audios: 3 } })).error, 'need_audio');
-  assert.ok((await call('POST', '/posts', { token: a, body: { text: 'x' } })).id);
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'dua audio', audios: 2 } })).error, 'need_audio');
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'tiga audio', audios: 3 } })).error, 'need_audio');
+  assert.ok((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x' } })).id);
   // teks maksimal 1000 huruf
   const edge = await mkpost(a, 'a'.repeat(1000)); assert.ok(edge.id);
   // satu post tampil di Acak dan Hups; tersembunyi sampai audio terunggah
-  const p2 = await call('POST', '/posts', { token: a, body: { text: 'halo @hupb', audios: 1 } });
+  const p2 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'halo @hupb', audios: 1 } });
   assert.equal((await call('GET', `/posts/${p2.id}`, { token: b })).error, 'not_found');
   assert.equal((await call('POST', `/posts/${p2.id}/audio?secs=3`, { token: a, raw: mp3() })).ok, true);
   assert.equal((await call('POST', `/posts/${p2.id}/audio?secs=4`, { token: a, raw: mp3() })).ok, false); // audio kedua ditolak
@@ -204,7 +204,7 @@ test('Hups: aturan post (1 audio wajib, teks maks 1000), komentar tanpa audio, t
   for (let i = 0; i < 80 && !seen; i++) { const r = await call('GET', '/random?f=public', { token: b }); if (r.audio && r.audio.id === p2.id) seen = true; }
   assert.ok(seen, 'post juga muncul di Acak');
   // audio lebih dari 1 MB ditolak
-  const p4 = await call('POST', '/posts', { token: a, body: { text: 'besar', audios: 1 } });
+  const p4 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'besar', audios: 1 } });
   assert.equal((await call('POST', `/posts/${p4.id}/audio?secs=3`, { token: a, raw: mp3(1100 * 1024) })).error, 'too_big');
   await call('DELETE', `/audios/${p4.id}`, { token: a });
   // tag: akun yang di-tag dapat notifikasi "mention"
@@ -346,8 +346,8 @@ test('hubungan custom: nama sendiri jadi audiens, filter, dan privasi profil', a
   const la = ma.user.labels[0].id, lb = mb.user.labels[0].id;
   assert.equal((await call('GET', '/me/relations', { token: b })).active[0].label, 'orang kepercayaan');
   // post hanya untuk nama hubungan itu; nama milik orang lain ditolak
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'bocoran', audios: 0, rand: ['L' + lb] } })).error, 'bad_request');
-  const p = await call('POST', '/posts', { token: a, body: { text: 'rahasia kepercayaan', audios: 0, rand: ['L' + la] } });
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'bocoran', audios: 0, rand: ['L' + lb] } })).error, 'bad_request');
+  const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'rahasia kepercayaan', audios: 0, rand: ['L' + la] } });
   assert.ok(p.id);
   assert.equal((await call('GET', `/posts/${p.id}`, { token: b })).post.id, p.id);
   assert.equal((await call('GET', `/posts/${p.id}`, { token: c3 })).error, 'not_found');
@@ -430,8 +430,8 @@ test('ddouq v2: tools hanya publik, tag khusus, relationship, chat async, kelola
   assert.equal(rr.error, 'forbidden');
   // tools: hanya publik
   await q(`update users set pvis='public' where username in ('uv2a','uv2b')`);
-  const pub = await call('POST', '/posts', { token: a, body: { text: 'kucing oren lucu banget', audios: 0 } });
-  const prv = await call('POST', '/posts', { token: a, body: { text: 'rahasia kucing belang', audios: 0, rand: ['friend'] } });
+  const pub = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'kucing oren lucu banget', audios: 0 } });
+  const prv = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'rahasia kucing belang', audios: 0, rand: ['friend'] } });
   const sr = await T.searchHulhup({ q: 'kucing' });
   assert.equal(sr.hasil.length, 1); assert.match(sr.hasil[0].teks, /oren/); assert.doesNotMatch(JSON.stringify(sr), /rahasia/);
   assert.ok((await T.getPost(prv.id)).error); assert.ok((await T.getPost(T.postUrl(pub.id))).post);
@@ -442,8 +442,8 @@ test('ddouq v2: tools hanya publik, tag khusus, relationship, chat async, kelola
   assert.equal(PHm.sanitizeReply('anjir goblok banget lu'), 'anjir goblok banget lu'); // kasar biasa boleh
   // akses diberi admin; ptag hanya untuk yang punya akses, tanpa akses ditolak
   assert.ok((await call('POST', '/ddouq/admin/grant', { token: adm, body: { username: 'uv2a' } })).ok);
-  const p1 = await call('POST', '/posts', { token: a, body: { text: 'woi @ddouq', audios: 0 } });
-  assert.equal((await call('POST', '/posts', { token: b, body: { text: 'woi @ddouq', audios: 0 } })).error, 'ddouq_locked');
+  const p1 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'woi @ddouq', audios: 0 } });
+  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'woi @ddouq', audios: 0 } })).error, 'ddouq_locked');
   const g = async (id, t) => (await call('GET', `/posts/${id}`, { token: t })).post;
   assert.equal((await g(p1.id, a)).ptag, true);
   let cm; for (let i = 0; i < 30; i++) { cm = (await call('GET', `/posts/${p1.id}/comments`, { token: a })).items; if (cm.length && !cm[0].ph) break; await new Promise((r) => setTimeout(r, 100)); }
@@ -467,10 +467,10 @@ test('voting, masa aktif, dan pin admin', async () => {
   const adm = await reg('admvt'); const a = await reg('vta'); const b = await reg('vtb');
   await q(`update users set role='admin' where username='admvt'`);
   // poll tidak valid
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'x', audios: 0, poll: { options: ['satu'] } } })).error, 'poll_bad');
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'x', audios: 0, poll: { options: ['a', 'A'] } } })).error, 'poll_dup');
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, poll: { options: ['satu'] } } })).error, 'poll_bad');
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, poll: { options: ['a', 'A'] } } })).error, 'poll_dup');
   // poll maks 2, hasil disembunyikan sebelum memilih
-  const p = await call('POST', '/posts', { token: a, body: { audios: 0, poll: { title: 'Makan apa?', options: ['nasi', 'mie', 'roti'], max: 2, show_first: false }, expires_in: 3600000 } });
+  const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, audios: 0, poll: { title: 'Makan apa?', options: ['nasi', 'mie', 'roti'], max: 2, show_first: false }, expires_in: 3600000 } });
   assert.ok(p.id);
   let v = (await call('GET', `/posts/${p.id}`, { token: b })).post;
   assert.equal(v.poll.title, 'Makan apa?'); assert.equal(v.poll.reveal, false); assert.equal(v.poll.options[0].votes, null); assert.ok(v.expires_at > 0);
@@ -480,13 +480,13 @@ test('voting, masa aktif, dan pin admin', async () => {
   assert.equal(r1.poll.reveal, true); assert.equal(r1.poll.total, 1); assert.deepEqual(r1.poll.options.map((o) => o.votes), [1, 0, 1]);
   const r2 = await call('POST', `/posts/${p.id}/vote`, { token: b, body: { options: [ids[1]] } }); // ganti pilihan
   assert.deepEqual(r2.poll.options.map((o) => o.votes), [0, 1, 0]);
-  const p3 = await call('POST', '/posts', { token: a, body: { audios: 0, poll: { options: ['x', 'y'], allow_change: false } } });
+  const p3 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, audios: 0, poll: { options: ['x', 'y'], allow_change: false } } });
   const v3 = (await call('GET', `/posts/${p3.id}`, { token: b })).post;
   assert.equal(v3.poll.allow_change, false);
   assert.ok((await call('POST', `/posts/${p3.id}/vote`, { token: b, body: { options: [v3.poll.options[0].id] } })).poll.voted);
   assert.equal((await call('POST', `/posts/${p3.id}/vote`, { token: b, body: { options: [v3.poll.options[1].id] } })).error, 'poll_locked');
   // voting dengan waktu selesai: setelah selesai hasil terbuka & tidak bisa memilih
-  const p2 = await call('POST', '/posts', { token: a, body: { audios: 0, poll: { options: ['x', 'y'], show_first: false, ends_in: 3600000 } } });
+  const p2 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, audios: 0, poll: { options: ['x', 'y'], show_first: false, ends_in: 3600000 } } });
   await q('update polls set ends_at=$2 where post_id=$1', [p2.id, Date.now() - 1000]);
   const v2 = (await call('GET', `/posts/${p2.id}`, { token: b })).post;
   assert.equal(v2.poll.ended, true); assert.equal(v2.poll.reveal, true); assert.equal(v2.poll.options[0].votes, 0);
@@ -512,8 +512,8 @@ test('voting, masa aktif, dan pin admin', async () => {
 test('jadwal tayang: tersembunyi sampai waktunya, lalu muncul', async () => {
   const { q } = await import('../lib/db.js');
   const a = await reg('jdwa'), b = await reg('jdwb');
-  assert.equal((await call('POST', '/posts', { token: a, body: { text: 'cepat', publish_in: 1000 } })).status ?? 400, 400); // minimal 1 menit
-  const p = await call('POST', '/posts', { token: a, body: { text: 'nanti ya jadwalku', publish_in: 3600000, expires_in: 7200000 } });
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'cepat', publish_in: 1000 } })).status ?? 400, 400); // minimal 1 menit
+  const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'nanti ya jadwalku', publish_in: 3600000, expires_in: 7200000 } });
   assert.ok(p.id);
   const feed = async (t) => (await call('GET', '/hups?f=public', { token: t })).items.map((x) => x.id);
   assert.ok(!(await feed(b)).includes(p.id));
@@ -530,7 +530,14 @@ test('jadwal tayang: tersembunyi sampai waktunya, lalu muncul', async () => {
   assert.ok((await feed(b)).includes(p.id));
   assert.equal((await call('GET', '/me/scheduled', { token: a })).items.length, 0);
   // tayang sekarang
-  const p2 = await call('POST', '/posts', { token: a, body: { text: 'tayang sekarang', publish_in: 3600000 } });
+  const p2 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'tayang sekarang', publish_in: 3600000 } });
   await call('POST', `/posts/${p2.id}/publish-now`, { token: a });
   assert.ok((await feed(b)).includes(p2.id));
+});
+
+test('post wajib pilih Acak atau Hups; default mati', async () => {
+  const t = await reg('wherea');
+  assert.equal((await call('POST', '/posts', { token: t, body: { text: 'x', audios: 0 } })).error, 'need_where');
+  assert.ok((await call('POST', '/posts', { token: t, body: { text: 'x', audios: 0, in_hups: true } })).id);
+  assert.ok((await call('POST', '/posts', { token: t, body: { text: 'y', audios: 0, in_rand: true, in_hups: true } })).id);
 });

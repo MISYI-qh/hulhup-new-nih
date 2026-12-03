@@ -169,6 +169,7 @@ object Strings {
         "n_rel_req" to listOf("mengajakmu berhubungan sebagai {r}", "wants to be your {r}"),
         "n_rel_ok" to listOf("menerima hubungan {r} denganmu", "accepted your {r} relationship"),
         "e_rel_exists" to listOf("Sudah ada hubungan atau permintaan dengan akun ini", "A relationship or request with this account already exists"),
+        "e_need_where" to listOf("Pilih tampil di Acak atau Hups (boleh keduanya)", "Choose Random or Hups (or both)"),
         "e_need_accounts" to listOf("Pilih minimal satu akun", "Choose at least one account"),
         "pick_acc" to listOf("Pilih akun", "Choose accounts"),
         "pick_acc_n" to listOf("{n} akun dipilih", "{n} accounts chosen"),

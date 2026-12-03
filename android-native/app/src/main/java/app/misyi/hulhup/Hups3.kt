@@ -280,7 +280,7 @@ import org.json.JSONObject
     var quote by remember { mutableStateOf(quote0) }
     var mclip by remember { mutableStateOf<MediaClip?>(null) }; var slot by remember { mutableStateOf<JSONObject?>(null) }; var prep by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (Store.me != null) try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {} }
-    var aiV by remember { mutableStateOf(true) }; var aiC by remember { mutableStateOf(true) }
+    var inR by remember { mutableStateOf(false) }; var inH by remember { mutableStateOf(false) }; var aiV by remember { mutableStateOf(true) }; var aiC by remember { mutableStateOf(true) }
     var mediaOpen by remember { mutableStateOf(false) }; var linkOpen by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
     var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { Store.stop() } }
@@ -305,11 +305,12 @@ import org.json.JSONObject
         if (pd != null && pd.ends.custom && pd.ends.ms() <= 0) { toast(s.t("exp_bad"), true); return }
         if (exp.custom && exp.ms() <= 0) { toast(s.t("exp_bad"), true); expOpen = true; return }
         if (sch.custom && sch.ms() < 60000) { toast(s.t("sched_bad"), true); schOpen = true; return }
+        if (!inR && !inH) { toast(s.t("e_need_where"), true); return }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
         busy = true
         var id: Int? = null
         try {
-            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null) 0 else 1).put("pprof", pprof).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
+            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null) 0 else 1).put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
             if (c != null) b.put("bgm", bgm)
             if (mc != null) b.put("media_kind", mc.kind)
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
@@ -399,6 +400,8 @@ import org.json.JSONObject
                     Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(22.dp), tint = ink())
                 }
             }
+            Row2(s.t("in_rand"), inR, { inR = it })
+            Row2(s.t("in_hups"), inH, { inH = it })
             if (more) {
                 Row2(s.t("pprof"), pprof, { pprof = it })
                 Row2(s.t("ai_see"), aiV, { aiV = it; if (!it) aiC = false }, s.t("ai_see_d"))
