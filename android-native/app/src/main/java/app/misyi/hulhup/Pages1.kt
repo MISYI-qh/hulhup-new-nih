@@ -270,11 +270,11 @@ suspend fun newRecovery() {
                 l == null -> Loader("post")
                 l.isEmpty() -> Empty(Icons.Rounded.Event, s.t("sched_none"))
                 else -> LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) { itemsIndexed(l, key = { _, e -> e.optInt("id") }) { _, e ->
-                    val at = e.optLong("sched_at"); val id = e.optInt("id")
+                    val at = maxOf(e.optLong("sched_at"), e.optLong("unlock_at")); val id = e.optInt("id")
                     Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Event, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
-                            HText(s.t("sched_at").replace("{w}", whenText(at)), 13f, FontWeight.Bold, sub(), modifier = Modifier.weight(1f))
+                            HText(s.t("unlock_at").replace("{w}", whenFull(at)), 13f, FontWeight.Bold, sub(), modifier = Modifier.weight(1f))
                             HText(s.t("sched_in").replace("{t}", leftText((at - System.currentTimeMillis()).coerceAtLeast(60000))), 12.5f, FontWeight.Bold, sub())
                         }
                         HText(e.strN("text") ?: e.optString("desc"), 15f, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))

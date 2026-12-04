@@ -462,6 +462,7 @@ private suspend fun fetchQuote(id: Int): A? {
             if (qMedia.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 8.dp).wrapContentHeight().clipToBounds()) { MediaStrip(qMedia) }
             if (q.kind != "audio" && q.files.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 2.dp)) { PostMediaFile(q) }
             if (q.kind == "audio" && q.files.isNotEmpty() && !q.bgm) Box(Modifier.padding(top = 4.dp)) { FileBar(fileKey(q, 0), q.files[0].optString("url"), q.files[0].optInt("secs")) { Store.countPlay(q) } }
+            LockedParts(q)
             if (q.poll != null) PollView(q)
             if (q.pinned || q.expiresAt > 0) Row { if (q.pinned) PinTag(); ExpiryChip(q) }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {

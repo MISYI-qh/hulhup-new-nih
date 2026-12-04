@@ -162,9 +162,10 @@ import org.json.JSONObject
                             val qr = quoteRef(text)
                             if (qr != null) QuoteCard(qr.id)
                             MediaStrip(postMedia(text, p.media))
+                            LockedParts(p)
                             PollView(p)
                             if (p.files.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { if (p.bgm) BgmBar(p) else AudioBars(p, owner) }
-                            if (p.pinned || p.expiresAt > 0) Row { if (p.pinned) PinTag(); ExpiryChip(p) }
+                            if (p.pinned || p.expiresAt > 0 || p.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (p.pinned) PinTag(); UnlockChip(p); ExpiryChip(p) }
                             Spacer(Modifier.height(10.dp))
                             PostActions(p) { try { focus.requestFocus() } catch (_: Exception) {} }
                             Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(1.dp).background(ink().copy(alpha = .08f)))
@@ -282,7 +283,7 @@ import org.json.JSONObject
     LaunchedEffect(Unit) { if (Store.me != null) try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {} }
     var inR by remember { mutableStateOf(false) }; var inH by remember { mutableStateOf(false) }; var aiV by remember { mutableStateOf(true) }; var aiC by remember { mutableStateOf(true) }
     var mediaOpen by remember { mutableStateOf(false) }; var linkOpen by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
-    var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
+    var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; val lockOff = remember { mutableStateListOf<String>() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { Store.stop() } }
 
     suspend fun add() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c; playing = false; mediaOpen = false }
@@ -305,6 +306,10 @@ import org.json.JSONObject
         if (pd != null && pd.ends.custom && pd.ends.ms() <= 0) { toast(s.t("exp_bad"), true); return }
         if (exp.custom && exp.ms() <= 0) { toast(s.t("exp_bad"), true); expOpen = true; return }
         if (sch.custom && sch.ms() < 60000) { toast(s.t("sched_bad"), true); schOpen = true; return }
+        val lockParts = buildList { if (t.isNotEmpty()) add("text"); if (c != null) add("audio"); if (mc != null || media.isNotEmpty()) add("media"); if (pd != null) add("poll") }
+        val lockSel = lockParts.filter { it !in lockOff }
+        if (sch.custom && lockSel.isEmpty()) { toast(s.t("e_need_lock_part"), true); schOpen = true; return }
+        if (sch.custom && exp.custom && exp.at <= sch.at + 60000) { toast(s.t("e_expiry_before_unlock"), true); expOpen = true; return }
         if (!inR && !inH) { toast(s.t("e_need_where"), true); return }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
         busy = true
@@ -315,8 +320,8 @@ import org.json.JSONObject
             if (mc != null) b.put("media_kind", mc.kind)
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
-            if (exp.custom && exp.ms() > 0) b.put("expires_in", exp.ms())
-            if (sch.custom && sch.ms() > 0) b.put("publish_in", sch.ms())
+            if (exp.custom && exp.ms() > 0) { if (exp.at > 0) b.put("expires_at", exp.at) else b.put("expires_in", exp.ms()) }
+            if (sch.custom && sch.at > 0) { b.put("unlock_at", sch.at); b.put("lock", JSONArray(lockSel)) }
             val j = Api.req("POST", "/posts", b); id = j.optInt("id")
             if (c != null) Api.multi("/posts/$id/audio", c.bytes, mapOf("secs" to "${c.secs}"))
             if (mc != null) Api.multi("/posts/$id/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
@@ -370,8 +375,8 @@ import org.json.JSONObject
             if (mclip != null) Box(Modifier.padding(top = 12.dp)) { MediaPickRow(mclip, prep, slot, { }) { mclip = null } }
             if (mediaOpen && mclip == null && clip == null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(null, prep, slot, { k -> sc.launch { pickMedia(k) } }) { } }
             poll?.let { PollEditor(it) { poll = null } }
-            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true)
-            else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenText(System.currentTimeMillis() + sch.ms())), 12f, FontWeight.Bold, sub()) } }
+            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clip != null) add("audio"); if (mclip != null || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
+            else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenFull(sch.at)), 12f, FontWeight.Bold, sub()) } }
             if (expOpen) ExpiryEditor(exp, { expOpen = false })
             else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)

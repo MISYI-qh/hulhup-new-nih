@@ -186,7 +186,8 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
 }
 
 // ---------- kartu post (daftar Hups, profil) ----------
-@Composable fun PostCard(a: A, scope: Any? = null, onDeleted: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+@Composable fun PostCard(a0: A, scope: Any? = null, onDeleted: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+    val a = rememberUnlocked(a0)
     val s = Store; val sc = rememberCoroutineScope()
     LaunchedEffect(a.id) { s.countView(a) }
     val text = (a.text ?: a.desc).trim()
@@ -202,9 +203,10 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             val qr = quoteRef(text)
             if (qr != null) QuoteCard(qr.id)
             MediaStrip(postMedia(text, a.media))
+            LockedParts(a)
             PollView(a)
             if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a) else AudioBars(a, scope) }
-            if (a.pinned || a.expiresAt > 0) Row { if (a.pinned) PinTag(); ExpiryChip(a) }
+            if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
             Spacer(Modifier.height(4.dp))
             PostActions(a)
         }
