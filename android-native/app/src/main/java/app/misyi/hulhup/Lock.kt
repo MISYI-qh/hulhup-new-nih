@@ -53,7 +53,7 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(a.unlockAt) { while (true) { delay(if (a.unlockAt - System.currentTimeMillis() < 86400000) 1000 else 30000); now = System.currentTimeMillis() } }
     val left = a.unlockAt - now
-    @Composable fun sub() {
+    @Composable fun foot() {
         HText(s.t("unlock_at").replace("{w}", whenFull(a.unlockAt)), 13f, FontWeight.Bold, sub())
         if (left > 0) HText(s.t("lock_left").replace("{t}", leftText(left, true)), 13f, FontWeight.Medium, sub())
     }
@@ -61,17 +61,17 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
         Column(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(16.dp, 26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(64.dp).clip(CircleShape).background(ink()), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(32.dp), tint = bgOf()) }
             HText(if (a.hidden.size > 1) s.t("lock_all") else s.t("lock_${a.hidden[0]}"), 15f, FontWeight.Bold)
-            sub()
+            foot()
         }
         return
     }
     a.hidden.forEachIndexed { i, k ->
         val last = i == a.hidden.size - 1
         if (k == "media") Column(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().height(150.dp).background(soft(), RoundedCornerShape(20.dp)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Icons.Rounded.Lock, null, Modifier.size(28.dp), tint = ink()); HText(s.t("lock_media"), 13.5f, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)); if (last) sub()
+            Icon(Icons.Rounded.Lock, null, Modifier.size(28.dp), tint = ink()); HText(s.t("lock_media"), 13.5f, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)); if (last) foot()
         } else Row(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(16.dp)).padding(14.dp, 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Rounded.Lock, null, Modifier.size(20.dp), tint = ink())
-            Column { HText(s.t("lock_$k"), 14f, FontWeight.Bold); if (last) sub() }
+            Column { HText(s.t("lock_$k"), 14f, FontWeight.Bold); if (last) foot() }
         }
     }
 }
