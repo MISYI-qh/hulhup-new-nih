@@ -1,6 +1,9 @@
 package app.misyi.hulhup
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -114,8 +117,15 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
     Column(Modifier.weight(w)) {
         HText(label, 11.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
         Box {
-            Tap(onTap = { open = true }) { Box(Modifier.fillMaxWidth().height(44.dp).background(bgOf(), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { HText(value, 14f, FontWeight.Bold, maxLines = 1) } }
-            DropdownMenu(open, { open = false }, Modifier.heightIn(max = 280.dp)) { for ((k, l) in items) DropdownMenuItem({ HText(l, 14f) }, { open = false; onPick(k) }) }
+            Tap(onTap = { open = true }) {
+                Row(Modifier.fillMaxWidth().height(46.dp).background(bgOf(), RoundedCornerShape(14.dp)).border(1.6.dp, ink(), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    HText(value, 14.5f, FontWeight.Bold, maxLines = 1); Spacer(Modifier.width(4.dp)); Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = ink())
+                }
+            }
+            DropdownMenu(open, { open = false }, Modifier.heightIn(max = 280.dp)) {
+                for ((k, l) in items) { val sel = l == value
+                    DropdownMenuItem({ HText(l, 14.5f, if (sel) FontWeight.ExtraBold else FontWeight.Normal, if (sel) bgOf() else ink()) }, { open = false; onPick(k) }, Modifier.background(if (sel) ink() else Color.Transparent)) }
+            }
         }
     }
 }

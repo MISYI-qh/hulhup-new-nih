@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -225,9 +227,9 @@ fun whenText(at: Long): String = java.text.SimpleDateFormat("EEE, d MMM HH:mm", 
         SegRow(listOf("0" to s.t("${k}_normal"), "1" to s.t("${k}_custom")), if (d.custom) "1" else "0") { d.custom = it == "1"; if (d.custom && d.at == 0L) d.at = roundMin(System.currentTimeMillis() + if (sched) 3600000L else 86400000L) }
         HText(if (d.custom) s.t(if (sched) "lock_d" else "exp_custom_d") else s.t("${k}_normal_d"), 12.5f, color = sub(), modifier = Modifier.padding(top = 10.dp), lh = 17f)
         if (d.custom) {
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 for ((l, ms) in listOf("1 jam" to 3600000L, "6 jam" to 21600000L, "1 hari" to 86400000L, "3 hari" to 259200000L, "7 hari" to 604800000L))
-                    Tap(onTap = { d.at = roundMin(System.currentTimeMillis() + ms) }) { Box(Modifier.background(bgOf(), RoundedCornerShape(17.dp)).border(1.4.dp, ink().copy(alpha = .07f), RoundedCornerShape(17.dp)).padding(10.dp, 8.dp)) { HText("+ $l", 12.5f, FontWeight.Bold, sub()) } }
+                    Tap(onTap = { d.at = roundMin(System.currentTimeMillis() + ms) }) { Box(Modifier.background(bgOf(), RoundedCornerShape(17.dp)).border(1.4.dp, ink().copy(alpha = .07f), RoundedCornerShape(17.dp)).padding(10.dp, 8.dp)) { HText("+ $l", 12.5f, FontWeight.Bold, sub(), maxLines = 1) } }
             }
             HText(s.t(if (sched) "lock_open_at" else "exp_at"), 12.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             DateTimePick(d.at) { d.at = it }
