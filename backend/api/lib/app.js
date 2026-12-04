@@ -168,20 +168,31 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
+const AUD_SQL = `select a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
-function av(a) {
+const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
+const LOCK_PARTS = ['text', 'audio', 'media', 'poll'];
+/** Bagian post yang masih digembok (kosong bila tidak ada gembok atau sudah terbuka). */
+function lockedOf(a, t = now()) {
+  const u = Number(a.unlock_at || 0);
+  if (!u || u <= t) return [];
+  return String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x));
+}
+function avx(a, reveal) {
   const na = a.n_audio ?? 1;
-  const files = Array.from({ length: na }, (_, i) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0 }));
+  const lk = reveal ? [] : lockedOf(a), isMedia = a.kind === 'image' || a.kind === 'video';
+  const hideFiles = lk.includes(isMedia ? 'media' : 'audio'), hideText = lk.includes('text'), hideMedia = lk.includes('media');
+  const files = hideFiles ? [] : Array.from({ length: na }, (_, i) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0 }));
   return {
-    id: Number(a.id), kind: a.kind || 'audio', ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: a.descr, secs: a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
+    unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
+    id: Number(a.id), kind: a.kind || 'audio', ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
     created: Number(a.created), likes: a.likes, plays: a.plays || 0, views: a.views || 0, liked: a.liked, owner: a.ou, owner_name: a.oname,
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
-    long: Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
+    long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    bgm: a.bgm === true, bgm_idx: a.bgm_idx || 0, text: a.btext ?? null,
-    media: Array.isArray(a.media) ? a.media : [],
+    bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
+    media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
   };
 }
@@ -197,6 +208,7 @@ async function addPolls(items, me) {
   const voters = await many('select post_id, count(distinct user_id)::int n from poll_votes where post_id = any($1::bigint[]) group by post_id', [pids]);
   for (const p of items) {
     const pl = ps.find((x) => Number(x.post_id) === p.id); if (!pl) continue;
+    if ((p.hidden || []).includes('poll')) continue;
     const my = mine.filter((r) => Number(r.post_id) === p.id).map((r) => Number(r.opt_id));
     const endsAt = Number(pl.ends_at || 0), ended = endsAt > 0 && endsAt <= now();
     const reveal = ended || pl.show_first || my.length > 0 || (!!me && p.owner === me.username);
@@ -422,7 +434,7 @@ route('GET', /^\/search$/, async (c) => {
   if (c.query.m === '1' && !(c.me && await PH.accessOf(c.me.id))) { for (let i = users.length - 1; i >= 0; i--) if (users[i].username === PH.PH_USER) users.splice(i, 1); }
   const vid = c.me ? Number(c.me.id) : 0;
   const pc = terms.map((_, i) => `(lower(a.descr) like $${i + 2} or lower(coalesce(a.body,'')) like $${i + 2} or lower(u.username) like $${i + 2} or lower(u.name) like $${i + 2} or lower(a.mentions) like $${i + 2} or exists(select 1 from comments cm where cm.post_id=a.id and not cm.pending and lower(cm.body) like $${i + 2}))`).join(' and ');
-  const rows = await many(`${AUD_SQL} where not a.hidden and not a.pending and u.status='active' and ${pc} order by a.id desc limit 120`, [vid, ...terms.map((x) => '%' + esc(x) + '%')]);
+  const rows = await many(`${AUD_SQL} where not a.hidden and not a.pending and u.status='active' and not (coalesce(a.unlock_at,0) > ${now()} and a.lock_parts like '%text%') and ${pc} order by a.id desc limit 120`, [vid, ...terms.map((x) => '%' + esc(x) + '%')]);
   const audios = [];
   for (const a of rows) {
     if (await canOpen({ id: a.id, owner: a.owner, rand: a.rand, hidden: false, pending: false, ostatus: 'active', pvis: a.opvis }, vid)) audios.push(av(a));
@@ -724,6 +736,7 @@ route('POST', /^\/audios$/, async (c) => {
 route('GET', /^\/audios\/(\d+)\/file$/, async (c, m) => {
   const a = await accessRow(m[1]);
   if (!a || !(await canOpen(a, c.me ? Number(c.me.id) : 0))) throw new ApiErr('not_found', 404);
+  if (lockedOf(a).includes(a.kind === 'image' || a.kind === 'video' ? 'media' : 'audio')) throw new ApiErr('locked', 423);
   const i = parseInt(c.query.i, 10) || 0;
   let f = a;
   if (i > 0) {
@@ -996,7 +1009,7 @@ async function blobsOf(postWhere, commentWhere, params) {
 }
 
 async function accessRow(id) {
-  return one(`select a.id, a.owner, a.rand, a.hidden, a.pending, a.expires_at, a.in_hups, a.in_rand, a.store, a.blob_key, a.mime, u.pvis, u.status ostatus from audios a join users u on u.id=a.owner where a.id=$1`, [id]);
+  return one(`select a.id, a.owner, a.rand, a.hidden, a.pending, a.expires_at, a.in_hups, a.in_rand, a.store, a.blob_key, a.mime, a.kind, a.unlock_at, a.lock_parts, u.pvis, u.status ostatus from audios a join users u on u.id=a.owner where a.id=$1`, [id]);
 }
 /** Boleh membuka post: pemilik, atau pemirsa yang masuk audiens post / profil pemilik, atau yang sudah menyorot/menyimpan. */
 async function canOpen(a, vid) {
@@ -1088,6 +1101,17 @@ async function sweep(force = false) {
       if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(ddouqReply(ou, Number(d.id), null, text)); }
     } catch {}
   }
+  const opened = await many('select id, owner, body, body_key, media from audios where not unlock_done and not pending and unlock_at is not null and unlock_at <= $1 limit 50', [t]);
+  for (const d of opened) {
+    if (!(await one('update audios set unlock_done=true where id=$1 and not unlock_done returning id', [d.id]))) continue;
+    try {
+      await mentionNotify(Number(d.id), Number(d.owner));
+      if (Array.isArray(d.media) && d.media.length) await PH.later(PH.watchPost(Number(d.id)));
+      const ou = await one('select * from users where id=$1', [d.owner]);
+      const text = await readText(d.body, d.body_key);
+      if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(ddouqReply(ou, Number(d.id), null, text)); }
+    } catch {}
+  }
   const dead = await many('select id, owner, descr from audios where expires_at is not null and expires_at <= $1 limit 50', [t]);
   for (const d of dead) {
     const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [d.id]);
@@ -1110,14 +1134,31 @@ route('POST', /^\/posts$/, async (c) => {
   if (n !== 0 && n !== 1) throw new ApiErr('need_audio');
   const media = okMedia(b.media);
   const poll = okPoll(b.poll);
-  let wait = 0; // jadwal tayang: post disembunyikan sampai waktunya; masa aktif dan voting dihitung sejak tayang
-  if (b.publish_in !== undefined && b.publish_in !== null && b.publish_in !== 0 && b.publish_in !== '') {
-    wait = Number(b.publish_in);
-    if (!Number.isFinite(wait) || wait < 60000 || wait > 31536000000) throw new ApiErr('bad_request');
+  // Gembok waktu: post langsung tampil, bagian terpilih tersembunyi sampai unlock_at (waktu absolut, ms).
+  let unlockAt = 0;
+  if (b.unlock_at !== undefined && b.unlock_at !== null && b.unlock_at !== 0 && b.unlock_at !== '') {
+    unlockAt = Number(b.unlock_at);
+    if (!Number.isFinite(unlockAt) || unlockAt < now() + 30000 || unlockAt > now() + 315360000000) throw new ApiErr('bad_unlock');
+  } else if (b.publish_in !== undefined && b.publish_in !== null && b.publish_in !== 0 && b.publish_in !== '') { // klien lama: jadwal tayang = semua digembok
+    const w = Number(b.publish_in);
+    if (!Number.isFinite(w) || w < 60000 || w > 31536000000) throw new ApiErr('bad_request');
+    unlockAt = now() + w;
   }
-  const schedAt = wait ? now() + wait : null;
-  const expAt0 = okExpiry(b.expires_in), expAt = expAt0 && wait ? expAt0 + wait : expAt0;
-  if (poll && poll.ends && wait) poll.ends += wait;
+  const wait = unlockAt ? unlockAt - now() : 0;
+  const has = { text: text.length > 0, audio: n === 1 && !(b.media_kind === 'image' || b.media_kind === 'video'), media: media.length > 0 || (n === 1 && (b.media_kind === 'image' || b.media_kind === 'video')), poll: !!poll };
+  let lockParts = [];
+  if (unlockAt) {
+    const want = Array.isArray(b.lock) ? b.lock.map(String) : (b.publish_in !== undefined && b.unlock_at === undefined ? LOCK_PARTS : LOCK_PARTS);
+    lockParts = LOCK_PARTS.filter((k) => want.includes(k) && has[k]);
+    if (!lockParts.length) throw new ApiErr('need_lock_part');
+  }
+  let expAt = null;
+  if (b.expires_at !== undefined && b.expires_at !== null && b.expires_at !== 0 && b.expires_at !== '') {
+    expAt = Number(b.expires_at);
+    if (!Number.isFinite(expAt) || expAt < now() + 60000 || expAt > now() + 315360000000) throw new ApiErr('bad_expiry');
+  } else { const e0 = okExpiry(b.expires_in); expAt = e0 && wait ? e0 + wait : e0; }
+  if (expAt && unlockAt && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
+  if (poll && poll.ends && wait && lockParts.includes('poll')) poll.ends += wait;
   if (n === 0 && !text && !media.length && !poll) throw new ApiErr('empty');
   const mk = n === 1 && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
   if (mk && !(await slotInfo()).open) throw new ApiErr('media_slot_taken', 409);
@@ -1138,11 +1179,11 @@ route('POST', /^\/posts$/, async (c) => {
   try {
     id = await tx(async (t) => {
       const r = await t.query(`insert into audios(owner, descr, secs, rand, pprof, created, body, body_key, body_len, in_rand, in_hups, n_audio, pending, bgm, mentions, bgm_idx, media) values ($1,$2,0,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb) returning id`,
-        [u.id, cutPreview(text), rnd, b.pprof !== false, schedAt || now(), body, key, text.length, inRand, inHups, n, n > 0 || !!schedAt, bgm, mentions.join(','), bgmIdx, JSON.stringify(media)]);
-      for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0 || schedAt)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
+        [u.id, cutPreview(text), rnd, b.pprof !== false, now(), body, key, text.length, inRand, inHups, n, n > 0, bgm, mentions.join(','), bgmIdx, JSON.stringify(media)]);
+      for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
       const pid = Number(r.rows[0].id);
       if (expAt) await t.query('update audios set expires_at=$2 where id=$1', [pid, expAt]);
-      if (schedAt) await t.query('update audios set sched_at=$2 where id=$1', [pid, schedAt]);
+      if (unlockAt) await t.query('update audios set unlock_at=$2, lock_parts=$3, unlock_done=false where id=$1', [pid, unlockAt, lockParts.join(',')]);
       if (poll) {
         await t.query('insert into polls(post_id, title, max_pick, show_first, ends_at, allow_change) values ($1,$2,$3,$4,$5,$6)', [pid, poll.title, poll.max, poll.show_first, poll.ends, poll.allow_change]);
         for (let i = 0; i < poll.opts.length; i++) await t.query('insert into poll_opts(post_id, pos, label) values ($1,$2,$3)', [pid, i, poll.opts[i]]);
@@ -1150,22 +1191,22 @@ route('POST', /^\/posts$/, async (c) => {
       return pid;
     });
   } catch (e) { if (key) await delAudio('mongo', key); throw e; }
-  if (n === 0 && !schedAt) await mentionNotify(id, u.id);
+  if (n === 0 && !unlockAt) await mentionNotify(id, u.id);
   if (mk) {
     const got = await one('update media_slot set started=$1, owner=$2, post=$3 where id=1 and (started=0 or $1 - started >= $4) returning id', [now(), u.id, id, MEDIA_WINDOW]);
     if (!got) { await q('delete from audios where id=$1', [id]); throw new ApiErr('media_slot_taken', 409); }
     await q('update audios set kind=$2 where id=$1', [id, mk]);
   }
   if (b.ai_comment === false || b.ai_view === false) await q('update audios set ai_comment=$2, ai_view=$3 where id=$1', [id, b.ai_comment !== false, b.ai_view !== false]);
-  if (media.length && !schedAt) await PH.later(PH.watchPost(id));
-  if (!schedAt && b.ai_comment !== false && PH_TAG.test(text) && await PH.accessOf(u.id)) { await q('update audios set ptag=true where id=$1', [id]); await PH.later(ddouqReply(u, id, null, text)); }
+  if (media.length && !unlockAt) await PH.later(PH.watchPost(id));
+  if (!unlockAt && b.ai_comment !== false && PH_TAG.test(text) && await PH.accessOf(u.id)) { await q('update audios set ptag=true where id=$1', [id]); await PH.later(ddouqReply(u, id, null, text)); }
   return { ok: true, id };
 });
 
 route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const u = c.need();
   await hit(`pa:${u.id}`, 150, 3600);
-  const a = await one('select id, owner, n_audio, store, kind, sched_at from audios where id=$1', [m[1]]);
+  const a = await one('select id, owner, n_audio, store, kind, sched_at, unlock_done from audios where id=$1', [m[1]]);
   if (!a || Number(a.owner) !== Number(u.id)) throw new ApiErr('not_found', 404);
   const have = (a.store ? 1 : 0) + Number((await one('select count(*)::int n from post_audios where post_id=$1', [a.id])).n);
   if (have >= a.n_audio) throw new ApiErr('bad_request');
@@ -1185,7 +1226,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
     else await q('insert into post_audios(post_id, idx, store, blob_key, mime, secs) values ($1,$2,$3,$4,$5,$6)', [a.id, have, store, key, mime, secs]);
     if (have + 1 >= a.n_audio && !a.sched_at) await q('update audios set pending=false where id=$1', [a.id]);
   } catch (e) { await delAudio(store, key); throw e; }
-  if (have + 1 >= a.n_audio && !a.sched_at) { await mentionNotify(a.id, u.id); await PH.later(PH.watchPost(Number(a.id))); }
+  if (have + 1 >= a.n_audio && !a.sched_at && a.unlock_done !== false) { await mentionNotify(a.id, u.id); await PH.later(PH.watchPost(Number(a.id))); }
   return { ok: true, done: have + 1 >= a.n_audio };
 });
 
@@ -1197,13 +1238,14 @@ route('GET', /^\/posts\/(\d+)$/, async (c, m) => {
   const p = (await addTo([av(row)], c.me))[0];
   const ex = await many('select idx, secs from post_audios where post_id=$1 order by idx', [m[1]]);
   for (const e of ex) if (p.files[e.idx]) p.files[e.idx].secs = e.secs;
-  return { post: p, text: await readText(full.body, full.body_key) };
+  return { post: p, text: lockedOf(row).includes('text') ? '' : await readText(full.body, full.body_key) };
 });
 
 route('POST', /^\/posts\/(\d+)\/vote$/, async (c, m) => {
   const u = c.need();
   await hit(`vote:${u.id}`, 60, 60);
-  await openPost(m[1], c);
+  const acc = await openPost(m[1], c);
+  if (lockedOf(acc).includes('poll')) throw new ApiErr('locked', 423);
   const pl = await one('select max_pick, ends_at, allow_change from polls where post_id=$1', [m[1]]);
   if (!pl) throw new ApiErr('not_found', 404);
   if (Number(pl.ends_at || 0) > 0 && Number(pl.ends_at) <= now()) throw new ApiErr('poll_ended', 400);
@@ -1283,12 +1325,14 @@ route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {
 
 route('GET', /^\/me\/scheduled$/, async (c) => {
   const u = c.need();
-  const rows = await many(`${AUD_SQL} where a.owner=$1 and a.pending and a.sched_at is not null order by a.sched_at asc limit 100`, [u.id]);
-  return { items: await addTo(rows.map(av), c.me) };
+  const rows = await many(`${AUD_SQL} where a.owner=$1 and ((a.pending and a.sched_at is not null) or a.unlock_at > $2) order by coalesce(a.unlock_at, a.sched_at) asc limit 100`, [u.id, now()]);
+  return { items: await addTo(rows.map((r) => avx(r, true)), c.me) }; // pemilik tetap bisa melihat isi post yang digembok
 });
 
 route('POST', /^\/posts\/(\d+)\/publish-now$/, async (c, m) => {
   const u = c.need();
+  const g = await one('select id, unlock_at from audios where id=$1 and owner=$2 and unlock_at > $3', [m[1], u.id, now()]);
+  if (g) { await q('update audios set unlock_at=$2 where id=$1', [g.id, now() - 1]); await sweep(true); return { ok: true }; }
   const a = await one('select id, sched_at, expires_at from audios where id=$1 and owner=$2 and pending and sched_at is not null', [m[1], u.id]);
   if (!a) throw new ApiErr('not_found', 404);
   const t = now(), delta = Number(a.sched_at) - t;
@@ -1637,8 +1681,9 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
   let ph = null, cid = 0;
   try {
     ph = await PH.ddouqUser(); if (!ph || Number(u.id) === Number(ph.id)) return;
-    const post = await one(`select a.id, a.rand, a.body, a.body_key, a.descr, o.username ou from audios a join users o on o.id=a.owner where a.id=$1`, [postId]);
+    const post = await one(`select a.id, a.rand, a.body, a.body_key, a.descr, a.unlock_at, a.lock_parts, o.username ou from audios a join users o on o.id=a.owner where a.id=$1`, [postId]);
     if (!post) return;
+    if (lockedOf(post).length) { post.body = null; post.body_key = null; post.descr = ''; } // isi yang digembok tidak boleh dibaca AI
     const clean = String(text).replace(/@(?:ddouq|ddouq)(?![a-z0-9_])/ig, '').trim() || 'halo';
     // balasan langsung muncul sebagai komentar "sedang mikir/mencari" (animasi), lalu diisi saat jawaban jadi
     cid = Number((await one(`insert into comments(post_id, owner, parent, body, body_len, pending, n_audio, created, ph_state) values ($1,$2,$3,'',0,false,0,$4,'run:mikir') returning id`, [postId, ph.id, parentId, now()])).id);

@@ -34,7 +34,7 @@ const like = (s) => '%' + String(s).toLowerCase().replace(/[\\%_]/g, (m) => '\\'
 export const isPub = (rand) => String(rand || 'public').split(',').includes('public');
 const day = (ms) => new Date(Number(ms)).toISOString().slice(0, 10);
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const PUB = `a.ai_view and a.rand ~ '(^|,)public(,|$)' and not a.hidden and not a.pending and u.status='active' and u.pvis='public'`;
+const PUB = `a.ai_view and a.rand ~ '(^|,)public(,|$)' and not a.hidden and not a.pending and coalesce(a.unlock_at,0) <= (extract(epoch from now())*1000)::bigint and u.status='active' and u.pvis='public'`;
 
 /** Isi lengkap sebuah post (teks panjang tersimpan di penyimpanan terpisah). */
 export async function bodyOf(row) {
@@ -106,7 +106,7 @@ export async function pantau(jenis) {
   }
   if (j === 'komentar_baru') {
     const since = Date.now() - 36 * 3600e3;
-    const rows = await many(`select c.body, c.post_id, cu.username cuser, pu.username puser from comments c join audios a on a.id=c.post_id join users cu on cu.id=c.owner join users pu on pu.id=a.owner where a.rand ~ '(^|,)public(,|$)' and not a.hidden and not a.pending and pu.status='active' and pu.pvis='public' and cu.status='active' and cu.pvis='public' and not c.pending and c.ph_state='' and c.created > $1 order by c.id desc limit 18`, [since]);
+    const rows = await many(`select c.body, c.post_id, cu.username cuser, pu.username puser from comments c join audios a on a.id=c.post_id join users cu on cu.id=c.owner join users pu on pu.id=a.owner where a.rand ~ '(^|,)public(,|$)' and not a.hidden and not a.pending and coalesce(a.unlock_at,0) <= (extract(epoch from now())*1000)::bigint and pu.status='active' and pu.pvis='public' and cu.status='active' and cu.pvis='public' and not c.pending and c.ph_state='' and c.created > $1 order by c.id desc limit 18`, [since]);
     return { hasil: rows.map((r) => ({ oleh: `@${r.cuser}`, di_post_milik: `@${r.puser}`, url: postUrl(r.post_id), komentar: clip(r.body, 200) })) };
   }
   if (j === 'disematkan') {

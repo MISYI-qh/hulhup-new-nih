@@ -509,30 +509,53 @@ test('voting, masa aktif, dan pin admin', async () => {
   assert.ok(ns.includes('expired'));
 });
 
-test('jadwal tayang: tersembunyi sampai waktunya, lalu muncul', async () => {
+test('gembok waktu: tampil langsung, isi tersembunyi sampai waktunya', async () => {
   const { q } = await import('../lib/db.js');
   const a = await reg('jdwa'), b = await reg('jdwb');
-  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'cepat', publish_in: 1000 } })).status ?? 400, 400); // minimal 1 menit
-  const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'nanti ya jadwalku', publish_in: 3600000, expires_in: 7200000 } });
+  const body = (x) => ({ in_rand: true, in_hups: true, ...x });
+  assert.equal((await call('POST', '/posts', { token: a, body: body({ text: 'cepat', publish_in: 1000 }) })).status ?? 400, 400); // minimal 1 menit
+  assert.equal((await call('POST', '/posts', { token: a, body: body({ text: 'cepat', unlock_at: Date.now() + 1000 }) })).error, 'bad_unlock');
+  const t1 = Date.now() + 3600000;
+  assert.equal((await call('POST', '/posts', { token: a, body: body({ text: 'x', unlock_at: t1, expires_at: t1 - 1000 }) })).error, 'expiry_before_unlock');
+  assert.equal((await call('POST', '/posts', { token: a, body: body({ text: 'x', unlock_at: t1, lock: ['audio'] }) })).error, 'need_lock_part'); // tidak ada audio untuk digembok
+  const p = await call('POST', '/posts', { token: a, body: body({ text: 'rahasia dulu ya', unlock_at: t1, expires_at: t1 + 7200000 }) });
   assert.ok(p.id);
-  const feed = async (t) => (await call('GET', '/hups?f=public', { token: t })).items.map((x) => x.id);
-  assert.ok(!(await feed(b)).includes(p.id));
-  assert.equal((await call('GET', `/u/jdwa`, { token: b })).audios ?? 0, 0);
+  const feed = async (t) => (await call('GET', '/hups?f=public', { token: t })).items;
+  const it = (await feed(b)).find((x) => x.id === p.id);
+  assert.ok(it, 'tampil langsung di Hups');
+  assert.equal(it.desc, ''); assert.equal(it.text, null); assert.deepEqual(it.hidden, ['text']); assert.equal(it.unlock_at, t1);
+  const one = await call('GET', `/posts/${p.id}`, { token: b });
+  assert.equal(one.text, ''); assert.equal(one.post.desc, '');
+  assert.equal(((await call('GET', '/search?q=rahasia', { token: b })).audios || []).length, 0);
   const sc = (await call('GET', '/me/scheduled', { token: a })).items;
-  assert.equal(sc.length, 1); assert.ok(sc[0].sched_at > Date.now());
+  assert.equal(sc.length, 1); assert.equal(sc[0].desc, 'rahasia dulu ya'); // pemilik tetap bisa melihat isinya di daftar terjadwal
   assert.equal((await call('GET', '/me/scheduled', { token: b })).items.length, 0);
-  // belum waktunya: sweep tidak menayangkan
-  await call('GET', '/cron/sweep');
-  assert.ok(!(await feed(b)).includes(p.id));
   // waktunya tiba
-  await q('update audios set sched_at=$2 where id=$1', [p.id, Date.now() - 1]);
+  await q('update audios set unlock_at=$2 where id=$1', [p.id, Date.now() - 1]);
   await call('GET', '/cron/sweep');
-  assert.ok((await feed(b)).includes(p.id));
+  const it2 = (await feed(b)).find((x) => x.id === p.id);
+  assert.equal(it2.desc, 'rahasia dulu ya'); assert.deepEqual(it2.hidden, []); assert.ok(it2.unlock_at > 0);
   assert.equal((await call('GET', '/me/scheduled', { token: a })).items.length, 0);
-  // tayang sekarang
-  const p2 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'tayang sekarang', publish_in: 3600000 } });
+  // buka sekarang
+  const p2 = await call('POST', '/posts', { token: a, body: body({ text: 'buka cepat', unlock_at: Date.now() + 3600000 }) });
+  assert.deepEqual((await feed(b)).find((x) => x.id === p2.id).hidden, ['text']);
   await call('POST', `/posts/${p2.id}/publish-now`, { token: a });
-  assert.ok((await feed(b)).includes(p2.id));
+  assert.equal((await feed(b)).find((x) => x.id === p2.id).desc, 'buka cepat');
+});
+
+test('gembok per bagian: teks, audio, voting', async () => {
+  const a = await reg('lckpa'), b = await reg('lckpb');
+  const t1 = Date.now() + 3600000;
+  const r = await mkpost(a, 'teks terbuka', { unlock_at: t1, lock: ['audio'], poll: { title: 'pilih', options: ['a', 'b'] } });
+  assert.ok(r.id, JSON.stringify(r));
+  const it = (await call('GET', '/hups?f=public', { token: b })).items.find((x) => x.id === r.id);
+  assert.equal(it.desc, 'teks terbuka'); assert.deepEqual(it.hidden, ['audio']); assert.equal(it.files.length, 0); assert.equal(it.url, '');
+  const f = await call('GET', `/audios/${r.id}/file`, { token: b });
+  assert.equal(f.error, 'locked');
+  const r2 = await mkpost(a, 'semua', { unlock_at: t1, lock: ['text', 'audio', 'poll'], poll: { title: 'pilih', options: ['a', 'b'] } });
+  const it2 = (await call('GET', '/hups?f=public', { token: b })).items.find((x) => x.id === r2.id);
+  assert.deepEqual(it2.hidden, ['text', 'audio', 'poll']); assert.ok(!it2.poll);
+  assert.equal((await call('POST', `/posts/${r2.id}/vote`, { token: b, body: { options: [1] } })).error, 'locked');
 });
 
 test('post wajib pilih Acak atau Hups; default mati', async () => {

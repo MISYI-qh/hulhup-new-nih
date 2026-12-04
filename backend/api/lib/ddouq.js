@@ -79,8 +79,8 @@ async function mediaGet(u, allowId = 0) {
     const k = mkey(u);
     if (k.startsWith('p:')) { // jangan bocorkan media post privat di luar thread tempat ddouq di-tag
       const id = Number(k.slice(2));
-      const a = await one('select a.rand, a.ai_view, a.hidden, a.pending, x.status, x.pvis from audios a join users x on x.id=a.owner where a.id=$1', [id]);
-      if (!a || a.hidden || a.pending || a.status !== 'active' || !((T.isPub(a.rand) && a.pvis === 'public' && a.ai_view) || id === Number(allowId))) return null;
+      const a = await one('select a.rand, a.ai_view, a.hidden, a.pending, a.unlock_at, x.status, x.pvis from audios a join users x on x.id=a.owner where a.id=$1', [id]);
+      if (!a || a.hidden || a.pending || Number(a.unlock_at || 0) > Date.now() || a.status !== 'active' || !((T.isPub(a.rand) && a.pvis === 'public' && a.ai_view) || id === Number(allowId))) return null;
     }
     const r = await one('select descr from ddouq_media where ref=$1', [k]); return r?.descr || null;
   } catch { return null; }
@@ -179,7 +179,7 @@ export const isBad = (t) => BAD.test(String(t || ''));
 let vibeAt = 0, vibeTxt = '';
 async function styleSample() {
   if (Date.now() - vibeAt < 1800000) return vibeTxt; vibeAt = Date.now();
-  const rows = await many(`select a.descr from audios a join users u on u.id=a.owner where a.rand ~ '(^|,)public(,|$)' and not a.hidden and not a.pending and u.status='active' and u.pvis='public' and length(a.descr) between 8 and 160 order by a.created desc limit 40`);
+  const rows = await many(`select a.descr from audios a join users u on u.id=a.owner where a.rand ~ '(^|,)public(,|$)' and not a.hidden and not a.pending and coalesce(a.unlock_at,0) <= (extract(epoch from now())*1000)::bigint and u.status='active' and u.pvis='public' and length(a.descr) between 8 and 160 order by a.created desc limit 40`);
   const seen = new Set(); const out = [];
   for (const r of rows) { const t = String(r.descr).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(); if (t.length < 8 || seen.has(t)) continue; seen.add(t); out.push('- ' + t); if (out.length >= 14) break; }
   return (vibeTxt = out.join('\n'));
@@ -529,7 +529,7 @@ export async function buildContext(text, thread = null) {
     const u = await one(`select id, username, name, bio, pvis, status from users where username=$1`, [nm]);
     if (!u || u.status !== 'active') continue;
     if (u.pvis !== 'public') { out.push(`[akun privat @${nm}: kamu tidak boleh membahas isinya]`); continue; }
-    const rows = await many(`${POST_Q} where a.owner=$1 and not a.hidden and not a.pending order by a.id desc limit 12`, [u.id]);
+    const rows = await many(`${POST_Q} where a.owner=$1 and not a.hidden and not a.pending and coalesce(a.unlock_at,0) <= (extract(epoch from now())*1000)::bigint order by a.id desc limit 12`, [u.id]);
     const pub = []; for (const r of rows) { if (T.isPub(r.rand) && r.ai_view && pub.length < 3) pub.push(T.clip(await T.bodyOf(r), 200)); }
     out.push(`[akun publik @${nm}] nama: ${u.name}; bio: ${T.clip(u.bio, 200)}${pub.length ? '; post publik terbaru: ' + pub.map((x) => `"${x}"`).join(' | ') : ''}`);
   }

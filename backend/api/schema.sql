@@ -395,3 +395,9 @@ CREATE TABLE IF NOT EXISTS ddouq_pmem (
   updated BIGINT NOT NULL DEFAULT 0
 );
 
+
+-- Gembok waktu: post tampil langsung, bagian terpilih disembunyikan sampai unlock_at
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS unlock_at BIGINT;
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS lock_parts TEXT;
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS unlock_done BOOLEAN NOT NULL DEFAULT true;
+CREATE INDEX IF NOT EXISTS audios_unlock ON audios(unlock_at) WHERE NOT unlock_done;
