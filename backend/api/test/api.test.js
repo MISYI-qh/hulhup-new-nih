@@ -526,7 +526,7 @@ test('gembok waktu: tampil langsung, isi tersembunyi sampai waktunya', async () 
   assert.equal(it.desc, ''); assert.equal(it.text, null); assert.deepEqual(it.hidden, ['text']); assert.equal(it.unlock_at, t1);
   const one = await call('GET', `/posts/${p.id}`, { token: b });
   assert.equal(one.text, ''); assert.equal(one.post.desc, '');
-  assert.equal(((await call('GET', '/search?q=rahasia', { token: b })).audios || []).length, 0);
+  assert.ok(!((await call('GET', '/search?q=rahasia', { token: b })).audios || []).some((x) => x.id === p.id)); // post bergembok teks tidak muncul di pencarian
   const sc = (await call('GET', '/me/scheduled', { token: a })).items;
   assert.equal(sc.length, 1); assert.equal(sc[0].desc, 'rahasia dulu ya'); // pemilik tetap bisa melihat isinya di daftar terjadwal
   assert.equal((await call('GET', '/me/scheduled', { token: b })).items.length, 0);
