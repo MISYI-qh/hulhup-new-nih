@@ -1,4 +1,5 @@
 'use client';
+import { LockedParts, useUnlock } from './lock';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AnimMark from './AnimMark';
@@ -38,7 +39,7 @@ export function SpeedRow() {
 }
 
 export function PopupBody({ a, close }: { a: A; close: () => void }) {
-  const s = useStore(); const n = useNav(); const on = s.playing === a.id;
+  const s = useStore(); const n = useNav(); useUnlock(a); const on = s.playing === a.id;
   const total = Math.max(1, s.dur > 0 ? s.dur : a.secs * 1000);
   const off = s.isOffline(a.id), q = quoteRef(a.desc), url = q ? null : firstUrl(a.desc);
   const open = (p: string) => { close(); n.push(p); };
@@ -52,6 +53,7 @@ export function PopupBody({ a, close }: { a: A; close: () => void }) {
     {a.desc.trim() ? <div style={{ paddingTop: a.pprof ? 12 : 0, cursor: 'pointer' }} onClick={() => open(`/p/${postCode(a.id)}`)}>
       <MentionText text={a.desc.trim()} hideQuote ptag={a.ptag} clamp={6} style={{ fontSize: 15.5, lineHeight: 1.45 }} />{a.long ? <span className="more">…{s.t('read_more')}</span> : null}</div> : null}
     <PostMedia text={a.desc} media={a.media} />
+    <LockedParts a={a} />
     <div style={{ height: a.pprof || a.desc.trim() ? 14 : 4 }} />
     {a.url ? <div className="row2" style={{ background: 'var(--soft)', borderRadius: 26, padding: '8px 6px 8px 8px' }}>
       <button className={`tap pbtn2${on ? ' on' : ''}`} style={{ width: 44, height: 44, borderRadius: on ? 13 : 22 }} aria-label={on ? 'Jeda' : 'Putar'} onClick={() => s.play(a).catch(() => toast(s.t('e_server'), { bad: true }))}><Icon n={on ? 'pause_rounded' : 'play_arrow_rounded'} size={26} /></button>

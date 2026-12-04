@@ -1,4 +1,5 @@
 'use client';
+import { DateTimePick, fmtFull } from './dtpick';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Api, store, useStore, type A, type Poll } from '@/lib/store';
@@ -113,10 +114,10 @@ export function PollEditor({ v, set, onClose }: { v: PollDraft; set: (p: PollDra
 }
 
 /* ───────── pemilih masa aktif ───────── */
-export type ExpDraft = { custom: boolean; n: string; unit: 'min' | 'hour' | 'day' };
+export type ExpDraft = { custom: boolean; n: string; unit: 'min' | 'hour' | 'day'; at?: number };
 export const newExp = (): ExpDraft => ({ custom: false, n: '1', unit: 'day' });
 export const UNIT_MS = { min: 60000, hour: 3600000, day: 86400000 } as const;
-export function expMs(e: ExpDraft): number | null { if (!e.custom) return null; const n = Number(e.n.replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * UNIT_MS[e.unit]) : 0; }
+export function expMs(e: ExpDraft): number | null { if (!e.custom) return null; if (e.at != null) return Math.max(0, e.at - Date.now()); const n = Number(e.n.replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * UNIT_MS[e.unit]) : 0; }
 const PRESETS: [string, ExpDraft['unit'], string][] = [['1', 'hour', '1 jam'], ['6', 'hour', '6 jam'], ['1', 'day', '1 hari'], ['3', 'day', '3 hari'], ['7', 'day', '7 hari']];
 function DurPick({ v, set }: { v: ExpDraft; set: (e: ExpDraft) => void }) {
   const s = useStore(); const ms = expMs(v);
@@ -131,16 +132,24 @@ function DurPick({ v, set }: { v: ExpDraft; set: (e: ExpDraft) => void }) {
 export const fmtWhen = (ms: number, lang: string) => new Date(ms).toLocaleString(lang === 'en' ? 'en-US' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Editor masa aktif (kind kosong) atau waktu tayang terjadwal (kind = 'sched'): sama-sama Sekarang/Biasa vs Custom dengan pilihan durasi. */
-export function ExpiryEditor({ v, set, onClose, kind }: { v: ExpDraft; set: (e: ExpDraft) => void; onClose: () => void; kind?: 'sched' }) {
+const AT_PRESETS: [string, number][] = [['1 jam', 3600000], ['6 jam', 21600000], ['1 hari', 86400000], ['3 hari', 259200000], ['7 hari', 604800000]];
+const roundMin = (x: number) => Math.ceil(x / 60000) * 60000;
+export function ExpiryEditor({ v, set, onClose, kind, extra }: { v: ExpDraft; set: (e: ExpDraft) => void; onClose: () => void; kind?: 'sched'; extra?: React.ReactNode }) {
   const s = useStore();
-  const ms = expMs(v), k = kind === 'sched' ? 'sched' : 'exp';
+  const k = kind === 'sched' ? 'sched' : 'exp';
+  const at = v.at ?? roundMin(Date.now() + (k === 'sched' ? 3600000 : 86400000));
   return <div className="cx">
-    <div className="cx-h"><Icon n={k === 'sched' ? 'event_rounded' : 'schedule_rounded'} size={19} /><b>{s.t(k)}</b><span style={{ flex: 1 }} />
+    <div className="cx-h"><Icon n={k === 'sched' ? 'lock_rounded' : 'schedule_rounded'} size={19} /><b>{k === 'sched' ? s.t('lock_title') : s.t('exp')}</b><span style={{ flex: 1 }} />
       <button className="tap cx-x" aria-label="Tutup" onClick={onClose}><Icon n="close_rounded" size={18} /></button></div>
-    <div className="seg" role="tablist" style={{ marginBottom: 10 }}>{([[false, s.t(`${k}_normal`)], [true, s.t(`${k}_custom`)]] as const).map(([c, l]) => <b key={String(c)} role="tab" aria-selected={v.custom === c} className={v.custom === c ? 'on' : ''} onClick={() => set({ ...v, custom: c })}>{l}</b>)}</div>
-    <div className="cx-sub" style={{ marginBottom: v.custom ? 12 : 0 }}>{v.custom ? s.t(`${k}_custom_d`) : s.t(`${k}_normal_d`)}</div>
-    {v.custom ? <DurPick v={v} set={set} /> : null}
-    {k === 'sched' && v.custom && ms ? <div className="cx-sub" style={{ marginTop: 10, fontWeight: 700 }}>{s.t('sched_at').replace('{w}', fmtWhen(Date.now() + ms, s.lang))}</div> : null}
+    <div className="seg" role="tablist" style={{ marginBottom: 10 }}>{([[false, s.t(`${k}_normal`)], [true, s.t(`${k}_custom`)]] as const).map(([c, l]) => <b key={String(c)} role="tab" aria-selected={v.custom === c} className={v.custom === c ? 'on' : ''} onClick={() => set({ ...v, custom: c, at: c ? at : v.at })}>{l}</b>)}</div>
+    <div className="cx-sub" style={{ marginBottom: v.custom ? 12 : 0 }}>{v.custom ? (k === 'sched' ? s.t('lock_d') : s.t('exp_custom_d')) : s.t(`${k}_normal_d`)}</div>
+    {v.custom ? <>
+      <div style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 10 }}>{AT_PRESETS.map(([l, ms]) => <button key={l} className="tap pxchip" style={{ margin: '0 6px 6px 0' }} onClick={() => set({ ...v, custom: true, at: roundMin(Date.now() + ms) })}>+ {l}</button>)}</div>
+      <div className="cx-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>{k === 'sched' ? s.t('lock_open_at') : s.t('exp_at')}</div>
+      <DateTimePick value={at} onChange={(x) => set({ ...v, custom: true, at: x })} />
+      <div className="cx-sub" style={{ marginTop: 10, fontWeight: 700 }}>{fmtFull(at, s.lang)}{at <= Date.now() ? ` · ${s.t(k === 'sched' ? 'e_bad_unlock' : 'e_bad_expiry')}` : ''}</div>
+      {extra}
+    </> : null}
   </div>;
 }
 

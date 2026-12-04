@@ -1,4 +1,5 @@
 'use client';
+import { LockedParts } from './lock';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -110,6 +111,7 @@ export function QuoteCard({ id }: { id: number }) {
       <b>{a.ownerName}</b>{a.ownerVerified ? <Verified size={14} u={a.owner} /> : null}<span className="qs">{a.owner} · {s.when(a.created)}</span></div> : null}
     {text ? <div className="qt"><MentionText text={text.replace(/\s+$/, '')} hideQuote ptag={a.ptag} /></div> : null}
     {quoteRef(text) ? <MediaStrip items={a.media ?? []} /> : <div className="qm"><PostMedia text={text} media={a.media} /></div>}
+    {a.hidden.length ? <LockedParts a={a} /> : null}
     {a.files.length && (a.kind === 'image' || a.kind === 'video') ? <MediaView a={a} /> : null}
     {a.files.length && !a.bgm && a.kind !== 'image' && a.kind !== 'video' ? <div style={{ padding: '4px 0 0' }}><FileBar keyId={fileKey(a, 0)} url={a.files[0].url} secs={a.files[0].secs ?? 0} onStart={() => store.countPlay(a)} /></div> : null}
     {a.poll || a.pinned || a.expiresAt ? <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>{a.poll ? <PollView a={a} /> : null}<div style={{ display: 'flex', flexWrap: 'wrap' }}>{a.pinned ? <PinTag /> : null}<ExpiryChip a={a} /></div></div> : null}

@@ -635,6 +635,110 @@
 "Tanpa batas. Geser ke samping untuk melihat urutan. Yang disimpan hanya URL-nya.",
 "No limit. Swipe sideways to see the order. Only the URL is stored."
 ],
+"lock_text": [
+"Teks terkunci",
+"Text locked"
+],
+"lock_audio": [
+"Audio terkunci",
+"Audio locked"
+],
+"lock_media": [
+"Foto/video terkunci",
+"Photo/video locked"
+],
+"lock_poll": [
+"Voting terkunci",
+"Poll locked"
+],
+"lock_all": [
+"Terkunci",
+"Locked"
+],
+"unlock_at": [
+"Dibuka {w}",
+"Opens {w}"
+],
+"unlocked_at": [
+"Terbuka {w}",
+"Opened {w}"
+],
+"lock_left": [
+"{t} lagi",
+"{t} left"
+],
+"lock_title": [
+"Gembok post",
+"Lock post"
+],
+"lock_d": [
+"Isi post tampil sebagai gembok sampai waktu buka. Pilih bagian yang digembok.",
+"The post shows a padlock until it opens. Choose which parts to lock."
+],
+"lock_p_text": [
+"Teks",
+"Text"
+],
+"lock_p_audio": [
+"Audio",
+"Audio"
+],
+"lock_p_media": [
+"Foto/video/tautan",
+"Photo/video/links"
+],
+"lock_p_poll": [
+"Voting",
+"Poll"
+],
+"lock_open_at": [
+"Dibuka pada",
+"Opens at"
+],
+"exp_at": [
+"Dihapus pada",
+"Deleted at"
+],
+"dt_day": [
+"Tanggal",
+"Day"
+],
+"dt_month": [
+"Bulan",
+"Month"
+],
+"dt_year": [
+"Tahun",
+"Year"
+],
+"dt_hour": [
+"Jam",
+"Hour"
+],
+"dt_min": [
+"Menit",
+"Minute"
+],
+"e_expiry_before_unlock": [
+"Waktu hapus harus setelah waktu buka",
+"Deletion time must be after the opening time"
+],
+"e_need_lock_part": [
+"Pilih bagian yang mau digembok",
+"Choose what to lock"
+],
+"e_bad_unlock": [
+"Waktu buka harus di masa depan",
+"Opening time must be in the future"
+],
+"e_bad_expiry": [
+"Waktu hapus harus di masa depan",
+"Deletion time must be in the future"
+],
+"e_locked": [
+"Masih digembok",
+"Still locked"
+],
 "posted_to": [
 "Diposting ke",
 "Posted to"
@@ -1872,8 +1976,8 @@
 "The post stays until you delete it."
 ],
 "exp_custom_d": [
-"Post terhapus otomatis saat waktunya habis, kamu dapat pengingat sebelum habis.",
-"The post is deleted automatically when time is up. You get a reminder before it ends."
+"Post terhapus otomatis saat waktunya habis. Pilih tanggal dan jamnya; kamu dapat pengingat sebelum habis.",
+"The post is deleted automatically at the chosen time. You get a reminder before it ends."
 ],
 "exp_sec": [
 "detik",
@@ -1900,8 +2004,8 @@
 "Ends in {t}"
 ],
 "exp_bad": [
-"Isi lama waktu yang valid",
-"Enter a valid duration"
+"Waktu hapus harus di masa depan",
+"Deletion time must be in the future"
 ],
 "pin_title": [
 "Post disematkan",
@@ -1988,20 +2092,20 @@
 "Contact Hulhup\n\nHulhup is a product of Misyi.\n\nQuestions, suggestions, or account help: send a message to the official @hulhup account on Hulhup (hulhup.my.id/u/hulhup).\n\nReporting content, accounts, or copyright violations: open the menu on a post, comment or profile and choose Report. Reports are reviewed manually by our team.\n\nData deletion requests: you can delete your own posts, comments or account at any time in the app. If you need help, contact the @hulhup account.\n\nPolicy: hulhup.my.id/policy. Privacy and ads: hulhup.my.id/privacy."
 ],
 "sched": [
-"Waktu tayang",
-"Publish time"
+"Waktu buka",
+"Opens at"
 ],
 "sched_normal": [
-"Sekarang",
-"Now"
+"Tidak digembok",
+"Not locked"
 ],
 "sched_custom": [
-"Jadwalkan",
-"Schedule"
+"Gembok",
+"Lock"
 ],
 "sched_normal_d": [
-"Post langsung tayang setelah dikirim.",
-"The post goes live right after you send it."
+"Semua isi post langsung terlihat.",
+"Everything in the post is visible right away."
 ],
 "sched_custom_d": [
 "Post disembunyikan sampai waktunya, lalu tayang otomatis. Masa aktif dan voting dihitung sejak tayang.",
@@ -2012,40 +2116,40 @@
 "Goes live {w}"
 ],
 "sched_bad": [
-"Isi waktu tayang, minimal 1 menit.",
-"Set a publish time of at least 1 minute."
+"Waktu buka harus di masa depan (minimal 1 menit lagi).",
+"The opening time must be in the future (at least 1 minute)."
 ],
 "sched_ok": [
-"Post dijadwalkan",
-"Post scheduled"
+"Post digembok sampai waktunya",
+"Post locked until the set time"
 ],
 "cp_sched": [
-"Jadwal tayang",
-"Schedule"
+"Gembok waktu",
+"Time lock"
 ],
 "sched_wait": [
-"Menunggu",
-"Waiting"
+"Digembok",
+"Locked"
 ],
 "sched_wait_d": [
 "Post yang menunggu waktu tayang",
 "Posts waiting to go live"
 ],
 "sched_none": [
-"Tidak ada post yang menunggu.",
-"No posts are waiting."
+"Tidak ada post yang digembok.",
+"No locked posts."
 ],
 "sched_now_btn": [
-"Tayang sekarang",
-"Publish now"
+"Buka sekarang",
+"Open now"
 ],
 "sched_in": [
-"Tayang dalam {t}",
-"Goes live in {t}"
+"Terbuka dalam {t}",
+"Opens in {t}"
 ],
 "sched_del_q": [
-"Hapus post yang dijadwalkan ini?",
-"Delete this scheduled post?"
+"Hapus post yang digembok ini?",
+"Delete this locked post?"
 ],
 "sched_n": [
 "{n} menunggu",

@@ -225,7 +225,7 @@ export function ScheduledScreen() {
   if (!s.me && s.ready) return <Screen title={s.t('sched_wait')}><NeedLogin /></Screen>;
   return <Screen title={s.t('sched_wait')}>{err ? <Empty icon="cloud_off_rounded" text={err} /> : !items ? <Loader /> : !items.length ? <Empty icon="event_rounded" text={s.t('sched_none')} /> : <div className="pad" style={{ paddingBottom: 40 }}>
     {items.map((e) => <div key={e.id} style={{ background: 'var(--soft)', borderRadius: 20, padding: 14, marginBottom: 12 }}>
-      <div className="row2" style={{ gap: 8, color: 'var(--sub)', fontSize: 13, fontWeight: 700, marginBottom: 8 }}><Icon n="event_rounded" size={18} /><span style={{ flex: 1 }}>{s.t('sched_at').replace('{w}', fmtWhen(e.sched_at, s.lang))}</span><span>{s.t('sched_in').replace('{t}', left(e.sched_at))}</span></div>
+      <div className="row2" style={{ gap: 8, color: 'var(--sub)', fontSize: 13, fontWeight: 700, marginBottom: 8 }}><Icon n="lock_rounded" size={18} /><span style={{ flex: 1 }}>{s.t('unlock_at').replace('{w}', fmtWhen(e.unlock_at || e.sched_at, s.lang))}</span><span>{s.t('sched_in').replace('{t}', left(e.unlock_at || e.sched_at))}</span></div>
       <div style={{ fontSize: 15, lineHeight: 1.45, wordBreak: 'break-word', maxHeight: 96, overflow: 'hidden' }}>{e.text || e.desc || (e.files?.length ? `📎 ${e.files.length}` : '')}</div>
       <div className="row2" style={{ gap: 10, marginTop: 12 }}>
         <PBtn onClick={async () => { try { await Api.req('POST', `/posts/${e.id}/publish-now`); toast(s.t('posted')); load(); } catch (x) { toast(s.err(x), { bad: true }); } }}>{s.t('sched_now_btn')}</PBtn>

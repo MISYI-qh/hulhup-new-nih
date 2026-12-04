@@ -9,6 +9,7 @@ import { AudChip, reportSheet } from './aud';
 import { Avatar, AiTag, ImageEmbed, VideoEmbed, LinkEmbed, PostMedia, QuoteCard, MentionText, Verified, firstUrl, quoteRef } from './rich';
 import { postCode, ORIGIN_URL } from '@/lib/links';
 import { PollView, ExpiryChip, PinTag } from './pollx';
+import { LockedParts, UnlockChip, useUnlock } from './lock';
 
 export const postLink = (id: number) => `${ORIGIN_URL}/p/${postCode(id)}`;
 export const commentLink = (post: number, c: number) => `${ORIGIN_URL}/p/${postCode(post)}/c/${c}`;
@@ -202,7 +203,7 @@ const fullTexts = new Map<number, Promise<string | null>>();
 const loadFullText = (id: number) => { let p = fullTexts.get(id); if (!p) { p = Api.req('GET', `/posts/${id}`).then((j) => (typeof j.text === 'string' ? j.text : null)).catch(() => { fullTexts.delete(id); return null; }); fullTexts.set(id, p); } return p; };
 /** Di daftar Hups teks tampil penuh; post panjang diambil utuh saat kartu mendekati layar. */
 export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDeleted?: () => void }) {
-  const s = useStore(); const r = useRouter();
+  const s = useStore(); const r = useRouter(); useUnlock(a);
   const ref = useRef<HTMLDivElement>(null); const [full, setFull] = useState<string | null>(null);
   const text = (full ?? a.text ?? a.desc).trim();
   useEffect(() => { store.countView(a); }, [a.id]);
@@ -218,9 +219,10 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     <div style={{ padding: '8px 8px 0 0' }}><AudChip rand={a.rand} to={a.to} /></div>
     {text ? <div style={{ padding: '10px 8px 0 0' }}><MentionText text={text} hideQuote ptag={a.ptag} /></div> : null}
     <PostMedia text={text} media={a.media} />
+    <LockedParts a={a} />
     <PollView a={a} />
     {a.files.length ? <div style={{ paddingRight: 8 }}>{a.bgm ? <BgmBar a={a} /> : <AudioBars a={a} scope={scope} />}</div> : null}
-    <div style={{ display: 'flex', flexWrap: 'wrap', paddingTop: 2 }}>{a.pinned ? <PinTag /> : null}<ExpiryChip a={a} /></div>
+    <div style={{ display: 'flex', flexWrap: 'wrap', paddingTop: 2 }}>{a.pinned ? <PinTag /> : null}<UnlockChip a={a} /><ExpiryChip a={a} /></div>
     <div style={{ height: 4 }} />
     <PostActions a={a} />
   </article>;
