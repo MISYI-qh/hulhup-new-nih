@@ -583,7 +583,7 @@ object Strings {
         "e_bad_name" to listOf("Nama wajib diisi (maks 40 karakter)", "Name is required (max 40 chars)"),
         "e_bad_password" to listOf("Kata sandi minimal 6 karakter dan tanpa spasi", "Password must be at least 6 characters with no spaces"),
         "e_bad_age" to listOf("Tanggal lahir tidak valid", "Invalid date of birth"),
-        "e_bad_bio" to listOf("Bio maksimal 300 karakter", "Bio max 300 characters"),
+        "e_bad_bio" to listOf("Bio maksimal 150 karakter", "Bio max 150 characters"),
         "e_bad_file" to listOf("File tidak valid", "Invalid file"),
         "e_too_big" to listOf("File terlalu besar (maks 1 MB)", "File too large (max 1 MB)"),
         "e_not_found" to listOf("Tidak ditemukan", "Not found"),

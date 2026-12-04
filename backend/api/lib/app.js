@@ -232,7 +232,12 @@ async function addTo(items, me) {
 const mini = (u) => ({ username: u.username, name: u.name, avatar: avUrl(u), verified: u.verified });
 
 async function notify(c, to, type, actor, audio, extra = '', cmt = null) {
-  if (to === actor) return null;
+  if (Number(to) === Number(actor)) return null;
+  if (type === 'comment' && audio != null) {
+    // komentar beruntun di post yang sama dijadikan satu notifikasi (30 menit) supaya tidak ramai
+    const r = await c.query(`select 1 from notifs where to_user=$1 and type='comment' and audio=$2 and created>$3 limit 1`, [to, audio, now() - 30 * 60 * 1000]);
+    if (r.rows.length) return null;
+  }
   const d = await c.query(`select 1 from notifs where to_user=$1 and type=$2 and actor=$3 and audio is not distinct from $4 and extra=$5`, [to, type, actor, audio, extra]);
   if (d.rows.length) return null;
   await c.query(`insert into notifs(to_user, type, actor, audio, extra, created, cmt) values ($1,$2,$3,$4,$5,$6,$7)`, [to, type, actor, audio, extra, now(), cmt]);
@@ -521,7 +526,7 @@ route('PATCH', /^\/me$/, async (c) => {
   const name = 'name' in b ? String(b.name).trim() : u.name, bio = 'bio' in b ? String(b.bio).trim() : u.bio;
   const nu = 'username' in b ? String(b.username).trim().toLowerCase() : u.username, birth = 'birth' in b ? String(b.birth).trim() : u.birth;
   if (!name || name.length > 40) throw new ApiErr('bad_name');
-  if (bio.length > 300) throw new ApiErr('bad_bio');
+  if (bio.length > 150) throw new ApiErr('bad_bio');
   if (!UN.test(nu)) throw new ApiErr('bad_username');
   if (!okBirth(birth)) throw new ApiErr('bad_age');
   let r;

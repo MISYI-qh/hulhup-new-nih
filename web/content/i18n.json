@@ -1352,8 +1352,8 @@
 "Invalid date of birth"
 ],
 "e_bad_bio": [
-"Bio maksimal 300 karakter",
-"Bio max 300 characters"
+"Bio maksimal 150 karakter",
+"Bio max 150 characters"
 ],
 "e_bad_file": [
 "File tidak valid",

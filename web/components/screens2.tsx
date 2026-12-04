@@ -230,7 +230,7 @@ export function EditProfileScreen() {
       {me.avatarAi ? <div><AiTag label={s.t(me.avatarAiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo')} /></div> : null}</div>
     <div className="pad stack" style={{ gap: 16, padding: '28px 24px 0' }}>
       <Field label={s.t('name')} value={name} onChange={setName} max={40} /><Field label={s.t('username')} value={user} onChange={setUser} max={20} />
-      <Field label={s.t('bio')} value={bio} onChange={setBio} max={300} lines={4} /><BirthField label={s.t('age')} value={age} onChange={setAge} />
+      <Field label={s.t('bio')} value={bio} onChange={setBio} max={150} lines={4} /><BirthField label={s.t('age')} value={age} onChange={setAge} />
       <div style={{ height: 12 }} /><PBtn loading={busy} onClick={save}>{s.t('save')}</PBtn></div>
     {view && me.avatar ? <ImageViewer url={me.avatar} name={me.name} close={() => setView(false)} /> : null}</div></Screen>;
 }

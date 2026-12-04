@@ -429,7 +429,7 @@ fun sidecar(b: ByteArray): ByteArray {
             Column(Modifier.padding(horizontal = 24.dp)) {
                 In(1) { Field(s.t("name"), name, { name = it }, max = 40) }; Spacer(Modifier.height(16.dp))
                 In(2) { Field(s.t("username"), user, { user = it }, max = 20) }; Spacer(Modifier.height(16.dp))
-                In(3) { Field(s.t("bio"), bio, { bio = it }, max = 300, lines = 4) }; Spacer(Modifier.height(16.dp))
+                In(3) { Field(s.t("bio"), bio, { bio = it }, max = 150, lines = 4) }; Spacer(Modifier.height(16.dp))
                 In(4) { BirthField(s.t("age"), age) { age = it } }; Spacer(Modifier.height(28.dp))
                 PBtn(s.t("save"), { save() }, loading = busy)
             }
