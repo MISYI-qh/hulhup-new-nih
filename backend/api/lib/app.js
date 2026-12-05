@@ -10,6 +10,7 @@ import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
+import { verifyGoogle } from './google.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -334,6 +335,64 @@ route('POST', /^\/login$/, async (c) => {
   if (!u || !okPw) throw new ApiErr('bad_credentials', 401);
   if (u.status !== 'active') throw new ApiErr('banned', 403);
   return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today) };
+});
+
+// ---------- masuk dengan Google ----------
+async function gUser(tok) {
+  try { return await verifyGoogle(tok); } catch { throw new ApiErr('bad_google', 401); }
+}
+const gInfo = async (uid) => { const r = await one('select email, signup from google_accounts where user_id=$1', [uid]); return r ? { email: r.email, signup: r.signup } : null; };
+
+route('POST', /^\/auth\/google$/, async (c) => {
+  await hit(`gl:${c.ip}`, 30, 600);
+  const g = await gUser(c.body.token);
+  const ex = await one('select u.* from google_accounts ga join users u on u.id=ga.user_id where ga.sub=$1', [g.sub]);
+  if (ex) {
+    if (ex.status !== 'active') throw new ApiErr('banned', 403);
+    return { token: await newSession(ex.id, c.req), user: await uv(ex, ex, c.today) };
+  }
+  const b = c.body;
+  if (b.username === undefined) return { need_signup: true, email: g.email, name: g.name }; // akun Google belum terhubung: minta username
+  await hit(`reg:${c.ip}`, 5, 3600);
+  const name = String(b.name ?? g.name ?? '').trim(), username = String(b.username ?? '').trim().toLowerCase(), birth = String(b.birth ?? '').trim();
+  if (!name || name.length > 40) throw new ApiErr('bad_name');
+  if (!UN.test(username)) throw new ApiErr('bad_username');
+  if (!okBirth(birth)) throw new ApiErr('bad_age');
+  const { salt, hash } = await hashPw(token()); // kata sandi acak: akun ini masuk lewat Google
+  let u;
+  try {
+    u = await tx(async (t) => {
+      const r = (await t.query(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem) values ($1,$2,$3,$4,$5,$6,$7) returning *`, [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null])).rows[0];
+      await t.query('insert into google_accounts(sub, user_id, email, signup, created) values ($1,$2,$3,true,$4)', [g.sub, r.id, g.email, now()]);
+      return r;
+    });
+  } catch (e) {
+    if (e.code === '23505') throw new ApiErr('username_taken', 409);
+    throw e;
+  }
+  return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today), recovery: await issueRecovery(u.id) };
+});
+
+route('GET', /^\/me\/google$/, async (c) => { const u = c.need(); const i = await gInfo(u.id); return { linked: !!i, email: i?.email || null, signup: !!i?.signup }; });
+
+route('POST', /^\/me\/google$/, async (c) => {
+  const u = c.need();
+  await hit(`glk:${u.id}`, 10, 600);
+  const g = await gUser(c.body.token);
+  const o = await one('select user_id from google_accounts where sub=$1', [g.sub]);
+  if (o && Number(o.user_id) !== Number(u.id)) throw new ApiErr('google_taken', 409);
+  if (await gInfo(u.id) && !o) throw new ApiErr('google_already', 409);
+  if (!o) await q('insert into google_accounts(sub, user_id, email, signup, created) values ($1,$2,$3,false,$4)', [g.sub, u.id, g.email, now()]);
+  return { linked: true, email: g.email, signup: false };
+});
+
+route('DELETE', /^\/me\/google$/, async (c) => {
+  const u = c.need();
+  const i = await gInfo(u.id);
+  if (!i) return { linked: false };
+  if (i.signup) throw new ApiErr('need_password', 400); // akun dibuat lewat Google: belum punya kata sandi sendiri
+  await q('delete from google_accounts where user_id=$1', [u.id]);
+  return { linked: false };
 });
 
 route('POST', /^\/recover$/, async (c) => {

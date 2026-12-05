@@ -90,7 +90,7 @@ export const Api = {
     try {
       const r = await fetch(API + p, { method: m, headers: this.headers(body == null ? undefined : 'application/json'), body: body == null ? undefined : JSON.stringify(body), signal: ctl.signal });
       const j = await this.out(r);
-      if ((p === '/login' || p === '/register') && typeof j?.token === 'string') this.setSession(j.token);
+      if ((p === '/login' || p === '/register' || p === '/auth/google') && typeof j?.token === 'string') this.setSession(j.token);
       if ((p === '/logout' && m === 'POST') || (p === '/me' && m === 'DELETE')) this.setSession(null);
       return j;
     } catch (e) { if (e instanceof ApiErr) throw e; throw new Error('network'); } finally { clearTimeout(to); }
@@ -218,6 +218,7 @@ export class Store {
   }
   private clear() { Api.setSession(null); this.me = null; this.unread = 0; this.unreadSocial = 0; this.pushed = 0; }
   async auth(path: string, body: any) { const j = await Api.req('POST', path, body); this.me = new U(j.user); this.notify(); this.start(); return j; }
+  async authG(body: any) { const j = await Api.req('POST', '/auth/google', body); if (j?.user) { this.me = new U(j.user); this.notify(); this.start(); } return j; }
   async logout() { try { await Api.req('POST', '/logout'); } catch {} this.clear(); await this.refresh(); }
   async deleteAccount() { await Api.req('DELETE', '/me'); this.clear(); await this.refresh(); }
   setLang(l: 'id' | 'en') { this.lang = l; ls.set('lang', l); document.documentElement.lang = l; this.notify(); }

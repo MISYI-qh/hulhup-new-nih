@@ -79,6 +79,50 @@
 "Edit profil",
 "Edit profile"
 ],
+"google_continue": [
+"Lanjut dengan Google",
+"Continue with Google"
+],
+"or": [
+"atau",
+"or"
+],
+"google_row": [
+"Akun Google",
+"Google account"
+],
+"google_unlink": [
+"Putuskan Google",
+"Disconnect Google"
+],
+"google_unlink_q": [
+"Akun Google tidak lagi terhubung ke akun Hulhup ini.",
+"Your Google account will no longer be linked to this Hulhup account."
+],
+"google_linked": [
+"Akun Google terhubung",
+"Google account connected"
+],
+"google_signup_note": [
+"Akun Google ini belum terdaftar. Pilih nama pengguna untuk membuat akun Hulhup.",
+"This Google account is not registered yet. Choose a username to create your Hulhup account."
+],
+"e_bad_google": [
+"Masuk dengan Google gagal. Coba lagi.",
+"Google sign-in failed. Try again."
+],
+"e_google_taken": [
+"Akun Google ini sudah terhubung ke akun Hulhup lain.",
+"This Google account is already linked to another Hulhup account."
+],
+"e_google_already": [
+"Akun ini sudah terhubung ke akun Google lain. Putuskan dulu.",
+"This account is already linked to another Google account. Disconnect it first."
+],
+"e_need_password": [
+"Akun ini dibuat lewat Google dan belum punya kata sandi sendiri, jadi belum bisa diputus.",
+"This account was created with Google and has no password of its own, so it cannot be disconnected yet."
+],
 "change_pw": [
 "Ubah kata sandi",
 "Change password"

@@ -1,4 +1,5 @@
 'use client';
+import { googleToken } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon, HIcon } from './Icon';
@@ -236,6 +237,20 @@ export function EditProfileScreen() {
 }
 
 // ---------- pengaturan ----------
+function GoogleRow() {
+  const s = useStore(); const [g, setG] = useState<{ linked: boolean; email: string | null } | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => { Api.req('GET', '/me/google').then(setG).catch(() => setG({ linked: false, email: null })); }, []);
+  const tap = async () => {
+    if (busy || !g) return; setBusy(true);
+    try {
+      if (g.linked) {
+        if (!(await confirmDlg(s.t('google_unlink'), s.t('google_unlink_q'), s.t('google_unlink'), true))) return;
+        setG(await Api.req('DELETE', '/me/google')); toast(s.t('saved'));
+      } else { const tk = await googleToken(); setG(await Api.req('POST', '/me/google', { token: tk })); toast(s.t('google_linked')); }
+    } catch (e: any) { if (e?.message !== 'cancel') toast(s.err(e), { bad: true }); } finally { setBusy(false); }
+  };
+  return <button className="tap srow" onClick={tap}><Icon n="link_rounded" size={22} /><span style={{ flex: 1 }}>{s.t('google_row')}{g?.linked && g.email ? <span style={{ display: 'block', fontSize: 12.5, color: 'var(--sub)', fontWeight: 500 }}>{g.email}</span> : null}</span>{g ? <Icon n={g.linked ? 'check_circle_rounded' : 'close_rounded'} size={24} color={g.linked ? 'var(--acc)' : 'var(--heart)'} /> : null}</button>;
+}
 export function SettingsScreen({ section }: { section?: string }) {
   const s = useStore(); const n = useNav();
   const label = (t: string) => <div className="lbl">{t}</div>;
@@ -245,6 +260,7 @@ export function SettingsScreen({ section }: { section?: string }) {
     {s.me && (!section || section === 'account') ? <>{label(s.t('account'))}
       {row('edit_outlined', s.t('edit_profile'), () => { if (s.needNet()) n.push('/settings/profile'); })}
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}
+      <GoogleRow />
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
       <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}
     {!section || section === 'language' ? <>{label(s.t('language'))}<Seg<string> items={[['id', 'Indonesia'], ['en', 'English']]} value={s.lang} on={(v) => s.setLang(v as 'id' | 'en')} /></> : null}

@@ -564,3 +564,37 @@ test('post wajib pilih Acak atau Hups; default mati', async () => {
   assert.ok((await call('POST', '/posts', { token: t, body: { text: 'x', audios: 0, in_hups: true } })).id);
   assert.ok((await call('POST', '/posts', { token: t, body: { text: 'y', audios: 0, in_rand: true, in_hups: true } })).id);
 });
+
+test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
+  const { generateKeyPairSync, createSign } = await import('node:crypto');
+  const G = await import('../lib/google.js');
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
+  G.setFetcher(async () => ({ keys: [jwk] }));
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const tok = (pl, kid = 'k1') => { const h = enc({ alg: 'RS256', kid }), b = enc(pl), s = createSign('RSA-SHA256'); s.update(h + '.' + b); return `${h}.${b}.${s.sign(privateKey).toString('base64url')}`; };
+  const exp = Math.floor(Date.now() / 1000) + 3600;
+  const gt = (sub, email) => tok({ iss: 'https://accounts.google.com', aud: G.WEB_CLIENT, sub, email, email_verified: true, name: 'Budi G', exp, iat: exp - 3600 });
+  const ft = (sub, email) => tok({ iss: 'https://securetoken.google.com/' + G.FB_PROJECT, aud: G.FB_PROJECT, sub: 'fbuid', email, email_verified: true, exp, iat: exp - 3600, firebase: { sign_in_provider: 'google.com', identities: { 'google.com': [sub] } } });
+  assert.equal((await call('POST', '/auth/google', { body: { token: 'x.y.z' } })).error, 'bad_google');
+  assert.equal((await call('POST', '/auth/google', { body: { token: tok({ iss: 'https://accounts.google.com', aud: 'lain', sub: '1', email: 'a@b.c', exp }) } })).error, 'bad_google');
+  assert.equal((await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') + 'x' } })).error, 'bad_google');
+  const n = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } });
+  assert.equal(n.need_signup, true); assert.equal(n.email, 'budi@gmail.com');
+  const s = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com'), username: 'budig', birth: '2000-01-01' } });
+  assert.ok(s.token); assert.ok(s.recovery);
+  // masuk lagi, juga lewat token Firebase (web) untuk akun Google yang sama
+  assert.ok((await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } })).token);
+  assert.ok((await call('POST', '/auth/google', { body: { token: ft('111', 'budi@gmail.com') } })).token);
+  assert.equal((await call('DELETE', '/me/google', { token: s.token })).error, 'need_password'); // dibuat lewat Google
+  // hubungkan ke akun biasa
+  const a = await reg('glinkr'), b = await reg('glinkr2');
+  assert.equal((await call('GET', '/me/google', { token: a })).linked, false);
+  assert.equal((await call('POST', '/me/google', { token: a, body: { token: gt('222', 'x@gmail.com') } })).linked, true);
+  assert.equal((await call('POST', '/me/google', { token: b, body: { token: gt('222', 'x@gmail.com') } })).error, 'google_taken');
+  assert.equal((await call('GET', '/me/google', { token: a })).email, 'x@gmail.com');
+  const li = await call('POST', '/auth/google', { body: { token: gt('222', 'x@gmail.com') } });
+  assert.equal(li.user.username, 'glinkr');
+  assert.equal((await call('DELETE', '/me/google', { token: a })).linked, false);
+  assert.equal((await call('POST', '/auth/google', { body: { token: gt('222', 'x@gmail.com') } })).need_signup, true);
+});

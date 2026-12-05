@@ -1,4 +1,5 @@
 'use client';
+import { googleToken } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AnimMark from './AnimMark';
@@ -75,6 +76,25 @@ export function AuthScreen() {
   const s = useStore(); const n = useNav();
   const [reg, setReg] = useState(false), [busy, setBusy] = useState(false);
   const [name, setName] = useState(''), [user, setUser] = useState(''), [pw, setPw] = useState(''), [age, setAge] = useState('');
+  const [gTok, setGTok] = useState<string | null>(null);
+  const finish = async (rj: any) => { if (rj?.recovery) await showRecoveryCode(`${rj.recovery}`); toast(`${s.t('welcome')}, ${s.me!.name}`); n.back(); };
+  const goG = async () => {
+    setBusy(true);
+    try {
+      const tk = await googleToken();
+      const j = await s.authG({ token: tk });
+      if (j.need_signup) { setGTok(tk); setName(j.name || ''); setBusy(false); return; }
+      await finish(j);
+    } catch (e: any) {
+      if (e?.message === 'cancel') { setBusy(false); return; }
+      setBusy(false); toast(s.err(e), { bad: true });
+    }
+  };
+  const goReg = async () => {
+    setBusy(true);
+    try { const j = await s.authG({ token: gTok, name, username: user, birth: age }); await finish(j); }
+    catch (e: any) { setBusy(false); toast(s.err(e), { bad: true }); }
+  };
   const go = async () => {
     setBusy(true);
     try {
@@ -84,6 +104,16 @@ export function AuthScreen() {
     } catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
   };
   return <Screen back center={<div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><AnimMark width={40} auto slow tapPlay /><span style={{ fontWeight: 800, fontSize: 21 }}>Hulhup</span></div>}>
+    {gTok ? <div className="pad" style={{ paddingTop: 12, paddingBottom: 40 }}>
+      <div style={{ color: 'var(--sub)', lineHeight: 1.4, marginBottom: 16 }}>{s.t('google_signup_note')}</div>
+      <div className="stack" style={{ gap: 16 }}>
+        <Field label={s.t('name')} value={name} onChange={setName} max={40} auto="name" />
+        <Field label={s.t('username')} value={user} onChange={setUser} max={20} auto="username" />
+        <BirthField label={s.t('age')} value={age} onChange={setAge} />
+      </div>
+      <div style={{ height: 28 }} /><PBtn loading={busy} onClick={goReg}>{s.t('register')}</PBtn>
+      <div style={{ textAlign: 'center', paddingTop: 14 }}><button className="tap" style={{ color: 'var(--acc)', fontWeight: 700, padding: 8 }} onClick={() => setGTok(null)}>{s.t('cancel')}</button></div>
+    </div> :
     <div className="pad" style={{ paddingTop: 12, paddingBottom: 40}}>
       <Seg<string> items={[['login', s.t('login')], ['register', s.t('register')]]} value={reg ? 'register' : 'login'} on={(v) => setReg(v === 'register')} />
       <div className="stack" style={{ marginTop: 24, gap: 16 }}>
@@ -94,7 +124,9 @@ export function AuthScreen() {
       </div>
       <div style={{ height: 28 }} /><PBtn loading={busy} onClick={go}>{reg ? s.t('register') : s.t('login')}</PBtn>
       {!reg ? <div style={{ textAlign: 'center', paddingTop: 14 }}><Link href="/recover" style={{ color: 'var(--acc)', fontWeight: 700, padding: 8, display: 'inline-block' }}>{s.t('forgot')}</Link></div> : null}
-    </div></Screen>;
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '22px 0 14px', color: 'var(--sub)', fontSize: 13 }}><div style={{ flex: 1, height: 1, background: 'currentColor', opacity: .2 }} />{s.t('or')}<div style={{ flex: 1, height: 1, background: 'currentColor', opacity: .2 }} /></div>
+      <button className="tap" disabled={busy} onClick={goG} style={{ width: '100%', height: 52, borderRadius: 26, border: '1.5px solid color-mix(in srgb, var(--ink) 18%, transparent)', background: 'var(--bg)', color: 'var(--ink)', fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>{s.t('google_continue')}</button>
+    </div>}</Screen>;
 }
 
 export function RecoverScreen() {
