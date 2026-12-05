@@ -463,7 +463,7 @@ fun sidecar(b: ByteArray): ByteArray {
                             try {
                                 if (linked) { if (confirm(s.t("google_unlink"), s.t("google_unlink_q"), s.t("google_unlink"), true)) { g = Api.req("DELETE", "/me/google"); toast(s.t("saved")) } }
                                 else { val tk = Plat.googleToken(); g = Api.req("POST", "/me/google", JSONObject().put("token", tk)); toast(s.t("google_linked")) }
-                            } catch (e: Plat.GoogleCancel) {} catch (e: Exception) { toast(if (e is ApiErr) s.err(e) else s.t("e_bad_google"), true) }
+                            } catch (e: Plat.GoogleCancel) {} catch (e: Exception) { toast(if (e is ApiErr) s.err(e) + " (" + e.code + ")" else s.t("e_bad_google") + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(90) + ")", true) }
                         }
                     }) {
                         Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {

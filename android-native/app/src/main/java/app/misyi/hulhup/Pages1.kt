@@ -117,7 +117,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                 val tk = Plat.googleToken()
                 val j = s.authG(JSONObject().put("token", tk))
                 if (j.optBoolean("need_signup")) { gTok = tk; name = j.optString("name"); busy = false } else fin(j)
-            } catch (e: Plat.GoogleCancel) { busy = false } catch (e: Exception) { toast(if (e is ApiErr) s.err(e) else s.t("e_bad_google"), true); busy = false }
+            } catch (e: Plat.GoogleCancel) { busy = false } catch (e: Exception) { toast(if (e is ApiErr) s.err(e) + " (" + e.code + ")" else s.t("e_bad_google") + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(90) + ")", true); busy = false }
         }
     }
     fun goReg() {
