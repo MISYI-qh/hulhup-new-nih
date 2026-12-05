@@ -454,6 +454,25 @@ fun sidecar(b: ByteArray): ByteArray {
                 label(s.t("account"))
                 row(Icons.Outlined.Edit, s.t("edit_profile")) { if (s.needNet()) go("/settings/profile") }
                 row(Icons.Rounded.Key, s.t("change_pw")) { go("/settings/password") }
+                run {
+                    var g by remember { mutableStateOf<JSONObject?>(null) }
+                    LaunchedEffect(Unit) { g = try { Api.req("GET", "/me/google") } catch (_: Exception) { JSONObject().put("linked", false) } }
+                    val linked = g?.optBoolean("linked") == true
+                    Tap(Modifier.fillMaxWidth(), .98f, onTap = {
+                        if (g != null) sc.launch {
+                            try {
+                                if (linked) { if (confirm(s.t("google_unlink"), s.t("google_unlink_q"), s.t("google_unlink"), true)) { g = Api.req("DELETE", "/me/google"); toast(s.t("saved")) } }
+                                else { val tk = Plat.googleToken(); g = Api.req("POST", "/me/google", JSONObject().put("token", tk)); toast(s.t("google_linked")) }
+                            } catch (e: Plat.GoogleCancel) {} catch (e: Exception) { toast(if (e is ApiErr) s.err(e) else s.t("e_bad_google"), true) }
+                        }
+                    }) {
+                        Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Link, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) { HText(s.t("google_row"), 16f, FontWeight.SemiBold); val em = g?.optString("email").orEmpty(); if (linked && em.isNotEmpty()) HText(em, 12.5f, color = sub()) }
+                            if (g != null) Icon(if (linked) Icons.Rounded.CheckCircle else Icons.Rounded.Close, null, Modifier.size(24.dp), tint = if (linked) acc() else Color(0xFFE0524A))
+                        }
+                    }
+                }
                 Spacer(Modifier.height(6.dp))
                 Pick(s.t("pvis"), me.pvis, withLabels(profileAud)) { v -> sc.launch { try { s.setPvis(v); toast(s.t("saved")) } catch (e: Exception) { toast(s.err(e), true) } } }
                 Spacer(Modifier.height(14.dp))

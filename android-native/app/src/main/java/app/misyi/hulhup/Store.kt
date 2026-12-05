@@ -243,6 +243,11 @@ object Store {
         scope.launch { start() }
         return j
     }
+    suspend fun authG(body: JSONObject): JSONObject {
+        val j = Api.req("POST", "/auth/google", body)
+        if (j.has("user")) { me = U(j.getJSONObject("user")); poke(); scope.launch { start() } }
+        return j
+    }
     suspend fun logout() { Push.unregister(); try { Api.req("POST", "/logout") } catch (_: Exception) {}; clear(); refresh() }
     suspend fun deleteAccount() { Api.req("DELETE", "/me"); clear(); refresh() }
     fun setLang(l: String) { lang = l; sp.edit().putString("lang", l).apply(); syncReminders(); if (me != null) scope.launch { Push.register(l) } }

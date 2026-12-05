@@ -108,6 +108,22 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     val s = Store; val sc = rememberCoroutineScope()
     var reg by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }; var user by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }
+    var gTok by remember { mutableStateOf<String?>(null) }
+    suspend fun fin(rj: JSONObject) { if (rj.optString("recovery").isNotEmpty()) showRecoveryCode(rj.optString("recovery")); Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}") }
+    fun goG() {
+        busy = true
+        sc.launch {
+            try {
+                val tk = Plat.googleToken()
+                val j = s.authG(JSONObject().put("token", tk))
+                if (j.optBoolean("need_signup")) { gTok = tk; name = j.optString("name"); busy = false } else fin(j)
+            } catch (e: Plat.GoogleCancel) { busy = false } catch (e: Exception) { toast(if (e is ApiErr) s.err(e) else s.t("e_bad_google"), true); busy = false }
+        }
+    }
+    fun goReg() {
+        busy = true
+        sc.launch { try { fin(s.authG(JSONObject().put("token", gTok).put("name", name).put("username", user).put("birth", age))) } catch (e: Exception) { toast(s.err(e), true); busy = false } }
+    }
     fun go() {
         busy = true
         sc.launch {
@@ -122,7 +138,14 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, center = { HBrand() })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 12.dp, 24.dp, 40.dp)) {
+        if (gTok != null) Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 12.dp, 24.dp, 40.dp)) {
+            HText(s.t("google_signup_note"), 15f, color = sub(), lh = 21f); Spacer(Modifier.height(16.dp))
+            Field(s.t("name"), name, { name = it }, max = 40); Spacer(Modifier.height(16.dp))
+            Field(s.t("username"), user, { user = it }, max = 20); Spacer(Modifier.height(16.dp))
+            BirthField(s.t("age"), age) { age = it }
+            Spacer(Modifier.height(28.dp)); PBtn(s.t("register"), { goReg() }, loading = busy)
+            Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) { Tap(onTap = { gTok = null }) { HText(s.t("cancel"), 15f, FontWeight.Bold, acc(), Modifier.padding(8.dp)) } }
+        } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 12.dp, 24.dp, 40.dp)) {
             In(0) { Seg(listOf(false to s.t("login"), true to s.t("register")), reg) { reg = it } }
             Spacer(Modifier.height(24.dp))
             Column(Modifier.animateContentSize(tween(320, easing = FastOutSlowInEasing))) {
@@ -136,6 +159,15 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
             PBtn(if (reg) s.t("register") else s.t("login"), { go() }, loading = busy)
             if (!reg) Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
                 Tap(onTap = { go("/recover") }) { HText(s.t("forgot"), 15f, FontWeight.Bold, acc(), Modifier.padding(8.dp)) }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(1.dp).background(ink().copy(alpha = .15f))); HText(s.t("or"), 13f, color = sub(), modifier = Modifier.padding(horizontal = 12.dp)); Box(Modifier.weight(1f).height(1.dp).background(ink().copy(alpha = .15f)))
+            }
+            Tap(Modifier.fillMaxWidth(), .98f, onTap = { if (!busy) goG() }) {
+                Row(Modifier.fillMaxWidth().height(52.dp).border(1.5.dp, ink().copy(alpha = .18f), RoundedCornerShape(26.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Box(Modifier.size(22.dp).background(Color.White, CircleShape).border(1.dp, ink().copy(alpha = .1f), CircleShape), contentAlignment = Alignment.Center) { HText("G", 14f, FontWeight.ExtraBold, Color(0xFF4285F4)) }
+                    Spacer(Modifier.width(10.dp)); HText(s.t("google_continue"), 15f, FontWeight.Bold)
+                }
             }
         }
     }

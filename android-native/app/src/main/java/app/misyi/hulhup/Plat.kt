@@ -29,6 +29,21 @@ object Plat {
     private var pickL: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
     private var galL: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
 
+    class GoogleCancel : Exception("cancel")
+    /** Masuk dengan Google (Credential Manager); mengembalikan ID token untuk diperiksa backend. */
+    suspend fun googleToken(): String {
+        val a = act ?: throw Exception("google")
+        val opt = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false)
+            .setServerClientId("555376760197-5hp95ao1asjbq2j5pvkc3j9b0iea3agm.apps.googleusercontent.com").build()
+        val rq = androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(opt).build()
+        try {
+            val c = androidx.credentials.CredentialManager.create(a).getCredential(a, rq).credential
+            if (c is androidx.credentials.CustomCredential && c.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
+                return com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.data).idToken
+            throw Exception("google")
+        } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { throw GoogleCancel() }
+    }
+
     /** Dipanggil di onCreate MainActivity (sebelum STARTED). */
     fun attach(a: ComponentActivity) {
         act = a

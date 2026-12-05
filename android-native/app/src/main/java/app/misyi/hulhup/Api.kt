@@ -81,7 +81,7 @@ object Api {
         }.build()
         val (code, bytes) = exec(rq)
         val j = out(code, bytes) as JSONObject
-        if ((p == "/login" || p == "/register") && j.optString("token", "").isNotEmpty()) setSession(j.getString("token"))
+        if ((p == "/login" || p == "/register" || p == "/auth/google") && j.optString("token", "").isNotEmpty()) setSession(j.getString("token"))
         if ((p == "/logout" && m == "POST") || (p == "/me" && m == "DELETE")) setSession(null)
         j
     }
