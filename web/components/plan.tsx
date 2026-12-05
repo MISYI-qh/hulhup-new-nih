@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { NeedLogin, Screen, useNav, useReady } from './shell';
-import { Loader, PBtn, confirmDlg, toast } from './ui';
+import { Loader, PBtn, toast } from './ui';
 import { Icon } from './Icon';
 import { Api, arr, useStore } from '@/lib/store';
 import { API } from '@/lib/api';
@@ -25,24 +25,10 @@ export function PlanScreen() {
   if (!s.me) return <Screen title="Paket"><NeedLogin /></Screen>;
   if (!d) return <Screen title="Paket"><Loader k="form" /></Screen>;
   if (!d.beta) return <Screen title="Paket"><div className="pad" style={{ color: 'var(--sub)', lineHeight: 1.5 }}>Paket Plus dan Pro masih uji coba untuk beberapa akun. Nantikan ya!</div></Screen>;
-  const pending = (kind: string, item: string) => arr(d.pending).some((p: any) => p.kind === kind && p.item === item);
-  const ask = async (kind: string, item: string) => {
-    setBusy(kind + item);
-    try { await Api.req('POST', '/me/plan/request', { kind, item }); toast('Permintaan dikirim. Sedang ditinjau.'); await load(); } catch (e) { toast(s.err(e), { bad: true }); } finally { setBusy(''); }
-  };
   const showQr = async () => {
     try { const r = await fetch(API + '/pay/qr', { headers: Api.headers() }); if (!r.ok) throw 0; setQr(URL.createObjectURL(await r.blob())); } catch { toast('QR belum tersedia', { bad: true }); }
   };
   const act = d.plan !== 'free';
-  const plans = d.catalog.filter((c: any) => c.kind === 'plan'), tops = d.catalog.filter((c: any) => c.kind !== 'plan');
-  const price = (c: any) => <div style={{ marginTop: 6 }}>
-    {c.discount > 0 ? <div style={{ color: 'var(--sub)', textDecoration: 'line-through', fontSize: 13 }}>{rp(c.price)}</div> : null}
-    <div style={{ fontWeight: 800, fontSize: 18 }}>{rp(c.now)}</div>
-    {c.discount > 0 ? <div style={{ color: 'var(--sub)', fontSize: 12.5 }}>Hemat {rp(c.discount)} · bulan berikutnya {rp(c.next)}</div> : c.kind === 'plan' ? <div style={{ color: 'var(--sub)', fontSize: 12.5 }}>Bulan berikutnya {rp(c.next)}</div> : null}
-  </div>;
-  const btn = (kind: string, item: string, label: string, disabled = false) => pending(kind, item)
-    ? <div style={{ padding: '10px 16px', borderRadius: 999, background: 'var(--bg)', fontWeight: 800, fontSize: 13.5, color: 'var(--sub)' }}>Sedang ditinjau</div>
-    : <PBtn loading={busy === kind + item} disabled={disabled} onClick={() => ask(kind, item)}>{label}</PBtn>;
   const c = d.costs[d.plan] ?? d.costs.pro;
   return <Screen title="Paket"><div className="pad" style={{ paddingBottom: 40 }}>
     <div style={card}>
@@ -60,22 +46,10 @@ export function PlanScreen() {
 
     {act ? <div style={card}>
       <b>Biaya kuota</b>
-      <div style={{ color: 'var(--sub)', fontSize: 13.5, marginTop: 6, lineHeight: 1.6 }}>Foto: {c.photo} · Video ≤15 dtk: {c.v15} · ≤30 dtk: {c.v30} · ≤45 dtk: {c.v45}<br />Video maksimal {d.max_video_secs} detik. Hapus post dalam 10 hari: kuota kembali. Lewat itu, kuota hangus.</div>
+      <div style={{ color: 'var(--sub)', fontSize: 13.5, marginTop: 6, lineHeight: 1.6 }}>Foto: {c.photo} kuota · Video: 1 kuota per 1,5 detik (maks {d.max_video_secs} detik)<br />Hapus post dalam 10 hari: kuota kembali. Lewat itu, kuota hangus.</div>
     </div> : null}
 
-    <div style={{ fontWeight: 800, margin: '18px 4px 8px' }}>Pilih paket</div>
-    {plans.map((p: any) => <div key={p.key} style={card}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b style={{ fontSize: 18 }}>{p.label}</b>{p.key === 'pro' ? <Icon n="verified_rounded" size={18} color="#8B5CF6" /> : null}</div>
-      <div style={{ color: 'var(--sub)', fontSize: 13.5, marginTop: 6, lineHeight: 1.6 }}>{p.quota} kuota foto/video per bulan · {p.tokens} token ddouq per 2 hari{p.key === 'pro' ? ' · centang ungu' : ''}</div>
-      {price(p)}
-      <div style={{ marginTop: 12 }}>{d.plan === p.key ? (d.expiring || d.days_left <= 15 ? btn('renew', p.key, 'Perpanjang') : <div style={{ color: 'var(--sub)', fontWeight: 700 }}>Paket aktif</div>) : btn('plan', p.key, act ? 'Ganti ke ' + p.label : 'Ajukan ' + p.label)}</div>
-    </div>)}
-
-    {act ? <><div style={{ fontWeight: 800, margin: '18px 4px 8px' }}>Top up</div>
-      {tops.map((t: any) => <div key={t.key} style={card}>
-        <b>{t.label}</b>{price(t)}
-        <div style={{ marginTop: 12 }}>{btn(t.kind, t.key, 'Ajukan')}</div>
-      </div>)}</> : null}
+    <PlanCards d={d} reload={load} />
 
     {d.qr ? <div style={card}>
       <b>Pembayaran</b><div style={{ color: 'var(--sub)', fontSize: 13.5, margin: '6px 0 10px' }}>Setelah mengajukan, bayar lewat QR lalu tunggu admin menyetujui.</div>
@@ -85,95 +59,72 @@ export function PlanScreen() {
   </div></Screen>;
 }
 
-/** Iklan popup saat aplikasi dibuka: isi manfaat paket. Sehari sekali, ada tombol X. */
+const line = '1px solid color-mix(in srgb, var(--ink) 12%, transparent)';
+const FEATS: Record<string, (d: any, p: any) => string[]> = {
+  free: (d) => ['Foto/video diperebutkan: 1 jatah per 14 hari', `${d.tokens?.lim ?? 3} token tag ddouq per 2 hari`],
+  plus: (d, p) => [`${p.quota} kuota foto/video per bulan`, `Foto ${d.costs?.plus?.photo ?? 3} kuota, video 1 kuota per 1,5 detik`, `Video sampai ${d.max_video_secs ?? 45} detik`, `${p.tokens} token tag ddouq per 2 hari`, 'Sisa kuota terbawa saat diperpanjang', 'Hapus post dalam 10 hari: kuota kembali'],
+  pro: (d, p) => [`${p.quota} kuota foto/video per bulan`, `Foto ${d.costs?.pro?.photo ?? 2} kuota, video 1 kuota per 1,5 detik`, `Video sampai ${d.max_video_secs ?? 45} detik`, `${p.tokens} token tag ddouq per 2 hari`, 'Centang ungu di profil', 'Sisa kuota terbawa saat diperpanjang'],
+};
+const SUB: Record<string, string> = { free: 'Untuk mulai berbagi', plus: 'Untuk yang rajin posting', pro: 'Untuk kreator Hulhup' };
+
+/** Kartu paket gaya halaman langganan: harga, tombol, daftar manfaat. Dipakai di halaman Paket dan popup. */
+export function PlanCards({ d, reload, only }: { d: any; reload: () => void | Promise<void>; only?: string[] }) {
+  const s = useStore(); const [busy, setBusy] = useState('');
+  const act = d.plan !== 'free';
+  const pend = (kind: string, item: string) => arr(d.pending).some((p: any) => p.kind === kind && p.item === item);
+  const ask = async (kind: string, item: string) => {
+    setBusy(kind + item);
+    try { await Api.req('POST', '/me/plan/request', { kind, item }); toast('Permintaan dikirim. Sedang ditinjau.'); await reload(); } catch (e) { toast(s.err(e), { bad: true }); } finally { setBusy(''); }
+  };
+  const btn = (kind: string, item: string, label: string) => pend(kind, item)
+    ? <div style={{ height: 52, borderRadius: 26, background: 'var(--soft)', color: 'var(--sub)', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Sedang ditinjau</div>
+    : <PBtn loading={busy === kind + item} onClick={() => ask(kind, item)}>{label}</PBtn>;
+  const plans = arr(d.catalog).filter((c: any) => c.kind === 'plan' && (!only || only.includes(c.key))), tops = arr(d.catalog).filter((c: any) => c.kind !== 'plan');
+  const box = { background: 'var(--bg)', border: line, borderRadius: 28, marginBottom: 14, overflow: 'hidden' } as const;
+  const feats = (items: string[], head: string) => <div style={{ padding: '16px 22px 20px', borderTop: line }}>
+    <div style={{ fontWeight: 700, color: 'var(--sub)', marginBottom: 8 }}>{head}</div>
+    {items.map((t) => <div key={t} style={{ display: 'flex', gap: 10, padding: '5px 0', lineHeight: 1.4 }}><Icon n="check_rounded" size={19} color="var(--sub)" /><span>{t}</span></div>)}</div>;
+  return <>
+    {!only ? <div style={box}><div style={{ padding: '22px 22px 18px' }}>
+      <div style={{ fontWeight: 800, fontSize: 24 }}>Gratis</div><div style={{ color: 'var(--sub)', marginTop: 4 }}>{SUB.free}</div>
+      {!act ? <div style={{ marginTop: 14, fontWeight: 700, color: 'var(--sub)' }}>Paket kamu sekarang</div> : null}</div>
+      {feats(FEATS.free(d, null), 'Yang kamu dapat:')}</div> : null}
+    {plans.map((p: any) => {
+      const pct = p.discount > 0 && p.price > 0 ? Math.round((p.discount / p.price) * 100) : 0, mine = d.plan === p.key, canRenew = mine && (d.expiring || d.days_left <= 15);
+      return <div key={p.key} style={box}><div style={{ padding: '22px 22px 18px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ fontWeight: 800, fontSize: 24 }}>{p.label}</span>{p.key === 'pro' ? <Icon n="verified_rounded" size={22} color="#8B5CF6" /> : null}</div>
+        <div style={{ color: 'var(--sub)', marginTop: 4 }}>{SUB[p.key] ?? ''}</div>
+        <div style={{ marginTop: 16, padding: '14px 16px', borderRadius: 18, border: '1.5px solid var(--ink)', background: 'var(--soft)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 22 }}>
+            {pct ? <span style={{ background: 'var(--bg)', borderRadius: 8, padding: '2px 8px', fontWeight: 800, fontSize: 12.5 }}>Hemat {pct}%</span> : null}
+            {p.discount > 0 ? <span style={{ color: 'var(--sub)', textDecoration: 'line-through' }}>{rp(p.price)}</span> : null}</div>
+          <div style={{ fontWeight: 800, fontSize: 24, marginTop: 2 }}>{rp(p.now)}</div>
+          <div style={{ color: 'var(--sub)', fontSize: 13.5 }}>Bulan pertama{p.next !== p.now ? ` · selanjutnya ${rp(p.next)}` : ''}</div></div>
+        <div style={{ marginTop: 14 }}>{mine && !canRenew ? <div style={{ height: 52, borderRadius: 26, background: 'var(--soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>Paket aktif</div>
+          : btn(mine ? 'renew' : 'plan', p.key, mine ? `Perpanjang paket ${p.label}` : act ? `Ganti ke paket ${p.label}` : `Dapatkan paket ${p.label}`)}</div>
+        <div style={{ textAlign: 'center', color: 'var(--sub)', fontSize: 13.5, marginTop: 10 }}>Diproses admin Hulhup</div></div>
+        {feats(FEATS[p.key]?.(d, p) ?? [], p.key === 'pro' ? 'Semua yang ada di Plus, ditambah:' : 'Semua fitur paket Gratis, ditambah:')}</div>;
+    })}
+    {act && !only && tops.length ? <div style={box}><div style={{ padding: '22px 22px 6px', fontWeight: 800, fontSize: 20 }}>Top up</div>
+      {tops.map((t: any) => <div key={t.key} style={{ padding: '14px 22px', borderTop: line, display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1 }}><div style={{ fontWeight: 700 }}>{t.label}</div><div style={{ color: 'var(--sub)', fontSize: 13.5 }}>{t.discount > 0 ? <s>{rp(t.price)}</s> : null} {rp(t.now)}</div></div>
+        <div style={{ width: 120 }}>{btn(t.kind, t.key, 'Ajukan')}</div></div>)}</div> : null}
+  </>;
+}
+
+/** Popup penuh tiap kali masuk (ada tombol X). Muncul untuk akun yang ikut uji coba / sudah di-launch, bila paketnya gratis atau hampir habis, dan admin menyalakan popup. */
 export function PlanPopup() {
-  const s = useStore(); const n = useNav(); const [d, setD] = useState<any>(null); const ran = useRef(false);
+  const s = useStore(); const [d, setD] = useState<any>(null); const ran = useRef(false);
+  const load = () => Api.req('GET', '/me/plan').then((j) => setD(j && { ...j, catalog: arr(j.catalog), pending: arr(j.pending) })).catch(() => {});
   useEffect(() => {
     if (!s.me || ran.current) return; ran.current = true;
-    let seen = ''; try { seen = localStorage.getItem('plan_pop') || ''; } catch {}
-    const today = new Date().toDateString(); if (seen === today) return;
-    Api.req('GET', '/me/plan').then((j) => { if (j.beta && (j.plan === 'free' || j.expiring)) { setD(j); try { localStorage.setItem('plan_pop', today); } catch {} } }).catch(() => {});
+    Api.req('GET', '/me/plan').then((j) => { if (j?.beta && j.popup && (j.plan === 'free' || j.expiring)) setD({ ...j, catalog: arr(j.catalog), pending: arr(j.pending) }); }).catch(() => {});
   }, [s.me?.username]);
   if (!d) return null;
-  const plus = d.catalog.find((c: any) => c.key === 'plus'), pro = d.catalog.find((c: any) => c.key === 'pro');
-  return <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-    <div style={{ background: 'var(--bg)', color: 'var(--ink)', borderRadius: 28, padding: 22, width: '100%', maxWidth: 380, position: 'relative' }}>
-      <button className="tap" aria-label="Tutup" onClick={() => setD(null)} style={{ position: 'absolute', top: 12, right: 12, width: 36, height: 36, borderRadius: 18, background: 'var(--soft)' }}><Icon n="close_rounded" size={20} /></button>
-      <div style={{ fontWeight: 800, fontSize: 21, paddingRight: 40 }}>{d.expiring ? 'Paketmu hampir habis' : 'Dapatkan lebih banyak di Hulhup'}</div>
-      <div style={{ color: 'var(--sub)', lineHeight: 1.7, marginTop: 12, fontSize: 14.5 }}>
-        {plus ? <div><b style={{ color: 'var(--ink)' }}>Plus</b> · {plus.quota} kuota foto/video, {plus.tokens} token ddouq</div> : null}
-        {pro ? <div><b style={{ color: 'var(--ink)' }}>Pro</b> · {pro.quota} kuota, {pro.tokens} token, centang ungu <Icon n="verified_rounded" size={15} color="#8B5CF6" /></div> : null}
-        <div>Video sampai 45 detik, kuota terbawa saat diperpanjang.</div>
-      </div>
-      <div style={{ marginTop: 18 }}><PBtn onClick={() => { setD(null); n.push('/plan'); }}>{d.expiring ? 'Perpanjang' : 'Lihat paket'}</PBtn></div>
-    </div>
-  </div>;
-}
-
-const inp = { width: '100%', padding: '10px 12px', borderRadius: 14, background: 'var(--bg)', marginTop: 4 } as const;
-/** Tab admin: tinjau permintaan, atur harga/diskon, akun uji coba, QR pembayaran. */
-export function PlansAdmin() {
-  const s = useStore(); const [d, setD] = useState<any>(null); const [beta, setBeta] = useState('');
-  const load = () => Api.req('GET', '/admin/plans').then((j) => { setD(j && { ...j, catalog: arr(j.catalog), requests: arr(j.requests) }); setBeta(arr(j?.beta).join(', ')); }).catch((e) => toast(s.err(e), { bad: true }));
-  useEffect(() => { load(); }, []);
-  const run = async (fn: () => Promise<any>, ok: string) => { try { await fn(); toast(ok); load(); } catch (e) { toast(s.err(e), { bad: true }); } };
-  if (!d) return <Loader k="form" />;
-  const item = (r: any) => `${r.kind === 'plan' ? 'Ajukan' : r.kind === 'renew' ? 'Perpanjang' : 'Top up'} ${d.catalog.find((c: any) => c.key === r.item)?.label ?? r.item}`;
-  return <div>
-    <b style={{ display: 'block', margin: '4px 4px 8px' }}>Permintaan masuk ({d.requests.length})</b>
-    {d.requests.length === 0 ? <div style={{ ...card, color: 'var(--sub)' }}>Tidak ada permintaan.</div> : d.requests.map((r: any) => <div key={r.id} style={card}>
-      <div><b>{r.name}</b> <span style={{ color: 'var(--sub)' }}>@{r.user}</span></div>
-      <div style={{ marginTop: 4 }}>{item(r)} · {rp(r.price)}</div><div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{dt(r.created)}</div>
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        <PBtn onClick={() => run(() => Api.req('POST', `/admin/plans/requests/${r.id}/approve`), 'Disetujui')}>Setujui</PBtn>
-        <PBtn ghost onClick={() => run(() => Api.req('POST', `/admin/plans/requests/${r.id}/reject`), 'Ditolak')}>Tolak</PBtn>
-      </div>
-    </div>)}
-
-    <b style={{ display: 'block', margin: '18px 4px 8px' }}>Harga & diskon</b>
-    {d.catalog.map((c: any) => <CatalogEdit key={c.key + c.price + c.discount + c.label} c={c} save={(b) => run(() => Api.req('PUT', `/admin/plans/catalog/${c.key}`, b), 'Tersimpan')} />)}
-
-    <b style={{ display: 'block', margin: '18px 4px 8px' }}>Akun uji coba</b>
-    <div style={card}>
-      <div style={{ color: 'var(--sub)', fontSize: 13 }}>Hanya akun ini yang melihat paket. Pisahkan dengan koma.</div>
-      <input value={beta} onChange={(e) => setBeta(e.target.value)} style={inp} />
-      <div style={{ marginTop: 10 }}><PBtn onClick={() => run(() => Api.req('PUT', '/admin/plans/beta', { users: beta.split(/[ ,]+/).filter(Boolean) }), 'Tersimpan')}>Simpan</PBtn></div>
-    </div>
-
-    <b style={{ display: 'block', margin: '18px 4px 8px' }}>Beri paket langsung</b>
-    <GrantBox run={run} />
-
-    <b style={{ display: 'block', margin: '18px 4px 8px' }}>QR pembayaran</b>
-    <div style={card}>
-      <div style={{ color: 'var(--sub)', fontSize: 13, marginBottom: 10 }}>{d.qr_has ? 'Gambar QR tersimpan.' : 'Belum ada gambar.'} Tampil ke pengguna hanya kalau dinyalakan.</div>
-      <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; run(async () => { const r = await fetch(API + '/admin/plans/qr', { method: 'POST', headers: Api.headers(f.type), body: f }); if (!r.ok) throw new Error('bad'); }, 'QR diunggah'); }} />
-      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-        <PBtn disabled={!d.qr_has} onClick={() => run(() => Api.req('PUT', '/admin/plans/qr', { on: !d.qr_on }), d.qr_on ? 'QR disembunyikan' : 'QR ditampilkan')}>{d.qr_on ? 'Sembunyikan' : 'Tampilkan'}</PBtn>
-        {d.qr_has ? <PBtn ghost onClick={async () => { if (await confirmDlg('Hapus QR', 'Gambar QR dihapus.', 'Hapus', true)) run(() => Api.req('DELETE', '/admin/plans/qr'), 'QR dihapus'); }}>Hapus</PBtn> : null}
-      </div>
-    </div>
-
-    <b style={{ display: 'block', margin: '18px 4px 8px' }}>Paket aktif ({d.subs.filter((x: any) => x.active).length})</b>
-    {d.subs.map((x: any) => <div key={x.user} style={{ ...card, padding: 12 }}><b>@{x.user}</b> · {PLAN_NAME[x.plan] ?? x.plan} · {x.active ? 'sampai ' + dt(x.end_at) : 'habis ' + dt(x.end_at)}</div>)}
-  </div>;
-}
-function CatalogEdit({ c, save }: { c: any; save: (b: any) => void }) {
-  const [f, setF] = useState({ label: c.label, price: String(c.price), discount: String(c.discount), next_price: c.next == null ? '' : String(c.next), quota: String(c.quota), tokens: String(c.tokens), amount: String(c.amount), active: c.active });
-  const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
-  const row = (k: string, l: string) => <label style={{ display: 'block', fontSize: 12.5, color: 'var(--sub)', marginTop: 8 }}>{l}<input value={(f as any)[k]} onChange={set(k)} inputMode={k === 'label' ? 'text' : 'numeric'} style={inp} /></label>;
-  return <div style={card}>
-    <div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{c.key}</b><label style={{ fontSize: 13 }}><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> aktif</label></div>
-    {row('label', 'Nama')}{row('price', 'Harga asli (Rp)')}{row('discount', 'Diskon (Rp)')}{row('next_price', 'Harga bulan berikutnya (Rp)')}
-    {c.kind === 'plan' ? <>{row('quota', 'Kuota per bulan')}{row('tokens', 'Token ddouq per 2 hari')}</> : row('amount', 'Jumlah yang ditambah')}
-    <div style={{ color: 'var(--sub)', fontSize: 12.5, marginTop: 8 }}>Tampil ke pengguna: {rp(Math.max(0, +f.price - +f.discount))}</div>
-    <div style={{ marginTop: 10 }}><PBtn onClick={() => save({ ...f, price: +f.price, discount: +f.discount, next_price: f.next_price === '' ? null : +f.next_price, quota: +f.quota, tokens: +f.tokens, amount: +f.amount })}>Simpan</PBtn></div>
-  </div>;
-}
-function GrantBox({ run }: { run: (fn: () => Promise<any>, ok: string) => void }) {
-  const [u, setU] = useState(''); const [p, setP] = useState('plus');
-  return <div style={card}>
-    <input value={u} onChange={(e) => setU(e.target.value)} placeholder="username" style={inp} />
-    <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>{['free', 'plus', 'pro'].map((k) => <button key={k} className="tap" onClick={() => setP(k)} style={{ padding: '8px 14px', borderRadius: 999, fontWeight: 800, background: p === k ? 'var(--ink)' : 'var(--bg)', color: p === k ? 'var(--bg)' : 'var(--ink)' }}>{PLAN_NAME[k]}</button>)}</div>
-    <div style={{ marginTop: 10 }}><PBtn onClick={() => run(() => Api.req('POST', '/admin/plans/grant', { username: u.trim().replace(/^@/, ''), plan: p }), 'Paket diberikan')}>Berikan 30 hari</PBtn></div>
-  </div>;
+  return <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--soft)', overflowY: 'auto', paddingTop: 'env(safe-area-inset-top)' }}>
+    <div style={{ maxWidth: 520, margin: '0 auto', padding: '8px 16px calc(40px + env(safe-area-inset-bottom))' }}>
+      <button className="tap" aria-label="Tutup" onClick={() => setD(null)} style={{ width: 44, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="close_rounded" size={26} /></button>
+      <div style={{ textAlign: 'center', fontWeight: 800, fontSize: 24, lineHeight: 1.3, padding: '4px 20px 18px' }}>{d.expiring ? 'Paketmu hampir habis' : 'Lebih banyak kuota, lebih bebas berbagi'}</div>
+      <PlanCards d={d} reload={load} only={['plus', 'pro']} />
+    </div></div>;
 }

@@ -25,6 +25,8 @@ export function okBirth(s) {
   const d = new Date(s + 'T00:00:00Z');
   return !isNaN(d) && dayStr(d) === s && d.getTime() <= Date.now() && d.getUTCFullYear() >= 1900;
 }
+export const MIN_AGE = 13;
+export const okEmail = (s) => s.length <= 254 && /^[^\s@]{1,64}@[^\s@.]+(\.[^\s@.]+)+$/.test(s);
 export function ageOf(s) {
   const b = new Date(s + 'T00:00:00Z'), n = new Date();
   let a = n.getUTCFullYear() - b.getUTCFullYear();

@@ -153,8 +153,8 @@ export function OwnerRow({ a, more }: { a: A; more?: () => void }) {
   return <div className="hrow">
     <Link href={`/@${a.owner}`} onClick={(e) => e.stopPropagation()}><Avatar url={a.ownerAvatar} name={a.ownerName} size={42} /></Link>
     <Link href={`/@${a.owner}`} onClick={(e) => e.stopPropagation()} style={{ flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
-      <div style={{ display: 'flex', alignItems: 'center' }}><span className="hname" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.ownerName}</span>{a.ownerVerified ? <Verified u={a.owner} /> : null}</div>
-      <div className="hsub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.owner} · {s.when(a.created)}</div></Link>
+      <div style={{ display: 'flex', alignItems: 'center' }}><span className="hname" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.owner}</span>{a.ownerVerified ? <Verified u={a.owner} /> : null}</div>
+      <div className="hsub" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.when(a.created)}</div></Link>
     {more ? <IconBtn n="more_horiz_rounded" color="var(--sub)" onClick={more} label="Menu" /> : null}
   </div>;
 }
@@ -185,6 +185,17 @@ function QuoteBtn({ a, close }: { a: A; close: () => void }) {
   const s = useStore(); const r = useRouter();
   return <PBtn ghost icon="format_quote_rounded" onClick={() => { close(); r.push(`/new?quote=${encodeURIComponent(postLink(a.id))}`); }}>{s.t('quote_act')}</PBtn>;
 }
+function editSheet(a: A) {
+  const s = store;
+  return sheet((close) => { const Ed = () => { const [v, setV] = useState(a.text ?? a.desc ?? ''); const [b, setB] = useState(false);
+    return <div className="stack" style={{ gap: 10 }}>
+      <b style={{ fontSize: 17 }}>{s.t('edit_post')}</b>
+      <textarea className="cp-ta" rows={5} value={v} autoFocus onChange={(e) => setV(e.target.value)} />
+      <div style={{ fontSize: 12.5, color: 'var(--sub)' }}>{s.t('edit_note')}</div>
+      <PBtn loading={b} onClick={async () => { setB(true); try { await Api.req('PATCH', `/audios/${a.id}`, { text: v }); a.text = v; a.desc = v.slice(0, 300); toast(s.t('edit_saved')); s.notify(); close(); } catch (e) { toast(s.err(e), { bad: true }); } setB(false); }}>{s.t('save')}</PBtn>
+    </div>; };
+    return <Ed />; });
+}
 export function postMenu(a: A, onDeleted?: () => void) {
   const s = store, mine = s.me?.username === a.owner;
   return sheet((close) => <div className="stack" style={{ gap: 10 }}>
@@ -195,6 +206,7 @@ export function postMenu(a: A, onDeleted?: () => void) {
     </div> : null}
     <PBtn ghost hk="share" onClick={() => { close(); sharePost(a); }}>{s.t('share')}</PBtn>
     {s.me ? <QuoteBtn a={a} close={close} /> : null}
+    {mine && Date.now() - a.created <= 600000 ? <PBtn ghost icon="edit_outlined" onClick={() => { close(); editSheet(a); }}>{s.t('edit_post')}</PBtn> : null}
     {mine ? <PBtn ghost icon="delete_outline_rounded" fg="var(--heart)" onClick={async () => {
       close();
       if (!(await confirmDlg(s.t('delete'), s.t('delete_audio_q'), s.t('delete'), true))) return;

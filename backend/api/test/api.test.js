@@ -15,11 +15,11 @@ async function call(method, path, { token, body, raw, ip } = {}) {
 }
 const mp3 = (n = 2000) => Buffer.concat([Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, 0]), Buffer.alloc(n, 1)]);
 const mkpost = async (t, text, extra = {}, audio = mp3()) => { const r = await call('POST', '/posts', { token: t, body: { in_rand: true, in_hups: true, text, audios: 1, in_rand: true, in_hups: true, ...extra } }); if (!r.id) return r; const u = await call('POST', `/posts/${r.id}/audio?secs=3`, { token: t, raw: audio }); assert.equal(u.ok, true, JSON.stringify(u)); return r; };
-const reg = async (u) => { const r = await call('POST', '/register', { body: { name: u, username: u, password: 'secret1', birth: '2000-01-01' }, ip: '9.9.' + u }); if (!r.token) console.log('REG', u, JSON.stringify(r)); return r.token; };
+const reg = async (u) => { const r = await call('POST', '/register', { body: { name: u, username: u, password: 'secret1', birth: '2000-01-01', email: u + '@mail.test' }, ip: '9.9.' + u }); if (!r.token) console.log('REG', u, JSON.stringify(r)); return r.token; };
 
 test('alur utama', async () => {
   const a = await reg('alice'), b = await reg('bobby');
-  assert.equal((await call('POST', '/register', { body: { name: 'x', username: 'alice', password: 'secret1', birth: '2000-01-01' } })).error, 'username_taken');
+  assert.equal((await call('POST', '/register', { body: { name: 'x', username: 'alice', password: 'secret1', birth: '2000-01-01', email: 'a@mail.test' } })).error, 'username_taken');
   assert.equal((await call('POST', '/login', { body: { username: 'alice', password: 'salah!!' } })).error, 'bad_credentials');
   assert.equal((await call('POST', '/audios?secs=5&rand=public&desc=hai', { token: a, raw: mp3() })).ok, true);
   assert.equal((await call('POST', '/audios?secs=25&rand=friend', { token: a, raw: mp3() })).ok, true);
@@ -128,7 +128,7 @@ test('akun dibanned diblokir', async () => {
 });
 
 test('laporan, keluar perangkat lain, spasi sandi', async () => {
-  assert.equal((await call('POST', '/register', { body: { name: 'x', username: 'spasi', password: 'a b c d e', birth: '2000-01-01' }, ip: '7.7.7.7' })).error, 'bad_password');
+  assert.equal((await call('POST', '/register', { body: { name: 'x', username: 'spasi', password: 'a b c d e', birth: '2000-01-01', email: 'a@mail.test' }, ip: '7.7.7.7' })).error, 'bad_password');
   const a = await reg('frank'), b = await reg('gina'), c = await reg('hank'), d = await reg('iris');
   await call('POST', '/audios?secs=3&rand=public&desc=lapor', { token: a, raw: mp3() });
   let id = null;
@@ -281,7 +281,7 @@ test('notifikasi bisa dihapus semua atau dipilih; terkirim; lupa sandi', async (
   assert.equal((await call('GET', '/me/sent?to=notib', { token: a })).audios.length, 1);
   assert.equal((await call('GET', '/hups?f=me', { token: b })).items.length, 1);
   // lupa sandi lewat kode pemulihan
-  const rg = await call('POST', '/register', { body: { name: 'lupa', username: 'lupaa', password: 'secret1', birth: '2000-01-01' }, ip: '7.7.7.7' });
+  const rg = await call('POST', '/register', { body: { name: 'lupa', username: 'lupaa', password: 'secret1', birth: '2000-01-01', email: 'lupa@mail.test' }, ip: '7.7.7.7' });
   assert.match(rg.recovery, /^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/);
   assert.equal((await call('POST', '/recover', { body: { username: 'lupaa', code: 'salah-salah-sala', password: 'baru123' } })).error, 'bad_recovery');
   const ok = await call('POST', '/recover', { body: { username: 'lupaa', code: rg.recovery.toUpperCase(), password: 'baru123' } });
@@ -634,20 +634,21 @@ test('paket: kuota, permintaan, perpanjang, hapus & pemulihan', async () => {
   const st1 = await call('GET', '/me/plan', { token: a });
   assert.equal(st1.plan, 'pro'); assert.equal(st1.quota.total, 50); assert.equal(st1.quota.left, 50); assert.equal(st1.tokens.lim, 20); assert.equal(st1.pending.length, 0);
   assert.equal((await q(`select badge from users where username='plgusr'`)).rows[0].badge, 'purple');
-  // foto = 2 kuota, video 30 dtk = 15, video > 45 ditolak
+  // foto = 2 kuota, video 1 kuota per 1,5 dtk (30 dtk = 20), video > 45 ditolak
+  { const P = await import('../lib/plans.js'); assert.equal(P.costOf('plus', 'video', 1), 1); assert.equal(P.costOf('plus', 'video', 1.5), 1); assert.equal(P.costOf('pro', 'video', 3), 2); assert.equal(P.costOf('pro', 'video', 45), 30); assert.equal(P.costOf('plus', 'image', 0), 3); }
   const body = (x) => ({ in_rand: true, in_hups: true, text: 't', audios: 1, ...x });
   assert.equal((await call('POST', '/posts', { token: a, body: body({ media_kind: 'video', media_secs: 50 }) })).error, 'video_too_long');
   const p1 = await call('POST', '/posts', { token: a, body: body({ media_kind: 'image' }) }); assert.ok(p1.id);
   const p2 = await call('POST', '/posts', { token: a, body: body({ media_kind: 'video', media_secs: 30 }) }); assert.ok(p2.id);
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 2 - 15);
+  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 2 - 20);
   // hapus dalam 10 hari: kuota kembali
   await call('DELETE', `/audios/${p1.id}`, { token: a });
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 15);
+  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 20);
   // hapus setelah 10 hari: kuota hangus
   await q('update quota_use set used_at=$2 where post_id=$1', [p2.id, Date.now() - 11 * 86400e3]);
   await q(`update subs set start_at=start_at-$1, end_at=end_at-$1 where user_id=(select id from users where username='plgusr')`, [12 * 86400e3]);
   await call('DELETE', `/audios/${p2.id}`, { token: a });
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 15);
+  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 20);
   // slot rebutan tidak dipakai pemilik paket
   assert.equal((await call('GET', '/media-slot')).open, true);
   // top up kuota + token
@@ -678,4 +679,23 @@ test('paket: kuota, permintaan, perpanjang, hapus & pemulihan', async () => {
   const st3 = await call('GET', '/me/plan', { token: a });
   assert.equal(st3.plan, 'free'); assert.equal((await q(`select badge from users where username='plgusr'`)).rows[0].badge, null);
   assert.equal((await call('GET', '/me/plan', { token: b })).beta, false);
+});
+
+test('usia minimal, email, edit post 10 menit, launch paket', async () => {
+  const y = new Date().getUTCFullYear(), base = { name: 'kid', username: 'kidd', password: 'secret1', email: 'kid@mail.test' };
+  assert.equal((await call('POST', '/register', { body: { ...base, birth: `${y - 10}-01-01` }, ip: '6.6.6.1' })).error, 'too_young');
+  assert.equal((await call('POST', '/register', { body: { ...base, birth: '2000-01-01', email: 'bukan-email' }, ip: '6.6.6.1' })).error, 'bad_email');
+  assert.equal((await call('POST', '/register', { body: { ...base, birth: '2000-01-01', email: '' }, ip: '6.6.6.1' })).error, 'bad_email');
+  const { q } = await import('../lib/db.js');
+  const t = await reg('editr');
+  assert.equal((await call('GET', '/me', { token: t })).user.email, 'editr@mail.test');
+  assert.equal((await call('PATCH', '/me', { token: t, body: { birth: `${y - 12}-05-05` } })).error, 'too_young');
+  const p = await call('POST', '/posts', { token: t, body: { in_rand: true, in_hups: true, text: 'awal', audios: 0 } }); assert.ok(p.id);
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: t, body: { text: 'sesudah edit' } })).ok, true);
+  assert.equal((await call('GET', `/posts/${p.id}`, { token: t })).text ?? (await call('GET', `/posts/${p.id}`, { token: t })).post?.text, 'sesudah edit');
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: t, body: { text: '' } })).error, 'empty');
+  const other = await reg('editr2');
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: other, body: { text: 'curi' } })).error, 'not_found');
+  await q('update audios set created=$2 where id=$1', [p.id, Date.now() - 11 * 60 * 1000]);
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: t, body: { text: 'telat' } })).error, 'edit_closed');
 });

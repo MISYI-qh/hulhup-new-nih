@@ -46,7 +46,7 @@ export function BirthField({ label, value, onChange }: { label: string; value: s
   const s = useStore(); const d = value ? new Date(value + 'T00:00:00') : null; const ok = d && !isNaN(+d);
   return <div><div style={{ margin: '0 0 6px 6px', fontSize: 13, fontWeight: 600, color: 'var(--sub)' }}>{label}</div>
     <button className="tap" style={{ height: 56, width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 18px', background: 'var(--soft)', borderRadius: 28, textAlign: 'left' }}
-      onClick={async () => { const r = await sheet<Date>((close) => <BirthSheet init={ok ? d! : new Date(new Date().getFullYear() - 18, 0, 1)} close={close as any} />); if (r) onChange(iso(r.getFullYear(), r.getMonth() + 1, r.getDate())); }}>
+      onClick={async () => { const r = await sheet<Date>((close) => <BirthSheet init={ok ? d! : new Date(2011, 11, 14)} close={close as any} />); if (r) onChange(iso(r.getFullYear(), r.getMonth() + 1, r.getDate())); }}>
       <span key={value} className="rise" style={{ flex: 1, fontSize: 16, fontWeight: 500 }}>{ok ? `${d!.getDate()} ${MONTHS[s.lang][d!.getMonth()]} ${d!.getFullYear()}` : ''}</span>
       {ok ? <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sub)' }}>{ageOf(value)} {s.t('years')}</span> : null}
       <Icon n="unfold_more_rounded" color="var(--sub)" /></button></div>;
@@ -75,7 +75,7 @@ export async function newRecovery() {
 export function AuthScreen() {
   const s = useStore(); const n = useNav();
   const [reg, setReg] = useState(false), [busy, setBusy] = useState(false);
-  const [name, setName] = useState(''), [user, setUser] = useState(''), [pw, setPw] = useState(''), [age, setAge] = useState('');
+  const [name, setName] = useState(''), [user, setUser] = useState(''), [pw, setPw] = useState(''), [age, setAge] = useState(''), [email, setEmail] = useState('');
   const [gTok, setGTok] = useState<string | null>(null);
   const finish = async (rj: any) => { if (rj?.recovery) await showRecoveryCode(`${rj.recovery}`); toast(`${s.t('welcome')}, ${s.me!.name}`); n.back(); };
   const afterG = async (tk: string) => {
@@ -100,7 +100,7 @@ export function AuthScreen() {
   const go = async () => {
     setBusy(true);
     try {
-      if (reg) { const rj = await s.auth('/register', { name, username: user, password: pw, birth: age }); await showRecoveryCode(`${rj.recovery}`); }
+      if (reg) { const rj = await s.auth('/register', { name, username: user, password: pw, birth: age, email }); await showRecoveryCode(`${rj.recovery}`); }
       else await s.auth('/login', { username: user, password: pw });
       toast(`${s.t('welcome')}, ${s.me!.name}`); n.back();
     } catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
@@ -122,6 +122,7 @@ export function AuthScreen() {
         {reg ? <Field label={s.t('name')} value={name} onChange={setName} max={40} auto="name" /> : null}
         <Field label={s.t('username')} value={user} onChange={setUser} max={20} auto="username" />
         <Field label={s.t('password')} value={pw} onChange={setPw} secret auto={reg ? 'new-password' : 'current-password'} />
+        {reg ? <Field label={s.t('email')} value={email} onChange={setEmail} max={254} auto="email" type="email" /> : null}
         {reg ? <BirthField label={s.t('age')} value={age} onChange={setAge} /> : null}
       </div>
       <div style={{ height: 28 }} /><PBtn loading={busy} onClick={go}>{reg ? s.t('register') : s.t('login')}</PBtn>

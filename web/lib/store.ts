@@ -20,12 +20,12 @@ export const arr = (x: unknown): any[] => (Array.isArray(x) ? x : []);
 // ---------- model ----------
 export type Label = { id: number; name: string };
 export class U {
-  username: string; name: string; bio: string; birth: string; pvis: string; rvis: string;
+  username: string; name: string; bio: string; birth: string; email: string; pvis: string; rvis: string;
   avatar: string | null; cover: string | null; age: number; audios: number; streak: number; days: number; taps: number; rels: number;
   followers: number; following: number; isFollowing: boolean; isMe: boolean; verified: boolean; avatarAi: boolean; avatarAiKind: string;
   labels: Record<number, string>;
   constructor(j: any) {
-    this.username = j.username; this.name = j.name; this.bio = j.bio ?? ''; this.birth = j.birth ?? ''; this.avatar = j.avatar ?? null; this.cover = j.cover ?? null;
+    this.username = j.username; this.name = j.name; this.bio = j.bio ?? ''; this.birth = j.birth ?? ''; this.email = j.email ?? ''; this.avatar = j.avatar ?? null; this.cover = j.cover ?? null;
     this.pvis = j.pvis ?? 'public'; this.rvis = j.rvis ?? 'public'; this.streak = j.streak ?? 0; this.days = j.days ?? 0; this.taps = j.taps ?? 0;
     this.age = j.age ?? 0; this.rels = j.rels ?? 0; this.audios = j.audios ?? 0; this.followers = j.followers ?? 0; this.following = j.following ?? 0;
     this.isFollowing = j.is_following === true; this.isMe = j.is_me === true; this.verified = j.verified === true; this.avatarAi = j.avatar_ai === true;

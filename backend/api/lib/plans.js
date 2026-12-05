@@ -5,23 +5,27 @@ import { ApiErr, now } from './util.js';
 export const CYCLE = 30 * 86400e3, WARN = 5 * 86400e3, REFUND_WINDOW = 10 * 86400e3, TOKEN_WINDOW = 2 * 86400e3;
 export const FREE_TOKENS = 3, MAX_VIDEO_SECS = 45;
 // biaya kuota per jenis unggahan
-export const COSTS = {
-  plus: { photo: 3, v15: 12, v30: 25, v45: 30 },
-  pro: { photo: 2, v15: 8, v30: 15, v45: 20 },
-};
+// video: 1 kuota per 1,5 detik (dibulatkan ke atas), dihitung otomatis oleh sistem; foto tetap per paket
+export const VIDEO_SECS_PER_QUOTA = 1.5;
+export const COSTS = { plus: { photo: 3 }, pro: { photo: 2 } };
 export const costOf = (plan, kind, secs) => {
   const c = COSTS[plan]; if (!c) return 0;
   if (kind === 'image') return c.photo;
-  const s = Math.max(1, Math.ceil(Number(secs) || 0));
-  if (s > MAX_VIDEO_SECS) throw new ApiErr('video_too_long', 400);
-  return s <= 15 ? c.v15 : s <= 30 ? c.v30 : c.v45;
+  const raw = Math.max(0, Number(secs) || 0);
+  if (Math.ceil(raw) > MAX_VIDEO_SECS) throw new ApiErr('video_too_long', 400);
+  return Math.max(1, Math.ceil(raw / VIDEO_SECS_PER_QUOTA - 1e-9));
 };
 
 export const kvGet = async (k, d = '') => (await one('select v from kv where k=$1', [k]))?.v ?? d;
 export const kvSet = (k, v) => q('insert into kv(k, v) values ($1,$2) on conflict (k) do update set v=excluded.v', [k, String(v)]);
 
 export async function betaList() { return (await kvGet('beta_users', 'qih,hulhup')).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean); }
-export async function isBeta(u) { return !!u && (await betaList()).includes(String(u.username).toLowerCase()); }
+/** Fitur paket terlihat oleh akun ini? Bila admin sudah "launch" ke publik: semua akun; kalau belum: hanya akun pilihan admin. */
+export async function isBeta(u) {
+  if (!u) return false;
+  if ((await kvGet('plan_public', '0')) === '1') return true;
+  return (await betaList()).includes(String(u.username).toLowerCase());
+}
 
 const catalogRow = (key) => one('select * from catalog where key=$1', [key]);
 export async function catalogList(all = false) {
@@ -97,7 +101,7 @@ export async function planStatus(u) {
   const reqs = await many(`select id, kind, item, status, created from sub_requests where user_id=$1 and status='pending' order by id`, [u.id]);
   const cat = (await catalogList()).map(priceView);
   const qrOn = (await kvGet('pay_qr_on', '0')) === '1' && !!(await kvGet('pay_qr_key', ''));
-  const out = { beta: true, plan: act ? act.plan : 'free', pending: reqs.map((r) => ({ id: Number(r.id), kind: r.kind, item: r.item })), catalog: cat, qr: qrOn, costs: COSTS, max_video_secs: MAX_VIDEO_SECS, tokens: await tokenState(u) };
+  const out = { beta: true, plan: act ? act.plan : 'free', pending: reqs.map((r) => ({ id: Number(r.id), kind: r.kind, item: r.item })), catalog: cat, qr: qrOn, costs: Object.fromEntries(Object.entries(COSTS).map(([k, v]) => [k, { ...v, secs_per_quota: VIDEO_SECS_PER_QUOTA }])), popup: (await kvGet('plan_popup', '1')) === '1', max_video_secs: MAX_VIDEO_SECS, tokens: await tokenState(u) };
   if (act) {
     out.start_at = Number(act.start_at); out.ends_at = Number(act.end_at);
     out.days_left = Math.max(0, Math.ceil((Number(act.end_at) - now()) / 86400e3));

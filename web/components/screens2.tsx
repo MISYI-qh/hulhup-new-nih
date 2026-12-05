@@ -121,22 +121,26 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
   const gone = (id: number) => { setList((c) => c.filter((e) => e.id !== id)); setLiked((c) => c.filter((e) => e.id !== id)); setSaved((c) => c.filter((e) => e.id !== id)); };
   return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : null}>
     {(loading || !s.ready) && !(initial?.user && user) ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>
-      <div style={{ padding: '10px 24px 0' }}><button className="tap" disabled={!user.avatar} onClick={() => setView(true)} aria-label={user.name} style={{ display: 'block', borderRadius: '50%' }}><Avatar url={user.avatar} name={user.name} size={96} /></button></div>
-      <div style={{ padding: '16px 24px 0', textAlign: 'left' }}>
-        <div className="row2" style={{ gap: 6 }}><h1 style={{ margin: 0, fontWeight: 800, fontSize: 24, letterSpacing: -.5 }}>{user.name}</h1>{user.verified ? <Icon n="verified_rounded" size={22} color={badgeColor(user.username)} /> : null}</div>
-        <div style={{ color: 'var(--sub)', fontSize: 15, marginTop: 2 }}>{user.username}</div>
-        {user.avatarAi ? <AiTag label={s.t(user.avatarAiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo')} /> : null}
-        {user.bio ? <div style={{ marginTop: 12 }}><MentionText text={user.bio} style={{ fontSize: 15, lineHeight: 1.45 }} /></div> : null}
-        <div className="row2" style={{ gap: 22, flexWrap: 'wrap', marginTop: 16 }}>{stat(user.followers, s.t('followers'), `/@${u}/followers`)}{stat(user.following, s.t('following'), `/@${u}/following`)}{stat(relCount, s.t('rel_title'), `/@${u}/relations`, mine && relIn > 0)}</div>
-        {mine && (user.streak > 0 || user.days > 0) ? <div style={{ marginTop: 14 }}><StreakChip streak={user.streak} days={user.days} open /></div> : !mine && user.streak > 0 ? <div style={{ marginTop: 14 }}><StreakChip streak={user.streak} days={0} /></div> : null}
-        <div style={{ height: 18 }} />
+      <div style={{ padding: '6px 20px 0' }}>
+        <div className="row2" style={{ gap: 14, alignItems: 'center' }}>
+          <button className="tap" disabled={!user.avatar} onClick={() => setView(true)} aria-label={user.name} style={{ display: 'block', borderRadius: '50%', flexShrink: 0 }}><Avatar url={user.avatar} name={user.name} size={72} /></button>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="row2" style={{ gap: 5 }}><h1 style={{ margin: 0, fontWeight: 800, fontSize: 20, letterSpacing: -.4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{user.name}</h1>{user.verified ? <Icon n="verified_rounded" size={18} color={badgeColor(user.username)} /> : null}</div>
+            <div style={{ color: 'var(--sub)', fontSize: 14, marginTop: 1 }}>{user.username}</div>
+            {user.avatarAi ? <AiTag label={s.t(user.avatarAiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo')} /> : null}
+          </div>
+        </div>
+        {user.bio ? <div style={{ marginTop: 10 }}><MentionText text={user.bio} style={{ fontSize: 14, lineHeight: 1.4 }} /></div> : null}
+        <div className="row2" style={{ gap: 18, flexWrap: 'wrap', marginTop: 10 }}>{stat(user.followers, s.t('followers'), `/@${u}/followers`)}{stat(user.following, s.t('following'), `/@${u}/following`)}{stat(relCount, s.t('rel_title'), `/@${u}/relations`, mine && relIn > 0)}</div>
+        {mine && (user.streak > 0 || user.days > 0) ? <div style={{ marginTop: 10 }}><StreakChip streak={user.streak} days={user.days} open /></div> : !mine && user.streak > 0 ? <div style={{ marginTop: 10 }}><StreakChip streak={user.streak} days={0} /></div> : null}
+        <div style={{ height: 12 }} />
         {!mine && s.me ? <div className="stack" style={{ gap: 10 }}>
           <PBtn loading={busy} ghost={user.isFollowing} icon={user.isFollowing ? 'check_rounded' : 'person_add_alt_1_rounded'} onClick={async () => { await follow(); tick(); }}>{user.isFollowing ? s.t('unfollow') : s.t('follow')}</PBtn>
           {relBtns()}
           <button className="tap row2" style={{ justifyContent: 'center', padding: 10, color: 'var(--sub)', fontSize: 13, fontWeight: 600, gap: 6 }} onClick={() => reportSheet({ user: user.username })}><Icon n="flag_outlined" size={16} />{s.t('report')}</button></div> : null}
         {!mine && !s.me ? <PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login')}</PBtn> : null}
       </div>
-      <div style={{ height: 22 }} /><div style={{ padding: '0 20px' }}><Seg<number> items={[[0, s.t('posts_tab')], ...(mine ? [[2, s.t('sorot_tab')], [3, s.t('saved_tab')]] as [number, string][] : [])]} value={tab} on={switchTab} /></div><div style={{ height: 14 }} />
+      <div style={{ height: 14 }} /><div style={{ padding: '0 20px' }}><Seg<number> items={[[0, s.t('posts_tab')], ...(mine ? [[2, s.t('sorot_tab')], [3, s.t('saved_tab')]] as [number, string][] : [])]} value={tab} on={switchTab} /></div><div style={{ height: 14 }} />
       {locked && !mine ? <Empty icon="lock_outline_rounded" text={s.t('locked')} /> : !shown.length ? <Empty icon="graphic_eq_rounded" text={tab === 2 ? s.t('empty_liked') : tab === 3 ? s.t('empty_saved') : s.t('no_posts')} />
         : <div style={{ padding: '0 20px' }}>{shown.map((a) => <PostCard key={`${tab}_${a.id}`} a={a} scope={scope.current} onDeleted={() => gone(a.id)} />)}</div>}
       {view && user.avatar ? <ImageViewer url={user.avatar} name={user.name} close={() => setView(false)} /> : null}
@@ -199,9 +203,9 @@ const pickFile = (accept: string) => new Promise<File | null>((res) => { const i
 
 export function EditProfileScreen() {
   const s = useStore(); const n = useNav(); const me = s.me;
-  const [name, setName] = useState(me?.name ?? ''), [user, setUser] = useState(me?.username ?? ''), [bio, setBio] = useState(me?.bio ?? ''), [age, setAge] = useState(me?.birth ?? '');
+  const [name, setName] = useState(me?.name ?? ''), [user, setUser] = useState(me?.username ?? ''), [bio, setBio] = useState(me?.bio ?? ''), [age, setAge] = useState(me?.birth ?? ''), [email, setEmail] = useState(me?.email ?? '');
   const [busy, setBusy] = useState(false), [up, setUp] = useState(false), [view, setView] = useState(false);
-  useEffect(() => { if (me) { setName(me.name); setUser(me.username); setBio(me.bio); setAge(me.birth); } }, [s.ready]); // eslint-disable-line
+  useEffect(() => { if (me) { setName(me.name); setUser(me.username); setBio(me.bio); setAge(me.birth); setEmail(me.email); } }, [s.ready]); // eslint-disable-line
   if (!me) return <Screen title={s.t('edit_profile')}>{s.ready ? <NeedLogin /> : <Loader k="form" />}</Screen>;
   const change = async () => {
     const f = await pickFile('image/*'); if (!f) return; setUp(true);
@@ -221,7 +225,7 @@ export function EditProfileScreen() {
   };
   const save = async () => {
     setBusy(true);
-    try { const j = await Api.req('PATCH', '/me', { name, username: user, bio, birth: age }); await s.refresh(); toast(s.t('saved')); history.length > 1 ? n.back() : n.replace(`/@${j?.user?.username ?? user}`); }
+    try { const j = await Api.req('PATCH', '/me', { name, username: user, bio, birth: age, email }); await s.refresh(); toast(s.t('saved')); history.length > 1 ? n.back() : n.replace(`/@${j?.user?.username ?? user}`); }
     catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
   };
   return <Screen title={s.t('edit_profile')}><div style={{ paddingBottom: 40 }}>
@@ -231,7 +235,7 @@ export function EditProfileScreen() {
       {me.avatarAi ? <div><AiTag label={s.t(me.avatarAiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo')} /></div> : null}</div>
     <div className="pad stack" style={{ gap: 16, padding: '28px 24px 0' }}>
       <Field label={s.t('name')} value={name} onChange={setName} max={40} /><Field label={s.t('username')} value={user} onChange={setUser} max={20} />
-      <Field label={s.t('bio')} value={bio} onChange={setBio} max={150} lines={4} /><BirthField label={s.t('age')} value={age} onChange={setAge} />
+      <Field label={s.t('bio')} value={bio} onChange={setBio} max={150} lines={4} /><Field label={s.t('email')} value={email} onChange={setEmail} max={254} auto="email" type="email" /><div style={{ color: 'var(--sub)', fontSize: 12.5, margin: '-4px 0 8px 6px' }}>{s.t('email_note')}</div><BirthField label={s.t('age')} value={age} onChange={setAge} />
       <div style={{ height: 12 }} /><PBtn loading={busy} onClick={save}>{s.t('save')}</PBtn></div>
     {view && me.avatar ? <ImageViewer url={me.avatar} name={me.name} close={() => setView(false)} /> : null}</div></Screen>;
 }

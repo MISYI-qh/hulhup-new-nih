@@ -2330,5 +2330,37 @@
 "pz_note": [
 "Tag @ddouq hanya membalas komentar dan memakai jatah akun pemberi tag. ddouq tidak bisa membuat post.",
 "Tagging @ddouq only gets a reply in comments and uses the tagger’s quota. ddouq cannot create posts."
+],
+"email": [
+"Email",
+"Email"
+],
+"e_bad_email": [
+"Email tidak valid",
+"Invalid email"
+],
+"e_too_young": [
+"Usia minimal 13 tahun untuk memakai Hulhup",
+"You must be at least 13 to use Hulhup"
+],
+"e_edit_closed": [
+"Waktu edit sudah lewat (10 menit setelah diposting)",
+"Edit time is over (10 minutes after posting)"
+],
+"edit_post": [
+"Edit post",
+"Edit post"
+],
+"edit_note": [
+"Bisa diedit sampai 10 menit setelah diposting.",
+"You can edit until 10 minutes after posting."
+],
+"edit_saved": [
+"Post diperbarui",
+"Post updated"
+],
+"email_note": [
+"Dipakai untuk pemulihan akun nanti. Tidak ditampilkan ke orang lain.",
+"Used for account recovery later. Not shown to others."
 ]
 }

@@ -2,7 +2,7 @@
 // Semua izin ditegakkan di sini. Tidak ada endpoint admin: moderasi hanya lewat database.
 import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
-import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, imageMime, audioMime, videoMime, readBody } from './util.js';
+import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
 import { randomInt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
@@ -162,7 +162,7 @@ async function uv(u, me, today) {
   const rels = relOk ? Number((await one(`select count(*)::int n from rels where status='active' and (a=$1 or b=$1)`, [u.id])).n) : -1;
   return {
     rels,
-    username: u.username, name: u.name, bio: u.bio, age: mine ? ageOf(u.birth) : 0, birth: mine ? u.birth : '',
+    username: u.username, name: u.name, bio: u.bio, age: mine ? ageOf(u.birth) : 0, birth: mine ? u.birth : '', email: mine ? (u.email || '') : '',
     avatar: avUrl(u), avatar_ai: u.av_ver > 0 && u.av_ai === true && !OFFICIAL.includes(u.username), avatar_ai_kind: u.av_ver > 0 && u.av_ai === true && !OFFICIAL.includes(u.username) ? (u.av_ai_kind || 'made') : '', cover: cvUrl(u), taps: mine ? Number(u.taps) : 0, pvis: mine ? u.pvis : '', rvis: mine ? (u.rvis || 'public') : '',
     streak: streakOf(u, today), days: mine ? u.days : 0,
     followers: u.followers, following: u.following, audios: r.audios, is_following: r.isf, is_me: mine, verified: u.verified,
@@ -314,11 +314,14 @@ route('POST', /^\/register$/, async (c) => {
   if (!UN.test(username)) throw new ApiErr('bad_username');
   if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
   if (!okBirth(birth)) throw new ApiErr('bad_age');
+  if (ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (!okEmail(email)) throw new ApiErr('bad_email');
   const { salt, hash } = await hashPw(pw);
   let u;
   try {
-    u = await one(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem) values ($1,$2,$3,$4,$5,$6,$7) returning *`,
-      [username, name, birth, hash, salt, now(), c.body.slot ? String(c.body.slot).slice(0, 10) : null]);
+    u = await one(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
+      [username, name, birth, hash, salt, now(), c.body.slot ? String(c.body.slot).slice(0, 10) : null, email]);
   } catch (e) {
     if (e.code === '23505') throw new ApiErr('username_taken', 409);
     throw e;
@@ -378,11 +381,12 @@ route('POST', /^\/auth\/google$/, async (c) => {
   if (!name || name.length > 40) throw new ApiErr('bad_name');
   if (!UN.test(username)) throw new ApiErr('bad_username');
   if (!okBirth(birth)) throw new ApiErr('bad_age');
+  if (ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
   const { salt, hash } = await hashPw(token()); // kata sandi acak: akun ini masuk lewat Google
   let u;
   try {
     u = await tx(async (t) => {
-      const r = (await t.query(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem) values ($1,$2,$3,$4,$5,$6,$7) returning *`, [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null])).rows[0];
+      const r = (await t.query(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`, [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null, g.email])).rows[0];
       await t.query('insert into google_accounts(sub, user_id, email, signup, created) values ($1,$2,$3,true,$4)', [g.sub, r.id, g.email, now()]);
       return r;
     });
@@ -608,8 +612,11 @@ route('PATCH', /^\/me$/, async (c) => {
   if (bio.length > 150) throw new ApiErr('bad_bio');
   if (!UN.test(nu)) throw new ApiErr('bad_username');
   if (!okBirth(birth)) throw new ApiErr('bad_age');
+  if (birth !== u.birth && ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
+  const email = 'email' in b ? String(b.email ?? '').trim().toLowerCase() : (u.email || '');
+  if (email && !okEmail(email)) throw new ApiErr('bad_email');
   let r;
-  try { r = await one('update users set name=$2, bio=$3, username=$4, birth=$5 where id=$1 returning *', [u.id, name, bio, nu, birth]); }
+  try { r = await one('update users set name=$2, bio=$3, username=$4, birth=$5, email=$6 where id=$1 returning *', [u.id, name, bio, nu, birth, email || null]); }
   catch (e) { if (e.code === '23505') throw new ApiErr('username_taken', 409); throw e; }
   return { user: await uv(r, r, c.today) };
 });
@@ -726,6 +733,50 @@ route('POST', /^\/notifications\/delete$/, async (c) => {
   const ids = (Array.isArray(c.body.ids) ? c.body.ids : []).map(Number).filter((x) => Number.isInteger(x) && x > 0).slice(0, 200);
   if (!ids.length) return { ok: true, n: 0 };
   return { ok: true, n: (await q('delete from notifs where to_user=$1 and id = any($2)', [u.id, ids])).rowCount };
+});
+
+// Edit post: hanya pemilik, hanya 10 menit pertama setelah diposting (teks, waktu hapus, waktu gembok).
+const EDIT_WINDOW = 10 * 60 * 1000;
+route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
+  const u = c.need(); await hit(`edit:${u.id}`, 40, 3600);
+  const a = await one('select id, created, body_key, n_audio, media, expires_at, unlock_at, unlock_done, lock_parts from audios where id=$1 and owner=$2', [m[1], u.id]);
+  if (!a) throw new ApiErr('not_found', 404);
+  if (now() - Number(a.created) > EDIT_WINDOW) throw new ApiErr('edit_closed', 403);
+  const b = c.body, t = now();
+  let expAt = a.expires_at === null || a.expires_at === undefined ? null : Number(a.expires_at);
+  if ('expires_at' in b) {
+    if (b.expires_at === null || b.expires_at === 0 || b.expires_at === '') expAt = null;
+    else { expAt = Number(b.expires_at); if (!Number.isFinite(expAt) || expAt < t + 60000 || expAt > t + 315360000000) throw new ApiErr('bad_expiry'); }
+  }
+  let unlockAt = a.unlock_at ? Number(a.unlock_at) : 0;
+  const locked = !!a.unlock_at && !a.unlock_done && String(a.lock_parts || '') !== '';
+  if ('unlock_at' in b && locked) {
+    unlockAt = Number(b.unlock_at);
+    if (!Number.isFinite(unlockAt) || unlockAt < t + 30000 || unlockAt > t + 315360000000) throw new ApiErr('bad_unlock');
+  }
+  if (expAt && locked && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
+  let text = null, put = null;
+  if (b.text !== undefined) {
+    text = okText(b.text);
+    if (text.length > MAX_POST_TEXT) throw new ApiErr('too_long', 413);
+    const hasMedia = Array.isArray(a.media) ? a.media.length > 0 : false;
+    const poll = await one('select 1 x from polls where post_id=$1', [a.id]);
+    if (!text && Number(a.n_audio) === 0 && !hasMedia && !poll) throw new ApiErr('empty');
+    await needddouqTag(u, text);
+    put = await putText(text);
+  }
+  try {
+    await tx(async (tq) => {
+      if (put) {
+        const mentions = [...new Set((text.match(/@([a-z0-9_]{3,20})/g) || []).map((x) => x.slice(1)))].slice(0, 10);
+        await tq.query('update audios set descr=$2, body=$3, body_key=$4, body_len=$5, mentions=$6 where id=$1', [a.id, cutPreview(text), put.body, put.key, text.length, mentions.join(',')]);
+      }
+      await tq.query('update audios set expires_at=$2 where id=$1', [a.id, expAt]);
+      if (locked) await tq.query('update audios set unlock_at=$2 where id=$1', [a.id, unlockAt]);
+    });
+  } catch (e) { if (put?.key) await delAudio('mongo', put.key).catch(() => {}); throw e; }
+  if (put && a.body_key) await delAudio('mongo', a.body_key).catch(() => {});
+  return { ok: true };
 });
 
 route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
@@ -1774,7 +1825,7 @@ route('GET', /^\/admin\/plans$/, async (c) => {
   return {
     requests: await Promise.all(pend.map(reqView)), history: await Promise.all(done.map(reqView)),
     catalog: (await PL.catalogList(true)).map((r) => ({ ...PL.priceView(r), next_price: r.next_price === null ? null : Number(r.next_price) })),
-    beta: await PL.betaList(), qr_on: (await PL.kvGet('pay_qr_on', '0')) === '1', qr_has: !!(await PL.kvGet('pay_qr_key', '')),
+    beta: await PL.betaList(), public: (await PL.kvGet('plan_public', '0')) === '1', popup: (await PL.kvGet('plan_popup', '1')) === '1', qr_on: (await PL.kvGet('pay_qr_on', '0')) === '1', qr_has: !!(await PL.kvGet('pay_qr_key', '')),
     subs: subs.map((x) => ({ user: x.username, plan: x.plan, start_at: Number(x.start_at), end_at: Number(x.end_at), active: Number(x.end_at) > now() })),
   };
 });
@@ -1794,6 +1845,12 @@ route('PUT', /^\/admin\/plans\/beta$/, async (c) => {
   const list = [...new Set((Array.isArray(c.body.users) ? c.body.users : []).map((x) => String(x).trim().toLowerCase().replace(/^@/, '')).filter((x) => UN.test(x)))].slice(0, 500);
   await PL.kvSet('beta_users', list.join(','));
   return { ok: true, beta: list };
+});
+route('PUT', /^\/admin\/plans\/launch$/, async (c) => {
+  needAdmin(c);
+  if (c.body.public !== undefined) await PL.kvSet('plan_public', c.body.public === true ? '1' : '0');
+  if (c.body.popup !== undefined) await PL.kvSet('plan_popup', c.body.popup === true ? '1' : '0');
+  return { ok: true };
 });
 route('POST', /^\/admin\/plans\/grant$/, async (c) => {
   needAdmin(c);

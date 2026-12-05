@@ -132,22 +132,34 @@ function DurPick({ v, set }: { v: ExpDraft; set: (e: ExpDraft) => void }) {
 export const fmtWhen = (ms: number, lang: string) => new Date(ms).toLocaleString(lang === 'en' ? 'en-US' : 'id-ID', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /** Editor masa aktif (kind kosong) atau waktu tayang terjadwal (kind = 'sched'): sama-sama Sekarang/Biasa vs Custom dengan pilihan durasi. */
-const AT_PRESETS: [string, number][] = [['1 jam', 3600000], ['6 jam', 21600000], ['1 hari', 86400000], ['3 hari', 259200000], ['7 hari', 604800000]];
+const STEPS: [string, 'hour' | 'day' | 'week' | 'month' | 'year'][] = [['1 jam', 'hour'], ['1 hari', 'day'], ['1 minggu', 'week'], ['1 bulan', 'month'], ['1 tahun', 'year']];
+const shift = (at: number, u: (typeof STEPS)[number][1], dir: 1 | -1) => {
+  const d = new Date(at);
+  if (u === 'hour') d.setHours(d.getHours() + dir); else if (u === 'day') d.setDate(d.getDate() + dir); else if (u === 'week') d.setDate(d.getDate() + 7 * dir);
+  else if (u === 'month') d.setMonth(d.getMonth() + dir); else d.setFullYear(d.getFullYear() + dir);
+  return d.getTime();
+};
 const roundMin = (x: number) => Math.ceil(x / 60000) * 60000;
-export function ExpiryEditor({ v, set, onClose, kind, extra }: { v: ExpDraft; set: (e: ExpDraft) => void; onClose: () => void; kind?: 'sched'; extra?: React.ReactNode }) {
+/** min/max: batas waktu (ms). Waktu yang sudah lewat atau bentrok dengan pasangannya (hapus harus setelah gembok) tidak bisa dipilih. */
+export function ExpiryEditor({ v, set, onClose, kind, extra, min: lo, max: hi }: { v: ExpDraft; set: (e: ExpDraft) => void; onClose: () => void; kind?: 'sched'; extra?: React.ReactNode; min?: number; max?: number }) {
   const s = useStore();
   const k = kind === 'sched' ? 'sched' : 'exp';
-  const at = v.at ?? roundMin(Date.now() + (k === 'sched' ? 3600000 : 86400000));
+  const floor = Math.max(roundMin(Date.now() + 60000), lo ?? 0), ceil = hi ?? Infinity;
+  const clamp = (x: number) => Math.min(ceil, Math.max(floor, x));
+  const at = clamp(v.at ?? roundMin(Date.now() + (k === 'sched' ? 3600000 : 86400000)));
   return <div className="cx">
     <div className="cx-h"><Icon n={k === 'sched' ? 'lock_rounded' : 'schedule_rounded'} size={19} /><b>{k === 'sched' ? s.t('lock_title') : s.t('exp')}</b><span style={{ flex: 1 }} />
       <button className="tap cx-x" aria-label="Tutup" onClick={onClose}><Icon n="close_rounded" size={18} /></button></div>
     <div className="seg" role="tablist" style={{ marginBottom: 10 }}>{([[false, s.t(`${k}_normal`)], [true, s.t(`${k}_custom`)]] as const).map(([c, l]) => <b key={String(c)} role="tab" aria-selected={v.custom === c} className={v.custom === c ? 'on' : ''} onClick={() => set({ ...v, custom: c, at: c ? at : v.at })}>{l}</b>)}</div>
     <div className="cx-sub" style={{ marginBottom: v.custom ? 12 : 0 }}>{v.custom ? (k === 'sched' ? s.t('lock_d') : s.t('exp_custom_d')) : s.t(`${k}_normal_d`)}</div>
     {v.custom ? <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 10 }}>{AT_PRESETS.map(([l, ms]) => <button key={l} className="tap pxchip" style={{ margin: '0 6px 6px 0' }} onClick={() => set({ ...v, custom: true, at: roundMin(Date.now() + ms) })}>+ {l}</button>)}</div>
+      <div style={{ marginBottom: 12 }}>{STEPS.map(([l, u]) => { const dn = shift(at, u, -1), up = shift(at, u, 1), canDn = dn >= floor, canUp = up <= ceil;
+        const b = (ok: boolean, ic: string, to: number) => <button className="tap" disabled={!ok} aria-label={ic === 'remove_rounded' ? `Kurangi ${l}` : `Tambah ${l}`} onClick={() => set({ ...v, custom: true, at: to })} style={{ width: 40, height: 40, borderRadius: 20, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', opacity: ok ? 1 : .3 }}><Icon n={ic} size={20} /></button>;
+        return <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '5px 0' }}><span style={{ flex: 1, fontWeight: 700 }}>{l}</span>{b(canDn, 'remove_rounded', dn)}{b(canUp, 'add_rounded', up)}</div>; })}</div>
       <div className="cx-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>{k === 'sched' ? s.t('lock_open_at') : s.t('exp_at')}</div>
-      <DateTimePick value={at} onChange={(x) => set({ ...v, custom: true, at: x })} />
+      <DateTimePick value={at} onChange={(x) => set({ ...v, custom: true, at: clamp(x) })} />
       <div className="cx-sub" style={{ marginTop: 10, fontWeight: 700 }}>{fmtFull(at, s.lang)}{at <= Date.now() ? ` · ${s.t(k === 'sched' ? 'e_bad_unlock' : 'e_bad_expiry')}` : ''}</div>
+      {Number.isFinite(ceil) || lo ? <div className="cx-sub" style={{ marginTop: 4 }}>{k === 'sched' ? 'Harus lebih awal dari waktu hapus.' : 'Harus setelah waktu gembok terbuka.'}</div> : null}
       {extra}
     </> : null}
   </div>;
