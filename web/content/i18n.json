@@ -127,6 +127,30 @@
 "Ketuk untuk menghubungkan",
 "Tap to connect"
 ],
+"e_quota_low": [
+"Kuota foto/video tidak cukup. Ajukan top up di halaman Paket.",
+"Not enough photo/video quota. Request a top up on the Plans page."
+],
+"e_video_too_long": [
+"Video maksimal 45 detik.",
+"Videos can be 45 seconds at most."
+],
+"e_no_plan": [
+"Kamu belum punya paket aktif.",
+"You do not have an active plan."
+],
+"e_too_early": [
+"Perpanjang baru bisa 15 hari sebelum paket habis.",
+"You can renew 15 days before the plan ends."
+],
+"e_already_pending": [
+"Permintaan ini masih ditinjau.",
+"This request is still under review."
+],
+"e_not_beta": [
+"Fitur ini masih uji coba untuk beberapa akun.",
+"This feature is still in beta for a few accounts."
+],
 "change_pw": [
 "Ubah kata sandi",
 "Change password"

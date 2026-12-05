@@ -244,10 +244,11 @@ export function ComposeScreen() {
     const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (!r) return;
     setPicked(r); if (!Object.keys(r).length) { const l = audSplit(rand).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); }
   };
-  useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); }, []);
+  const [plan, setPlan] = useState<any>(null);
+  useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); Api.req('GET', '/me/plan').then((j) => setPlan(j.beta && j.plan !== 'free' ? j : null)).catch(() => {}); }, []);
   const pickMedia = async (kind: 'image' | 'video', f?: File | null) => {
     if (!f) return; setPrep(true);
-    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f); if (pm) URL.revokeObjectURL(pm.url);
+    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f, undefined, plan ? plan.max_video_secs : 10); if (pm) URL.revokeObjectURL(pm.url);
       const url = URL.createObjectURL(r.blob);
       // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
       const blob = kind === 'image' ? new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]) : new Blob([packMeta(await mp4Meta(f), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
@@ -271,7 +272,7 @@ export function ComposeScreen() {
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
-      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
+      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
       id = Number(j.id);
       if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, clip.blob, 'application/octet-stream');
       else if (pm) await Api.send(`/posts/${id}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream');
@@ -279,7 +280,7 @@ export function ComposeScreen() {
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
   };
   const hasAcc = audSplit(rand).includes('accounts');
-  const slotTaken = !!slot && !slot.open;
+  const slotTaken = !!slot && !slot.open && !plan;
   const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-label={label} title={label} disabled={off || busy} onClick={click}><Icon n={icon} size={22} /></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
   return <Screen title={s.t('new_post')}><div className="cp">

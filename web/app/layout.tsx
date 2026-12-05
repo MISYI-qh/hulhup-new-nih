@@ -5,6 +5,7 @@ import { Boot } from '@/components/shell';
 import { DesktopRail } from '@/components/rail';
 import { Fresh } from '@/components/fresh';
 import { Pwa } from '@/components/pwa';
+import { PlanPopup } from '@/components/plan';
 import { ORIGIN, API } from '@/lib/api';
 
 // ID penayang AdSense (ca-pub-...), diisi lewat env NEXT_PUBLIC_ADSENSE_PUB setelah akun disetujui
@@ -40,7 +41,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
             {['H', 'u', 'l', 'h', 'u', 'p'].map((c, i) => <span key={i} className={`iw-l iw-l${i}`}><span className="iw-word">{c}</span></span>)}
           </div></div>
         <Boot />
-        <Fresh /><Pwa />
+        <Fresh /><Pwa /><PlanPopup />
         <DesktopRail />
         {children}
       </body>

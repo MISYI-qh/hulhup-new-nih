@@ -5,6 +5,7 @@ import { Loader, PBtn, confirmDlg, toast } from './ui';
 import { Icon } from './Icon';
 import { Api, useStore } from '@/lib/store';
 import { badgeColor } from './rich';
+import { PlansAdmin } from './plan';
 
 const BADGES: [string | null, string][] = [[null, 'Tanpa'], ['purple', 'Ungu'], ['blue', 'Biru'], ['orange', 'Oranye']];
 const COL: Record<string, string> = { purple: '#8B5CF6', blue: 'var(--blue)', orange: '#FF7A1A' };
@@ -17,12 +18,12 @@ export function AdminScreen() {
   if (!ready) return <Screen title="Admin"><Loader k="form" /></Screen>;
   if (!s.me) return <Screen title="Admin"><NeedLogin /></Screen>;
   if (s.me.username !== 'hulhup') return <Screen title="Admin"><div className="pad" style={{ color: 'var(--sub)' }}>Khusus akun @hulhup.</div></Screen>;
-  const tabs = ['Ringkasan', 'Laporan', 'Pin', 'Centang', 'ddouq'];
+  const tabs = ['Ringkasan', 'Laporan', 'Pin', 'Centang', 'ddouq', 'Paket'];
   return <Screen title="Admin"><div className="pad" style={{ paddingBottom: 40 }}>
     <div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4, marginBottom: 14 }}>
       {tabs.map((t, i) => <button key={t} className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 40, borderRadius: 22, fontWeight: 800, fontSize: 13.5, background: tab === i ? 'var(--ink)' : 'transparent', color: tab === i ? 'var(--bg)' : 'var(--ink)' }}>{t}</button>)}
     </div>
-    {tab === 0 ? <Overview /> : tab === 1 ? <Reports /> : tab === 2 ? <Pins /> : tab === 3 ? <Badges /> : <DdouqAccess />}
+    {tab === 0 ? <Overview /> : tab === 1 ? <Reports /> : tab === 2 ? <Pins /> : tab === 3 ? <Badges /> : tab === 4 ? <DdouqAccess /> : <PlansAdmin />}
   </div></Screen>;
 }
 function useLoad<T>(path: string, dep: any = ''): [T | null, () => void] {

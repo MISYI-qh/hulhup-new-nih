@@ -11,12 +11,12 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> 
 }
 
 /** Video: ambil maks 10 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */
-export async function prepVideo(f: File, onProgress?: (p: number) => void): Promise<{ blob: Blob; secs: number }> {
+export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 10): Promise<{ blob: Blob; secs: number }> {
   const url = URL.createObjectURL(f);
   try {
     const v = document.createElement('video'); v.src = url; v.playsInline = true; v.muted = false; v.preload = 'auto';
     await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error('bad_file')); });
-    const secs = Math.min(10, Math.max(1, Math.ceil(v.duration || 10)));
+    const secs = Math.min(maxSecs, Math.max(1, Math.ceil(v.duration || maxSecs)));
     const k = Math.min(1, 640 / Math.max(1, Math.min(v.videoWidth, v.videoHeight)));
     const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k / 2) * 2; c.height = Math.round(v.videoHeight * k / 2) * 2;
     const g = c.getContext('2d')!;
@@ -25,7 +25,7 @@ export async function prepVideo(f: File, onProgress?: (p: number) => void): Prom
     cap?.getAudioTracks().forEach((t) => out.addTrack(t));
     const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find((m) => (window as any).MediaRecorder?.isTypeSupported?.(m));
     if (!mime) throw new Error('bad_file');
-    const rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: 700_000, audioBitsPerSecond: 64_000 });
+    const rec = new MediaRecorder(out, { mimeType: mime, videoBitsPerSecond: Math.max(250_000, Math.min(700_000, Math.floor((3.5e6 * 8) / secs) - 64_000)), audioBitsPerSecond: 64_000 });
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise<void>((r) => { rec.onstop = () => r(); });
     let raf = 0;
