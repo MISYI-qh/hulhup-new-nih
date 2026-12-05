@@ -376,9 +376,9 @@ import org.json.JSONObject
             if (mclip != null) Box(Modifier.padding(top = 12.dp)) { MediaPickRow(mclip, prep, if (plan != null) null else slot, { }) { mclip = null } }
             if (mediaOpen && mclip == null && clip == null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(null, prep, if (plan != null) null else slot, { k -> sc.launch { pickMedia(k) } }) { } }
             poll?.let { PollEditor(it) { poll = null } }
-            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clip != null) add("audio"); if (mclip != null || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
+            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true, max = if (exp.custom && exp.at > 0) exp.at - 60000 else Long.MAX_VALUE) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clip != null) add("audio"); if (mclip != null || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
             else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenFull(sch.at)), 12f, FontWeight.Bold, sub()) } }
-            if (expOpen) ExpiryEditor(exp, { expOpen = false })
+            if (expOpen) ExpiryEditor(exp, { expOpen = false }, min = if (sch.custom && sch.at > 0) sch.at + 60000 else 0L)
             else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)
             Row(Modifier.padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -51,7 +51,7 @@ fun whenFull(at: Long): String = java.text.SimpleDateFormat("d MMMM yyyy, HH.mm"
 private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank() || a.files.isNotEmpty() || a.media.isNotEmpty() || a.poll != null)
 
 @Composable fun LockedParts(a: A) {
-    if (a.hidden.isEmpty()) return
+    if (a.hidden.isEmpty() || Store.me == null) return
     val s = Store
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(a.unlockAt) { while (true) { delay(if (a.unlockAt - System.currentTimeMillis() < 86400000) 1000 else 30000); now = System.currentTimeMillis() } }

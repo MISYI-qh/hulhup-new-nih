@@ -28,14 +28,14 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
         TopBar(back = true, title = s.t("adm_title"))
         if (s.me?.username != "hulhup") { HText(s.t("adm_only"), 15f, color = sub(), modifier = Modifier.padding(22.dp)); return@Column }
         Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
-            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t2", "adm_t3", "adm_t4").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
+            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t4").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
                 Box(Modifier.fillMaxWidth().height(40.dp).background(if (tab == i) ink() else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
                     HText(s.t(tk), 12.5f, FontWeight.ExtraBold, if (tab == i) bgOf() else sub(), maxLines = 1)
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
-            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); 4 -> DdouqAccess(); else -> PlansAdmin() }
+            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); else -> PlansAdmin() }
         }
     }
 }
@@ -49,13 +49,9 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
     val s = Store; var d by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(Unit) { try { d = Api.req("GET", "/admin/overview") } catch (e: Exception) { toast(s.err(e), true) } }
     val o = d ?: run { Spin(); return }
-    val b = o.optJSONObject("badges") ?: JSONObject()
     @Composable fun row(k: String, v: String) = Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { HText(k, 14.5f, color = sub(), modifier = Modifier.weight(1f)); HText(v, 15f, FontWeight.ExtraBold) }
     Card {
         row(s.t("adm_users"), "${o.optInt("users")}"); row(s.t("adm_posts"), "${o.optInt("posts")}")
-        row(s.t("adm_badges"), "${b.optInt("purple")} / ${b.optInt("blue")} / ${b.optInt("orange")}")
-        row(s.t("adm_holders"), "${o.optInt("ai_holders")}")
-        row(s.t("adm_quota"), "${fmtH(o.optDouble("ai_default_limit"))} ${s.t("adm_hours")} / ${fmtH(o.optDouble("ai_window_hours"))} ${s.t("adm_hours")}")
     }
 }
 

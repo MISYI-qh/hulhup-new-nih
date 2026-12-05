@@ -288,7 +288,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
 
 /** Lajur media yang digeser ke samping (seperti Threads): item tunggal selebar penuh, banyak item ±82%. Halaman biasa (kartu URL) ditaruh setelah media. */
 @Composable fun MediaStrip(items: List<String>) {
-    if (items.isEmpty()) return
+    if (items.isEmpty() || Store.me == null) return
     var order by remember(items) { mutableStateOf(items) }
     LaunchedEffect(items) {
         if (items.size > 1) {

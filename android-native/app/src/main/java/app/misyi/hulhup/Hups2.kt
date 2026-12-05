@@ -113,31 +113,32 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
 @Composable fun OwnerRow(a: A, more: (() -> Unit)? = null) {
     val s = Store
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Tap(onTap = { go("/@${a.owner}") }) { Avatar(a.ownerAvatar, a.ownerName, 42.dp) }
+        Tap(onTap = { go(if (s.me == null) "/login" else "/@${a.owner}") }) { Avatar(a.ownerAvatar, a.ownerName, 42.dp) }
         Spacer(Modifier.width(10.dp))
-        Tap(Modifier.weight(1f), onTap = { go("/@${a.owner}") }) {
+        Tap(Modifier.weight(1f), onTap = { go(if (s.me == null) "/login" else "/@${a.owner}") }) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HText(a.ownerName, 15.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    HText(a.owner, 15.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                     if (a.ownerVerified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(a.owner))
                 }
-                HText("${a.owner} · ${s.`when`(a.created)}", 12.5f, color = sub(), maxLines = 1)
+                HText(s.`when`(a.created), 12.5f, color = sub(), maxLines = 1)
             }
         }
-        if (more != null) IconBtn(Icons.Rounded.MoreHoriz, color = sub()) { more() }
+        if (more != null) IconBtn(Icons.Rounded.MoreHoriz, color = sub()) { if (s.me == null) go("/login") else more() }
     }
 }
 
 /** Aksi di bawah post: sorot, komentar, simpan, bagikan. */
 @Composable fun PostActions(a: A, onComments: (() -> Unit)? = null) {
     val s = Store; val sc = rememberCoroutineScope(); s.rev
+    val g = s.me == null
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            LikeBtn(a.liked, a.likes) { sc.launch { likeAudio(a) } }
-            ActBtn(HK.comment, count = a.comments) { (onComments ?: { openPost(a) })() }
+            LikeBtn(a.liked, a.likes) { if (g) go("/login") else sc.launch { likeAudio(a) } }
+            ActBtn(HK.comment, count = a.comments) { if (g) go("/login") else (onComments ?: { openPost(a) })() }
             Spacer(Modifier.weight(1f))
-            ActBtn(HK.save, a.saved) { sc.launch { savePost(a) } }
-            ActBtn(HK.share) { sc.launch { sharePost(a) } }
+            ActBtn(HK.save, a.saved) { if (g) go("/login") else sc.launch { savePost(a) } }
+            ActBtn(HK.share) { if (g) go("/login") else sc.launch { sharePost(a) } }
         }
         HText(if (a.kind == "audio" && a.files.isNotEmpty() && !a.bgm) "${s.fmt(a.views)} ${s.t("views")} · ${s.fmt(a.plays)} ${s.t("plays")}" else "${s.fmt(a.views)} ${s.t("views")}", 12.5f, FontWeight.Medium, sub(), Modifier.padding(8.dp, 0.dp, 8.dp, 6.dp))
     }
@@ -167,6 +168,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
                 }
                 Spacer(Modifier.height(10.dp))
             }
+            if (mine && System.currentTimeMillis() - a.created <= 600000L) { PBtn(s.t("edit_post"), { done("edit") }, ghost = true, icon = Icons.Rounded.Edit); Spacer(Modifier.height(10.dp)) }
             PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share)
             Spacer(Modifier.height(10.dp))
             if (s.me != null) { PBtn(s.t("quote"), { done("quote") }, ghost = true, icon = Icons.Rounded.FormatQuote); Spacer(Modifier.height(10.dp)) }
@@ -175,6 +177,15 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
         }
     }
     when (r) {
+        "edit" -> {
+            val nt = sheet<String> { fin -> var v by remember { mutableStateOf(a.text ?: a.desc) }; Column {
+                HText(s.t("edit_post"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
+                Field(s.t("edit_post"), v, { v = it }, lines = 5)
+                HText(s.t("edit_note"), 12.5f, color = sub(), modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
+                PBtn(s.t("save"), { fin(v) })
+            } } ?: return
+            try { Api.req("PATCH", "/audios/${a.id}", JSONObject().put("text", nt)); a.text = nt; a.desc = nt.take(300); toast(s.t("edit_saved")); s.poke() } catch (e: Exception) { toast(s.err(e), true) }
+        }
         "share" -> sharePost(a)
         "quote" -> go("/new?quote=" + java.net.URLEncoder.encode(postLink(a.id), "UTF-8"))
         "delete" -> {

@@ -109,31 +109,29 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
                         item {
                             Column {
-                                Spacer(Modifier.height(10.dp))
-                                In(0) {
-                                    Box(Modifier.padding(horizontal = 24.dp)) {
-                                        Tap(onTap = if (u.avatar == null) null else ({ Nav.go(Screen("image") { ImageViewer(u.avatar, u.name) }) }), scale = .96f) {
-                                            Avatar(u.avatar, u.name, 96.dp)
+                                Spacer(Modifier.height(6.dp))
+                                Column(Modifier.padding(horizontal = 20.dp)) { In(1) { Column {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Tap(onTap = if (u.avatar == null) null else ({ Nav.go(Screen("image") { ImageViewer(u.avatar, u.name) }) }), scale = .96f) { Avatar(u.avatar, u.name, 72.dp) }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(Modifier.weight(1f)) {
+  Row(verticalAlignment = Alignment.CenterVertically) { HText(u.name, 20f, FontWeight.ExtraBold, ls = -.4f, modifier = Modifier.weight(1f, false)); if (u.verified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 6.dp).size(22.dp), tint = badgeTint(u.username)) }
+                                            HText(u.username, 14f, color = sub())
                                         }
                                     }
-                                }
-                                Spacer(Modifier.height(16.dp))
-                                Column(Modifier.padding(horizontal = 24.dp)) { In(1) { Column {
-                                    Row(verticalAlignment = Alignment.CenterVertically) { HText(u.name, 24f, FontWeight.ExtraBold, ls = -.5f, modifier = Modifier.weight(1f, false)); if (u.verified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 6.dp).size(22.dp), tint = badgeTint(u.username)) }
-                                    Spacer(Modifier.height(2.dp)); HText(u.username, 15f, color = sub())
                                     if (u.avatarAi && !officialUser(u.username)) AiTag(s.t(if (u.avatarAiKind == "edited") "ai_photo_edit" else "ai_photo"))
-                                    if (u.bio.isNotEmpty()) Box(Modifier.padding(top = 12.dp)) { MentionText(u.bio, androidx.compose.ui.text.TextStyle(fontSize = 15.sp, lineHeight = 21.75.sp, fontFamily = Outfit)) }
-                                    Spacer(Modifier.height(16.dp))
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        @Composable fun stat(n: Int, label: String, kind: String) = Tap(onTap = { go("/@$uname/$kind") }) { Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) { HText(s.fmt(n), 17f, FontWeight.ExtraBold); Spacer(Modifier.width(6.dp)); HText(label, 14f, color = sub()) } }
+                                    if (u.bio.isNotEmpty()) Box(Modifier.padding(top = 10.dp)) { MentionText(u.bio, androidx.compose.ui.text.TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontFamily = Outfit)) }
+                                    Spacer(Modifier.height(6.dp))
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                                        @Composable fun stat(n: Int, label: String, kind: String) = Tap(onTap = { go("/@$uname/$kind") }) { Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) { HText(s.fmt(n), 17f, FontWeight.ExtraBold); Spacer(Modifier.width(6.dp)); HText(label, 14f, color = sub()) } }
                                         stat(u.followers, s.t("followers"), "followers"); stat(u.following, s.t("following"), "following")
                                         if (mine || u.rels >= 0) Tap(onTap = { go("/@$uname/relations") }) {
-                                            Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) { HText(s.fmt(relCount), 17f, FontWeight.ExtraBold); Spacer(Modifier.width(6.dp)); HText(s.t("rel_title"), 14f, color = sub()); if (mine && relIn > 0) Box(Modifier.padding(start = 6.dp).size(8.dp).background(Heart, CircleShape)) }
+                                            Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) { HText(s.fmt(relCount), 17f, FontWeight.ExtraBold); Spacer(Modifier.width(6.dp)); HText(s.t("rel_title"), 14f, color = sub()); if (mine && relIn > 0) Box(Modifier.padding(start = 6.dp).size(8.dp).background(Heart, CircleShape)) }
                                         }
                                     }
-                                    if (mine && (u.streak > 0 || u.days > 0)) Box(Modifier.padding(top = 14.dp)) { StreakChip(u.streak, u.days, open = true) }
-                                    else if (!mine && u.streak > 0) Box(Modifier.padding(top = 14.dp)) { StreakChip(u.streak, 0) }
-                                    Spacer(Modifier.height(18.dp))
+                                    if (mine && (u.streak > 0 || u.days > 0)) Box(Modifier.padding(top = 8.dp)) { StreakChip(u.streak, u.days, open = true) }
+                                    else if (!mine && u.streak > 0) Box(Modifier.padding(top = 8.dp)) { StreakChip(u.streak, 0) }
+                                    Spacer(Modifier.height(12.dp))
                                     if (!mine && s.me != null) {
                                         PBtn(if (u.isFollowing) s.t("unfollow") else s.t("follow"), {
                                             busy = true
@@ -156,7 +154,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                         }
                                     }
                                 } } }
-                                Spacer(Modifier.height(22.dp))
+                                Spacer(Modifier.height(14.dp))
                                 Box(Modifier.padding(horizontal = 20.dp)) { Seg(listOf(0 to s.t("posts_tab")) + (if (mine) listOf(2 to s.t("sorot_tab"), 3 to s.t("saved_tab")) else emptyList()), tab) { tab = it } }
                                 Spacer(Modifier.height(14.dp))
                                 if (locked && !mine) Empty(Icons.Outlined.Lock, s.t("locked"))

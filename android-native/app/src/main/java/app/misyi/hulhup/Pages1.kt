@@ -107,7 +107,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
 @Composable fun AuthPage() {
     val s = Store; val sc = rememberCoroutineScope()
     var reg by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }; var user by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }; var user by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }
     var gTok by remember { mutableStateOf<String?>(null) }
     suspend fun fin(rj: JSONObject) { if (rj.optString("recovery").isNotEmpty()) showRecoveryCode(rj.optString("recovery")); Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}") }
     fun goG() {
@@ -129,7 +129,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
         sc.launch {
             try {
                 if (reg) {
-                    val rj = s.auth("/register", JSONObject().put("name", name).put("username", user).put("password", pw).put("birth", age))
+                    val rj = s.auth("/register", JSONObject().put("name", name).put("username", user).put("password", pw).put("birth", age).put("email", email.trim()))
                     showRecoveryCode(rj.optString("recovery"))
                 } else s.auth("/login", JSONObject().put("username", user).put("password", pw))
                 Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}")
@@ -153,7 +153,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                 Field(s.t("username"), user, { user = it }, max = 20)
                 Spacer(Modifier.height(16.dp))
                 Field(s.t("password"), pw, { pw = it }, secret = true)
-                if (reg) { Spacer(Modifier.height(16.dp)); BirthField(s.t("age"), age) { age = it } }
+                if (reg) { Spacer(Modifier.height(16.dp)); Field(s.t("email"), email, { email = it }, max = 120); Spacer(Modifier.height(16.dp)); BirthField(s.t("age"), age) { age = it } }
             }
             Spacer(Modifier.height(28.dp))
             PBtn(if (reg) s.t("register") else s.t("login"), { go() }, loading = busy)

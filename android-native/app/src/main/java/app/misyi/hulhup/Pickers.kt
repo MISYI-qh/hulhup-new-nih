@@ -77,7 +77,7 @@ fun daysIn(y: Int, m: Int) = Calendar.getInstance().apply { clear(); set(y, m - 
 
 suspend fun pickBirth(cur: String): String? {
     val now = Calendar.getInstance()
-    val p = cur.split("-").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 } ?: listOf(now.get(Calendar.YEAR) - 18, 1, 1)
+    val p = cur.split("-").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 3 } ?: listOf(2011, 12, 14)
     val r = sheet<Triple<Int, Int, Int>> { done -> BirthSheet(p[0], p[1], p[2]) { done(it) } } ?: return null
     return "%04d-%02d-%02d".format(r.first, r.second, r.third)
 }

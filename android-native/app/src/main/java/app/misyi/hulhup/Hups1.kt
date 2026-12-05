@@ -53,7 +53,7 @@ suspend fun savePost(a: A) {
     } catch (e: Exception) { toast(s.err(e), true) }
 }
 
-fun openPost(a: A) { Nav.go(Screen("/p/${PostCode.enc(a.id.toLong())}") { PostPage(a.id, seed = a) }) }
+fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Screen("/p/${PostCode.enc(a.id.toLong())}") { PostPage(a.id, seed = a) }) }
 
 // ---------- perekam (lembar bawah) ----------
 @Composable fun RecordSheet(done: (AudioClip?) -> Unit) {
@@ -134,7 +134,7 @@ fun fileKey(a: A, i: Int) = if (i == 0) a.id else -(a.id * 20 + i)
 fun bgmUrl(a: A) = a.files[a.bgmIdx.coerceIn(0, a.files.size - 1)].optString("url")
 
 /** Audio sebuah post, dengan tanda bila terdeteksi buatan AI. */
-@Composable fun AudioBars(a: A, scope: Any?) { if (a.kind != "audio") { PostMediaFile(a); return }; Column {
+@Composable fun AudioBars(a: A, scope: Any?) { if (Store.me == null) return; if (a.kind != "audio") { PostMediaFile(a); return }; Column {
     a.files.forEachIndexed { i, f -> FileBar(fileKey(a, i), f.optString("url"), f.optInt("secs"), scope) { Store.countPlay(a) } }
     if (a.ai) AiTag(Store.t(if (a.aiKind == "edited") "ai_audio_edit" else "ai_audio"))
 } }
@@ -241,6 +241,7 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
 
 /** Penanda backsound: audio post yang terputar otomatis saat post terlihat. Pembaca bisa mematikannya. */
 @Composable fun BgmBar(a: A) {
+    if (Store.me == null) return
     val s = Store; val sc = rememberCoroutineScope(); s.rev
     val live = s.bgmKey == a.id && !s.bgmMuted
     Row(Modifier.padding(top = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(14.dp, 8.dp, 6.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {

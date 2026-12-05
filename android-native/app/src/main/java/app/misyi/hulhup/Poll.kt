@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -71,6 +72,7 @@ fun leftText(ms: Long, secs: Boolean = false): String {
 
 /* ───────── tampilan voting ───────── */
 @Composable fun PollView(a: A) {
+    if (Store.me == null) return
     val s = Store; val sc = rememberCoroutineScope()
     var ver by remember { mutableIntStateOf(0) }; ver.let { }
     val p = a.poll ?: return
@@ -220,20 +222,29 @@ class ExpDraft {
     fun ms(): Long { if (!custom) return 0; if (at > 0) return (at - System.currentTimeMillis()).coerceAtLeast(0); val v = n.replace(',', '.').toDoubleOrNull() ?: return 0; if (v <= 0) return 0; return (v * when (unit) { "min" -> 60000.0; "hour" -> 3600000.0; else -> 86400000.0 }).toLong() }
 }
 fun whenText(at: Long): String = java.text.SimpleDateFormat("EEE, d MMM HH:mm", if (Store.lang == "en") java.util.Locale.US else java.util.Locale("id", "ID")).format(java.util.Date(at))
-@Composable fun ExpiryEditor(d: ExpDraft, onClose: () -> Unit, sched: Boolean = false, extra: @Composable ColumnScope.() -> Unit = {}) {
+private val STEPS = listOf("1 jam" to java.util.Calendar.HOUR_OF_DAY, "1 hari" to java.util.Calendar.DAY_OF_YEAR, "1 minggu" to -7, "1 bulan" to java.util.Calendar.MONTH, "1 tahun" to java.util.Calendar.YEAR)
+private fun shiftAt(at: Long, u: Int, dir: Int): Long { val c = java.util.Calendar.getInstance(); c.timeInMillis = at; if (u == -7) c.add(java.util.Calendar.DAY_OF_YEAR, 7 * dir) else c.add(u, dir); return c.timeInMillis }
+@Composable fun ExpiryEditor(d: ExpDraft, onClose: () -> Unit, sched: Boolean = false, min: Long = 0L, max: Long = Long.MAX_VALUE, extra: @Composable ColumnScope.() -> Unit = {}) {
     val s = Store; val k = if (sched) "sched" else "exp"
+    val floor = maxOf(roundMin(System.currentTimeMillis() + 60000), min); val ceil = max
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp)) {
         XHead(if (sched) Icons.Rounded.Lock else Icons.Rounded.Schedule, s.t(if (sched) "lock_title" else k), onClose)
         SegRow(listOf("0" to s.t("${k}_normal"), "1" to s.t("${k}_custom")), if (d.custom) "1" else "0") { d.custom = it == "1"; if (d.custom && d.at == 0L) d.at = roundMin(System.currentTimeMillis() + if (sched) 3600000L else 86400000L) }
         HText(if (d.custom) s.t(if (sched) "lock_d" else "exp_custom_d") else s.t("${k}_normal_d"), 12.5f, color = sub(), modifier = Modifier.padding(top = 10.dp), lh = 17f)
         if (d.custom) {
-            Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                for ((l, ms) in listOf("1 jam" to 3600000L, "6 jam" to 21600000L, "1 hari" to 86400000L, "3 hari" to 259200000L, "7 hari" to 604800000L))
-                    Tap(onTap = { d.at = roundMin(System.currentTimeMillis() + ms) }) { Box(Modifier.background(bgOf(), RoundedCornerShape(17.dp)).border(1.4.dp, ink().copy(alpha = .07f), RoundedCornerShape(17.dp)).padding(10.dp, 8.dp)) { HText("+ $l", 12.5f, FontWeight.Bold, sub(), maxLines = 1) } }
+            Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                for ((l, u) in STEPS) {
+                    val dn = shiftAt(d.at, u, -1); val up = shiftAt(d.at, u, 1); val canDn = dn >= floor; val canUp = up <= ceil
+                    Row(Modifier.fillMaxWidth().background(bgOf(), RoundedCornerShape(16.dp)).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HText(l, 14f, FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Tap(onTap = { if (canDn) d.at = dn }) { Box(Modifier.size(38.dp).alpha(if (canDn) 1f else .3f), contentAlignment = Alignment.Center) { HText("−", 22f, FontWeight.ExtraBold) } }
+                        Tap(onTap = { if (canUp) d.at = up }) { Box(Modifier.size(38.dp).alpha(if (canUp) 1f else .3f), contentAlignment = Alignment.Center) { HText("+", 22f, FontWeight.ExtraBold) } }
+                    }
+                }
             }
             HText(s.t(if (sched) "lock_open_at" else "exp_at"), 12.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             DateTimePick(d.at) { d.at = it }
-            val past = d.at <= System.currentTimeMillis()
+            val past = d.at < floor || d.at > ceil
             HText(whenFull(d.at) + if (past) " · " + s.t(if (sched) "e_bad_unlock" else "e_bad_expiry") else "", 12.5f, FontWeight.Bold, if (past) Color(0xFFE0524A) else sub(), modifier = Modifier.padding(top = 10.dp))
             extra()
         }
