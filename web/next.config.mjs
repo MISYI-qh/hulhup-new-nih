@@ -8,7 +8,7 @@ const CSP = [
   "media-src 'self' blob: data: https:",
   "font-src 'self' data:",
   `connect-src 'self' ${API} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com`,
-  "frame-src https://hulhup.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com",
+  "frame-src 'self' https://hulhup.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -30,6 +30,8 @@ export default {
     { source: '/hulhup.apk', destination: '/api/dl?f=hulhup.apk' },
     { source: '/hulhup-32.apk', destination: '/api/dl?f=hulhup.apk' },
     { source: '/version.json', destination: '/api/dl?f=version.json' },
+    { source: '/__/auth/:path*', destination: 'https://hulhup.firebaseapp.com/__/auth/:path*' },
+    { source: '/__/firebase/init.json', destination: 'https://hulhup.firebaseapp.com/__/firebase/init.json' },
     { source: '/@:username', destination: '/u/:username' }, { source: '/@:username/:path*', destination: '/u/:username/:path*' }]; },
   async redirects() { return [{ source: '/u/:username/:path*', destination: '/@:username/:path*', permanent: true }]; },
   async headers() {
@@ -37,7 +39,8 @@ export default {
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Content-Type', value: 'application/javascript; charset=utf-8' }] },
       { source: '/_f/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store' }] },
       { source: '/_f/:path*.apk', headers: [{ key: 'Content-Type', value: 'application/vnd.android.package-archive' }, { key: 'Content-Disposition', value: 'attachment; filename=hulhup.apk' }] },
-      { source: '/(.*)', headers: [
+      { source: '/__/auth/:path*', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/((?!__/auth).*)', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'X-Frame-Options', value: 'DENY' },

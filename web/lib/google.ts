@@ -1,5 +1,5 @@
 // Masuk dengan Google lewat Firebase Auth (dimuat saat dipakai saja).
-const CFG = { apiKey: 'AIzaSyCFtErbdLWkTwKIc3ADcRr27uTHFCYueCw', authDomain: 'hulhup.firebaseapp.com', projectId: 'hulhup' };
+const CFG = { apiKey: 'AIzaSyCFtErbdLWkTwKIc3ADcRr27uTHFCYueCw', authDomain: 'hulhup.my.id', projectId: 'hulhup' };
 export async function googleToken(): Promise<string> {
   const { initializeApp, getApps } = await import('firebase/app');
   const { getAuth, GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
