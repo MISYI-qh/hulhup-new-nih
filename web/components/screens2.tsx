@@ -1,5 +1,5 @@
 'use client';
-import { googleToken, gErr } from '../lib/google';
+import { googleToken, gErr, warmGoogle, googleRedirectResult } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon, HIcon } from './Icon';
@@ -238,18 +238,24 @@ export function EditProfileScreen() {
 
 // ---------- pengaturan ----------
 function GoogleRow() {
-  const s = useStore(); const [g, setG] = useState<{ linked: boolean; email: string | null } | null>(null); const [busy, setBusy] = useState(false);
-  useEffect(() => { Api.req('GET', '/me/google').then(setG).catch(() => setG({ linked: false, email: null })); }, []);
+  const s = useStore(); const [g, setG] = useState<{ linked: boolean; email: string | null } | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const link = async (tk: string) => { setG(await Api.req('POST', '/me/google', { token: tk })); setMsg(''); toast(s.t('google_linked')); };
+  useEffect(() => {
+    warmGoogle().catch(() => {});
+    Api.req('GET', '/me/google').then(setG).catch((e) => { setG({ linked: false, email: null }); setMsg(gErr(e)); });
+    googleRedirectResult('link').then(async (tk) => { if (tk) await link(tk); }).catch((e) => { const m = gErr(e); if (m) { setMsg(m); toast(m, { bad: true }); } });
+  }, []);
   const tap = async () => {
-    if (busy || !g) return; setBusy(true);
+    if (busy || !g) return; setBusy(true); setMsg('');
     try {
       if (g.linked) {
         if (!(await confirmDlg(s.t('google_unlink'), s.t('google_unlink_q'), s.t('google_unlink'), true))) return;
         setG(await Api.req('DELETE', '/me/google')); toast(s.t('saved'));
-      } else { const tk = await googleToken(); setG(await Api.req('POST', '/me/google', { token: tk })); toast(s.t('google_linked')); }
-    } catch (e: any) { if (e?.message !== 'cancel') toast(gErr(e), { bad: true }); } finally { setBusy(false); }
+      } else await link(await googleToken('link'));
+    } catch (e: any) { if (e?.message !== 'cancel' && e?.message !== 'redirect') { const m = gErr(e); setMsg(m); toast(m, { bad: true }); } } finally { setBusy(false); }
   };
-  return <button className="tap srow" onClick={tap}><Icon n="link_rounded" size={22} /><span style={{ flex: 1 }}>{s.t('google_row')}{g?.linked && g.email ? <span style={{ display: 'block', fontSize: 12.5, color: 'var(--sub)', fontWeight: 500 }}>{g.email}</span> : null}</span>{g ? <Icon n={g.linked ? 'check_circle_rounded' : 'close_rounded'} size={24} color={g.linked ? 'var(--acc)' : 'var(--heart)'} /> : null}</button>;
+  const sub = msg || (g ? (g.linked ? g.email || '' : s.t('google_tap')) : '');
+  return <button className="tap srow" onClick={tap} disabled={busy}><Icon n="link_rounded" size={22} /><span style={{ flex: 1 }}>{s.t('google_row')}{sub ? <span style={{ display: 'block', fontSize: 12.5, color: msg ? '#E5484D' : 'var(--sub)', fontWeight: 500 }}>{sub}</span> : null}</span>{busy ? <span style={{ fontSize: 12.5, color: 'var(--sub)' }}>…</span> : g ? <Icon n={g.linked ? 'check_circle_rounded' : 'close_rounded'} size={24} color={g.linked ? 'var(--acc)' : 'var(--heart)'} /> : null}</button>;
 }
 export function SettingsScreen({ section }: { section?: string }) {
   const s = useStore(); const n = useNav();

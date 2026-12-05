@@ -123,6 +123,10 @@
 "Akun ini dibuat lewat Google dan belum punya kata sandi sendiri, jadi belum bisa diputus.",
 "This account was created with Google and has no password of its own, so it cannot be disconnected yet."
 ],
+"google_tap": [
+"Ketuk untuk menghubungkan",
+"Tap to connect"
+],
 "change_pw": [
 "Ubah kata sandi",
 "Change password"

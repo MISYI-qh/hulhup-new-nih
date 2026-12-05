@@ -1,5 +1,5 @@
 'use client';
-import { googleToken, gErr } from '../lib/google';
+import { googleToken, gErr, warmGoogle, googleRedirectResult } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AnimMark from './AnimMark';
@@ -78,17 +78,19 @@ export function AuthScreen() {
   const [name, setName] = useState(''), [user, setUser] = useState(''), [pw, setPw] = useState(''), [age, setAge] = useState('');
   const [gTok, setGTok] = useState<string | null>(null);
   const finish = async (rj: any) => { if (rj?.recovery) await showRecoveryCode(`${rj.recovery}`); toast(`${s.t('welcome')}, ${s.me!.name}`); n.back(); };
+  const afterG = async (tk: string) => {
+    const j = await s.authG({ token: tk });
+    if (j.need_signup) { setGTok(tk); setName(j.name || ''); setBusy(false); return; }
+    await finish(j);
+  };
+  useEffect(() => {
+    warmGoogle().catch(() => {});
+    googleRedirectResult('login').then(async (tk) => { if (tk) { setBusy(true); await afterG(tk); } }).catch((e) => { setBusy(false); const m = gErr(e); if (m) toast(m, { bad: true }); });
+  }, []);
   const goG = async () => {
     setBusy(true);
-    try {
-      const tk = await googleToken();
-      const j = await s.authG({ token: tk });
-      if (j.need_signup) { setGTok(tk); setName(j.name || ''); setBusy(false); return; }
-      await finish(j);
-    } catch (e: any) {
-      if (e?.message === 'cancel') { setBusy(false); return; }
-      setBusy(false); toast(gErr(e), { bad: true });
-    }
+    try { await afterG(await googleToken('login')); }
+    catch (e: any) { setBusy(false); if (e?.message !== 'cancel' && e?.message !== 'redirect') toast(gErr(e), { bad: true }); }
   };
   const goReg = async () => {
     setBusy(true);
