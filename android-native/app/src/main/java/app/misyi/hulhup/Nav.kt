@@ -66,6 +66,7 @@ fun pageFor(name: String): Screen? {
         }
         "search" -> Screen("/search") { SearchPage() }
         "streak" -> Screen("/streak") { StreakPage() }
+        "plan" -> Screen("/plan") { PlanPage() }
         "admin" -> Screen("/admin") { AdminPage() }
         "ddouq" -> profileScreen("ddouq", 0) // chat ddouq dihapus; ddouq hanya membalas komentar
         "new" -> Screen("/new") { ComposePage(Regex("[?&]quote=([^&#]+)").find(name)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }) }

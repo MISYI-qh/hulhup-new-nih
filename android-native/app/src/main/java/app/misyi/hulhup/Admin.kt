@@ -28,14 +28,14 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
         TopBar(back = true, title = s.t("adm_title"))
         if (s.me?.username != "hulhup") { HText(s.t("adm_only"), 15f, color = sub(), modifier = Modifier.padding(22.dp)); return@Column }
         Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
-            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t2", "adm_t3").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
+            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t2", "adm_t3", "adm_t4").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
                 Box(Modifier.fillMaxWidth().height(40.dp).background(if (tab == i) ink() else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
                     HText(s.t(tk), 12.5f, FontWeight.ExtraBold, if (tab == i) bgOf() else sub(), maxLines = 1)
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
-            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); else -> DdouqAccess() }
+            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> AdminBadges(); 4 -> DdouqAccess(); else -> PlansAdmin() }
         }
     }
 }

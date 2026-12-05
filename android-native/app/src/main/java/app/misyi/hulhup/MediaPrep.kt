@@ -67,7 +67,8 @@ object MediaPrep {
     }
 
     /** Null bila gagal; error "too_big" dilempar lewat ApiErr bila hasil tetap terlalu besar. */
-    suspend fun video(ctx: Context, uri: Uri): MediaClip? {
+    suspend fun video(ctx: Context, uri: Uri, maxSecs: Int = 10): MediaClip? {
+        val capMs = maxSecs.coerceIn(1, 45) * 1000L
         var durMs = 0L; var w = 0; var h = 0
         try {
             val r = MediaMetadataRetriever(); r.setDataSource(ctx, uri)
@@ -83,11 +84,11 @@ object MediaPrep {
         val done = CompletableDeferred<Boolean>()
         withContext(Dispatchers.Main) {
             try {
-                val mi = MediaItem.Builder().setUri(uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(10_000).build()).build()
+                val mi = MediaItem.Builder().setUri(uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(capMs).build()).build()
                 val tall = h >= w
                 val edited = EditedMediaItem.Builder(mi).setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(if (tall) 640 else 360)))).build()
                 val enc = DefaultEncoderFactory.Builder(ctx)
-                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(700_000).build())
+                    .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(((3_400_000L * 8) / minOf(capMs, durMs).coerceAtLeast(1000L) * 1000 - 64_000).coerceIn(250_000L, 700_000L).toInt()).build())
                     .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(64_000).build()).build()
                 val t = Transformer.Builder(ctx).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC).setEncoderFactory(enc)
                     .addListener(object : Transformer.Listener {
@@ -103,7 +104,7 @@ object MediaPrep {
                 if (!ok || !out.exists()) null else {
                     val b = out.readBytes()
                     if (b.size > 4_000_000) throw ApiErr("media_big")
-                    MediaClip("video", b, "mp4", Math.min(10, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1))
+                    MediaClip("video", b, "mp4", Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1))
                 }
             } finally { out.delete() }
         }
