@@ -16,7 +16,7 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-      <HomeScreen />
+      <HomeScreen initial={feed?.items} />
       <nav className="sr" aria-label="Post terbaru">
         {items.map((p) => <Link key={p.id} href={`/p/${enc(p.id)}`}>{p.owner_name}: {clip(p.text || p.desc || 'Audio', 80)}</Link>)}
       </nav>

@@ -5,6 +5,8 @@ import AnimMark from './AnimMark';
 import { Overlays, TopBar, Loader, Empty, toast } from './ui';
 import { store, useStore } from '@/lib/store';
 
+/** Sembunyikan splash tanpa mencabutnya dari DOM: node ini milik React, mencabutnya manual membuat React error (NotFoundError) saat pindah halaman. */
+const gone = (el: HTMLElement) => { el.style.display = 'none'; };
 /** Mulai penyimpanan (sesi, tema, bahasa, offline, hitungan tertunda) sekali di sisi klien. */
 export function Boot() {
   const ready = useStore().ready;
@@ -12,7 +14,7 @@ export function Boot() {
     const el = document.getElementById('splash'); if (!el || el.classList.contains('out')) return;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       el.classList.add('out');
-      const rm = () => el.remove();
+      const rm = () => gone(el);
       el.addEventListener('transitionend', rm, { once: true }); setTimeout(rm, 700);
     }));
   };
@@ -21,7 +23,7 @@ export function Boot() {
     const el = document.getElementById('splash'); if (!el) return;
     // Intro penuh (3400 ms, sekali per sesi): splash memudar sendiri lalu dilepas. Kunjungan lanjutan: logo diam, lepas saat siap.
     const full = !document.documentElement.classList.contains('ni');
-    if (full) { const on = (e: AnimationEvent) => { if (e.target === el && e.animationName === 'iw-fade') el.remove(); }; el.addEventListener('animationend', on); const t = setTimeout(() => el.remove(), 4200); return () => { clearTimeout(t); el.removeEventListener('animationend', on); }; }
+    if (full) { const on = (e: AnimationEvent) => { if (e.target === el && e.animationName === 'iw-fade') gone(el); }; el.addEventListener('animationend', on); const t = setTimeout(() => gone(el), 4200); return () => { clearTimeout(t); el.removeEventListener('animationend', on); }; }
     const t = setTimeout(hide, 3000); return () => clearTimeout(t);
   }, []);
   useEffect(() => { if (!ready || !document.documentElement.classList.contains('ni')) return; const t = setTimeout(hide, 220); return () => clearTimeout(t); }, [ready]);

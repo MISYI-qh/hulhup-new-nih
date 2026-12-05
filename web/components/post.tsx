@@ -180,6 +180,11 @@ export function PostActions({ a, onComments }: { a: A; onComments?: () => void }
   </div>;
 }
 
+/** Tombol kutip: pindah halaman lewat router (SPA), tanpa memuat ulang. */
+function QuoteBtn({ a, close }: { a: A; close: () => void }) {
+  const s = useStore(); const r = useRouter();
+  return <PBtn ghost icon="format_quote_rounded" onClick={() => { close(); r.push(`/new?quote=${encodeURIComponent(postLink(a.id))}`); }}>{s.t('quote_act')}</PBtn>;
+}
 export function postMenu(a: A, onDeleted?: () => void) {
   const s = store, mine = s.me?.username === a.owner;
   return sheet((close) => <div className="stack" style={{ gap: 10 }}>
@@ -189,7 +194,7 @@ export function postMenu(a: A, onDeleted?: () => void) {
       <div style={{ fontSize: 14, fontWeight: 700 }}>{[a.inRand ? s.t('where_rand') : '', a.inHups ? s.t('where_hups') : ''].filter(Boolean).join(' · ')}</div>
     </div> : null}
     <PBtn ghost hk="share" onClick={() => { close(); sharePost(a); }}>{s.t('share')}</PBtn>
-    {s.me ? <PBtn ghost icon="format_quote_rounded" onClick={() => { close(); location.assign(`/new?quote=${encodeURIComponent(postLink(a.id))}`); }}>{s.t('quote_act')}</PBtn> : null}
+    {s.me ? <QuoteBtn a={a} close={close} /> : null}
     {mine ? <PBtn ghost icon="delete_outline_rounded" fg="var(--heart)" onClick={async () => {
       close();
       if (!(await confirmDlg(s.t('delete'), s.t('delete_audio_q'), s.t('delete'), true))) return;

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon, HIcon } from './Icon';
-import { Api, store, useStore } from '@/lib/store';
+import { Api, arr, store, useStore } from '@/lib/store';
 import { toast, PBtn } from './ui';
 import { useRouter } from 'next/navigation';
 import { firstUrl, kindOfUrl, linkRe, linkUri, proxied, trimLink, mediaUrl, quoteRef, mediaRef, mediaRefs, embedOf, socialHost, postCode } from '@/lib/links';
@@ -74,7 +74,7 @@ export function MentionBar({ value, onPick }: { value: string; onPick: (v: strin
     if (nq === q.current) return; q.current = nq; clearTimeout(t.current);
     if (!nq) { setUsers([]); setDone(''); return; }
     const my = ++seq.current;
-    t.current = setTimeout(async () => { try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(nq)}&m=1`); if (my === seq.current) { setUsers((j.users as any[]).slice(0, 6)); setDone(nq); } } catch {} }, 280);
+    t.current = setTimeout(async () => { try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(nq)}&m=1`); if (my === seq.current) { setUsers(arr(j.users).slice(0, 6)); setDone(nq); } } catch {} }, 280);
   }, [value]);
   useEffect(() => () => clearTimeout(t.current), []);
   const m0 = /@([a-z0-9_]{1,20})$/.exec(value), cur = m0?.[1] ?? '';

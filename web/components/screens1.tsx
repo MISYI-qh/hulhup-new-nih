@@ -12,7 +12,7 @@ import { fmtWhen } from './pollx';
 import { PostCard, FileBar, savePost, likeAudio, toggleOfflinePost, TimeText } from './post';
 import { postCode } from '@/lib/links';
 import { reportSheet } from './aud';
-import { A, Api, store, useStore } from '@/lib/store';
+import { A, Api, arr, store, useStore } from '@/lib/store';
 
 export const MONTHS = { id: ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 export const ageOf = (iso: string) => { const b = new Date(iso); if (isNaN(+b)) return 0; const n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--; return a; };
@@ -175,7 +175,7 @@ export function UserTile({ u, trailing }: { u: any; trailing?: React.ReactNode }
 }
 export function FollowsScreen({ u, kind }: { u: string; kind: 'followers' | 'following' }) {
   const s = useStore(); const [users, setUsers] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { Api.req('GET', `/users/${u}/follows?kind=${kind}`).then((j) => setUsers(j.users)).catch((e) => setErr(store.err(e))); }, [u, kind]);
+  useEffect(() => { Api.req('GET', `/users/${u}/follows?kind=${kind}`).then((j) => setUsers(arr(j.users))).catch((e) => setErr(store.err(e))); }, [u, kind]);
   const own = kind === 'followers' && u === s.me?.username;
   const remove = async (x: any) => {
     if (!(await confirmDlg(s.t('remove_follower'), s.t('remove_follower_q').replace('{name}', `${x.name}`), s.t('remove'), true))) return;
@@ -198,7 +198,7 @@ export function StreakScreen() {
   const s = useStore(); const [days, setDays] = useState<Set<string>>(new Set()); const [streak, setStreak] = useState(0), [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true); const [err, setErr] = useState<string | null>(null);
   const now = new Date(); const [month, setMonth] = useState(new Date(now.getFullYear(), now.getMonth(), 1));
-  useEffect(() => { Api.req('GET', '/me/log').then((j) => { setDays(new Set((j.days as any[]).map(String))); setStreak(j.streak ?? 0); setTotal(j.total ?? 0); }).catch((e) => setErr(store.err(e))).finally(() => setLoading(false)); }, []);
+  useEffect(() => { Api.req('GET', '/me/log').then((j) => { setDays(new Set(arr(j.days).map(String))); setStreak(j.streak ?? 0); setTotal(j.total ?? 0); }).catch((e) => setErr(store.err(e))).finally(() => setLoading(false)); }, []);
   if (!s.me && s.ready) return <Screen title={s.t('streak_cal')}><NeedLogin /></Screen>;
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const sorted = [...days].sort(); const first = sorted.length ? new Date(sorted[0] + 'T00:00:00') : null;
@@ -242,7 +242,7 @@ export function OfflineScreen() {
 export function SentScreen({ to }: { to?: string }) {
   const s = useStore(); const [people, setPeople] = useState<any[] | null>(null); const [posts, setPosts] = useState<A[]>([]); const [err, setErr] = useState<string | null>(null); const [ok, setOk] = useState(false);
   const scope = useRef({});
-  useEffect(() => { (async () => { try { if (!to) setPeople((await Api.req('GET', '/me/sent')).people); else setPosts(((await Api.req('GET', `/me/sent?to=${encodeURIComponent(to)}`)).audios as any[]).map((e) => new A(e))); } catch (e) { setErr(store.err(e)); } setOk(true); })(); return () => store.leave(scope.current); }, [to]);
+  useEffect(() => { (async () => { try { if (!to) setPeople(arr((await Api.req('GET', '/me/sent')).people)); else setPosts(arr((await Api.req('GET', `/me/sent?to=${encodeURIComponent(to)}`)).audios).map((e) => new A(e))); } catch (e) { setErr(store.err(e)); } setOk(true); })(); return () => store.leave(scope.current); }, [to]);
   if (!s.me && s.ready) return <Screen title={s.t('sent_title')}><NeedLogin /></Screen>;
   return <Screen title={to ? `${s.t('sent_title')} · ${to}` : s.t('sent_title')}>{err ? <Empty icon="cloud_off_rounded" text={err} /> : !ok ? <Loader /> : !to
     ? (!people!.length ? <Empty icon="send_outlined" text={s.t('sent_none')} /> : <div className="pad" style={{ paddingBottom: 40 }}><div style={{ color: 'var(--sub)', fontSize: 13, margin: '0 0 10px 6px' }}>{s.t('sent_hint')}</div>
@@ -253,7 +253,7 @@ export function SentScreen({ to }: { to?: string }) {
 // ---------- menunggu tayang ----------
 export function ScheduledScreen() {
   const s = useStore(); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [tick, setTick] = useState(0);
-  const load = () => Api.req('GET', '/me/scheduled').then((j) => setItems(j.items)).catch((e) => setErr(store.err(e)));
+  const load = () => Api.req('GET', '/me/scheduled').then((j) => setItems(arr(j.items))).catch((e) => setErr(store.err(e)));
   useEffect(() => { load(); const t = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   const left = (ms: number) => { const m = Math.max(1, Math.ceil((ms - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} ${s.t('u_day')}` : m >= 60 ? `${Math.floor(m / 60)} ${s.t('u_hour')}` : `${m} ${s.t('u_min')}`; };
   if (!s.me && s.ready) return <Screen title={s.t('sched_wait')}><NeedLogin /></Screen>;
@@ -276,7 +276,7 @@ export function SearchScreen() {
   const run = (v: string) => {
     setQ(v); clearTimeout(t.current);
     if (!v.trim()) { setRes(null); return; }
-    t.current = setTimeout(async () => { setBusy(true); try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(v.trim())}`); setRes({ users: j.users, audios: (j.audios as any[]).map((e) => new A(e)) }); last.current = v.trim(); } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); }, 350);
+    t.current = setTimeout(async () => { setBusy(true); try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(v.trim())}`); setRes({ users: arr(j.users), audios: arr(j.audios).map((e) => new A(e)) }); last.current = v.trim(); } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); }, 350);
   };
   const sec = (x: string) => <div style={{ margin: '8px 0 10px 6px', color: 'var(--sub)', fontWeight: 700, fontSize: 13 }}>{x}</div>;
   return <Screen title={s.t('search')}>
@@ -297,7 +297,7 @@ export function SearchScreen() {
 export function NotifScreen() {
   const s = useStore(); const n = useNav(); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false); const [sel, setSel] = useState<Set<number>>(new Set());
-  useEffect(() => { Api.req('GET', '/notifications').then((j) => { setItems(j.items); s.refresh(); }).catch((e) => setErr(store.err(e))); }, []);
+  useEffect(() => { Api.req('GET', '/notifications').then((j) => { setItems(arr(j.items)); s.refresh(); }).catch((e) => setErr(store.err(e))); }, []);
   if (!s.me && s.ready) return <Screen title={s.t('notif')}><NeedLogin /></Screen>;
   const del = async (all: boolean) => {
     if (!(await confirmDlg(s.t('delete'), s.t(all ? 'notif_del_all_q' : 'notif_del_q'), s.t('delete'), true))) return;

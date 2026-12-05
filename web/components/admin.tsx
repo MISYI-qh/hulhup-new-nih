@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { NeedLogin, Screen, useNav, useReady } from './shell';
 import { Loader, PBtn, confirmDlg, toast } from './ui';
 import { Icon } from './Icon';
-import { Api, useStore } from '@/lib/store';
+import { Api, arr, useStore } from '@/lib/store';
 import { badgeColor } from './rich';
 import { PlansAdmin } from './plan';
 
@@ -95,7 +95,7 @@ function Pins() {
         <input inputMode="decimal" value={num} onChange={(e) => setNum(e.target.value.replace(/[^0-9.,]/g, ''))} style={{ width: 80, padding: '10px 12px', borderRadius: 14, background: 'var(--bg)', textAlign: 'center', fontWeight: 800 }} />
         {(['min', 'hour', 'day'] as const).map((u) => <button key={u} className="tap" onClick={() => setUnit(u)} style={chip(unit === u)}>{{ min: 'menit', hour: 'jam', day: 'hari' }[u]}</button>)}</div> : null}
       <PBtn onClick={pin}>Sematkan</PBtn></div>
-    {!d ? <Loader k="form" /> : !d.items.length ? <div style={{ color: 'var(--sub)', padding: '10px 0' }}>Belum ada post yang disematkan.</div> : d.items.map((x: any) => <div key={x.id} style={card}>
+    {!d ? <Loader k="form" /> : !arr(d.items).length ? <div style={{ color: 'var(--sub)', padding: '10px 0' }}>Belum ada post yang disematkan.</div> : arr(d.items).map((x: any) => <div key={x.id} style={card}>
       <div className="row2" style={{ gap: 8 }}><b style={{ flex: 1 }}>@{x.owner}</b><span style={{ color: 'var(--sub)', fontSize: 12.5 }}>sisa {left(x.pin_until)}</span></div>
       <div style={{ margin: '6px 0 10px', lineHeight: 1.4, wordBreak: 'break-word', color: 'var(--sub)' }}>{x.desc || '(audio)'}</div>
       <PBtn ghost onClick={async () => { try { await Api.req('POST', '/admin/pin', { audio: x.id, unpin: true }); load(); toast('Pin dilepas'); } catch (e) { toast(s.err(e), { bad: true }); } }}>Lepas pin</PBtn></div>)}
@@ -108,7 +108,7 @@ function Badges() {
   return <div>
     <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.4, marginBottom: 10 }}>Ungu: segelintir akun. Biru: organisasi/perusahaan dipakai lebih dari 2 orang. Oranye: pengguna biasa yang pantas.</div>
     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari akun" style={{ width: '100%', marginBottom: 10, padding: '12px 14px', borderRadius: 16, background: 'var(--soft)' }} />
-    {!d ? <Loader k="form" /> : d.users.map((u: any) => <div key={u.username} style={card}>
+    {!d ? <Loader k="form" /> : arr(d.users).map((u: any) => <div key={u.username} style={card}>
       <div className="row2" style={{ gap: 6 }}><b>{u.name}</b><span style={{ color: 'var(--sub)' }}>@{u.username}</span>{u.badge ? <Icon n="verified_rounded" size={16} color={COL[u.badge]} /> : null}</div>
       <div className="row2" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
         {BADGES.map(([k, l]) => <button key={l} className="tap" onClick={() => (u.badge ?? null) !== k && set(u.username, k)} style={{ padding: '8px 14px', borderRadius: 999, fontWeight: 800, fontSize: 13, background: (u.badge ?? null) === k ? (k ? COL[k] : 'var(--ink)') : 'var(--bg)', color: (u.badge ?? null) === k ? '#fff' : 'var(--ink)' }}>{l}</button>)}
@@ -127,7 +127,7 @@ function Content({ onDone }: { onDone: () => void }) {
   return <div style={card}><b>Cari konten (tanpa laporan)</b>
     <div className="row2" style={{ gap: 6, margin: '8px 0' }}>{(['post', 'comment'] as const).map((k) => <button key={k} className="tap" onClick={() => setKind(k)} style={{ padding: '7px 14px', borderRadius: 999, fontWeight: 800, fontSize: 13, background: kind === k ? 'var(--ink)' : 'var(--bg)', color: kind === k ? 'var(--bg)' : 'var(--ink)' }}>{k === 'post' ? 'Postingan' : 'Komentar'}</button>)}</div>
     <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Kata atau @akun" style={{ width: '100%', marginBottom: 8, padding: '12px 14px', borderRadius: 16, background: 'var(--bg)' }} />
-    {!d ? <Loader k="form" /> : d.items.map((x: any) => <div key={x.id} className="row2" style={{ gap: 8, padding: '8px 0', borderTop: '1px solid var(--line, rgba(128,128,128,.2))' }}>
+    {!d ? <Loader k="form" /> : arr(d.items).map((x: any) => <div key={x.id} className="row2" style={{ gap: 8, padding: '8px 0', borderTop: '1px solid var(--line, rgba(128,128,128,.2))' }}>
       <div style={{ flex: 1, minWidth: 0 }}><b>@{x.user}</b><div style={{ color: 'var(--sub)', fontSize: 13, wordBreak: 'break-word' }}>{x.text || '(audio)'}</div></div>
       {x.taken_down ? <span style={{ color: 'var(--sub)', fontSize: 12 }}>diturunkan</span> : <button className="tap" onClick={() => takedown(kind === 'post' ? { audio: x.id } : { comment: x.id }, () => { load(); onDone(); }, s)} style={{ padding: '8px 12px', borderRadius: 999, fontWeight: 800, fontSize: 13, background: 'var(--bg)', color: '#E5484D' }}>Take down</button>}
     </div>)}

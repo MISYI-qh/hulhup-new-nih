@@ -14,6 +14,8 @@ const ls = {
   json: <X,>(k: string, d: X): X => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
 };
 export { ls };
+/** Ubah nilai apa pun dari API menjadi larik aman: data kosong/null tidak boleh menjatuhkan halaman. */
+export const arr = (x: unknown): any[] => (Array.isArray(x) ? x : []);
 
 // ---------- model ----------
 export type Label = { id: number; name: string };
@@ -28,7 +30,7 @@ export class U {
     this.age = j.age ?? 0; this.rels = j.rels ?? 0; this.audios = j.audios ?? 0; this.followers = j.followers ?? 0; this.following = j.following ?? 0;
     this.isFollowing = j.is_following === true; this.isMe = j.is_me === true; this.verified = j.verified === true; this.avatarAi = j.avatar_ai === true;
     this.avatarAiKind = `${j.avatar_ai_kind ?? (j.avatar_ai === true ? 'made' : '')}`;
-    this.labels = {}; for (const e of (j.labels ?? [])) this.labels[Number(e.id)] = `${e.name}`;
+    this.labels = {}; for (const e of arr(j.labels)) if (e) this.labels[Number(e.id)] = `${e.name}`;
   }
 }
 export type File = { url: string; secs: number };
@@ -44,7 +46,7 @@ export class A {
     this.likes = j.likes ?? 0; this.plays = Number(j.plays ?? 0); this.views = Number(j.views ?? 0); this.liked = j.liked === true; this.long = j.long === true; this.inRand = j.in_rand !== false; this.inHups = j.in_hups === true;
     this.comments = j.comments ?? 0; this.saved = j.saved === true; this.bgm = j.bgm === true; this.ai = j.ai === true; this.ownerAvatarAi = j.owner_avatar_ai === true;
     this.aiKind = `${j.ai_kind ?? (j.ai === true ? 'made' : '')}`; this.ownerAvatarAiKind = `${j.owner_avatar_ai_kind ?? (j.owner_avatar_ai === true ? 'made' : '')}`;
-    this.bgmIdx = Number(j.bgm_idx ?? 0); this.text = j.text ?? null; this.to = ((j.to as any[]) ?? []).map((e) => `${e.username}`);
+    this.bgmIdx = Number(j.bgm_idx ?? 0); this.text = j.text ?? null; this.to = arr(j.to).map((e) => `${e?.username}`);
     this.media = Array.isArray(j.media) ? j.media.map((x: any) => `${x}`) : []; this.ptag = j.ptag === true; this.kind = `${j.kind ?? 'audio'}`; this.poll = j.poll ?? null; this.expiresAt = Number(j.expires_at ?? 0); this.pinned = j.pinned === true; this.pinUntil = Number(j.pin_until ?? 0);
     this.unlockAt = Number(j.unlock_at ?? 0); this.hidden = Array.isArray(j.hidden) ? j.hidden.map(String) : []; this.lock = Array.isArray(j.lock) ? j.lock.map(String) : [];
     this.files = Array.isArray(j.files) ? j.files.map((f: any) => ({ ...f })) : ((j.url ?? '') === '' ? [] : [{ url: j.url, secs: j.secs ?? 0 }]);

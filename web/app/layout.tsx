@@ -6,6 +6,8 @@ import { DesktopRail } from '@/components/rail';
 import { Fresh } from '@/components/fresh';
 import { Pwa } from '@/components/pwa';
 import { PlanPopup } from '@/components/plan';
+import { Boundary } from '@/components/boundary';
+import { ConnBanner } from '@/components/connbanner';
 import { ORIGIN, API } from '@/lib/api';
 
 // ID penayang AdSense (ca-pub-...), diisi lewat env NEXT_PUBLIC_ADSENSE_PUB setelah akun disetujui
@@ -40,10 +42,11 @@ export default function Root({ children }: { children: React.ReactNode }) {
             <i className="iw-w" /></div>
             {['H', 'u', 'l', 'h', 'u', 'p'].map((c, i) => <span key={i} className={`iw-l iw-l${i}`}><span className="iw-word">{c}</span></span>)}
           </div></div>
-        <Boot />
-        <Fresh /><Pwa /><PlanPopup />
-        <DesktopRail />
-        {children}
+        <Boundary mode="hidden" name="Boot"><Boot /></Boundary>
+        <Boundary mode="hidden" name="Fresh"><Fresh /></Boundary><Boundary mode="hidden" name="Pwa"><Pwa /></Boundary><Boundary mode="hidden" name="PlanPopup"><PlanPopup /></Boundary>
+        <ConnBanner />
+        <Boundary mode="hidden" name="DesktopRail"><DesktopRail /></Boundary>
+        <Boundary name="Halaman">{children}</Boundary>
       </body>
     </html>
   );

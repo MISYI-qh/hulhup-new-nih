@@ -40,7 +40,7 @@ export default async function PostPage({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-      <PostScreen id={n} comment={cm} />
+      <PostScreen id={n} comment={cm} initial={{ post: d.post, text: p.text, comments: c?.items }} />
       <article className="sr">
         <h1>{p.owner_name}</h1>
         <p>{p.text || p.desc}</p>

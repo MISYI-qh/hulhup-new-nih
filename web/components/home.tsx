@@ -103,7 +103,7 @@ export function FilterChip() {
     <Icon n={audIcon(audSplit(f)[0], true)} size={16} /><span style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{audText(f, true)}</span><Icon n="keyboard_arrow_down_rounded" size={18} color="var(--sub)" /></button>;
 }
 
-export function HomeScreen({ mode0 = 0 }: { mode0?: 0 | 1 }) {
+export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1; initial?: unknown[] }) {
   const s = useStore(); const n = useNav();
   const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 ? 1 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
   useEffect(() => { s.homeMode = mode; }, [mode]);
@@ -136,7 +136,7 @@ export function HomeScreen({ mode0 = 0 }: { mode0?: 0 | 1 }) {
         <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
       </div> : <>
         <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip /></div>
-        <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} />
+        <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
       </>}
     </div>

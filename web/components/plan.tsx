@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NeedLogin, Screen, useNav, useReady } from './shell';
 import { Loader, PBtn, confirmDlg, toast } from './ui';
 import { Icon } from './Icon';
-import { Api, useStore } from '@/lib/store';
+import { Api, arr, useStore } from '@/lib/store';
 import { API } from '@/lib/api';
 
 const rp = (n: number) => 'Rp' + Math.round(n).toLocaleString('id-ID');
@@ -19,13 +19,13 @@ function Bar({ used, total }: { used: number; total: number }) {
 /** Halaman paket: masa aktif, sisa kuota & token, daftar paket/top up, dan permintaan. */
 export function PlanScreen() {
   const s = useStore(); const ready = useReady(); const [d, setD] = useState<any>(null); const [busy, setBusy] = useState(''); const [qr, setQr] = useState<string | null>(null);
-  const load = () => Api.req('GET', '/me/plan').then(setD).catch((e) => toast(s.err(e), { bad: true }));
+  const load = () => Api.req('GET', '/me/plan').then((j) => setD(j && { ...j, catalog: arr(j.catalog), pending: arr(j.pending), requests: arr(j.requests) })).catch((e) => toast(s.err(e), { bad: true }));
   useEffect(() => { if (ready && s.me) load(); }, [ready, s.me?.username]);
   if (!ready) return <Screen title="Paket"><Loader k="form" /></Screen>;
   if (!s.me) return <Screen title="Paket"><NeedLogin /></Screen>;
   if (!d) return <Screen title="Paket"><Loader k="form" /></Screen>;
   if (!d.beta) return <Screen title="Paket"><div className="pad" style={{ color: 'var(--sub)', lineHeight: 1.5 }}>Paket Plus dan Pro masih uji coba untuk beberapa akun. Nantikan ya!</div></Screen>;
-  const pending = (kind: string, item: string) => d.pending.some((p: any) => p.kind === kind && p.item === item);
+  const pending = (kind: string, item: string) => arr(d.pending).some((p: any) => p.kind === kind && p.item === item);
   const ask = async (kind: string, item: string) => {
     setBusy(kind + item);
     try { await Api.req('POST', '/me/plan/request', { kind, item }); toast('Permintaan dikirim. Sedang ditinjau.'); await load(); } catch (e) { toast(s.err(e), { bad: true }); } finally { setBusy(''); }
@@ -114,7 +114,7 @@ const inp = { width: '100%', padding: '10px 12px', borderRadius: 14, background:
 /** Tab admin: tinjau permintaan, atur harga/diskon, akun uji coba, QR pembayaran. */
 export function PlansAdmin() {
   const s = useStore(); const [d, setD] = useState<any>(null); const [beta, setBeta] = useState('');
-  const load = () => Api.req('GET', '/admin/plans').then((j) => { setD(j); setBeta(j.beta.join(', ')); }).catch((e) => toast(s.err(e), { bad: true }));
+  const load = () => Api.req('GET', '/admin/plans').then((j) => { setD(j && { ...j, catalog: arr(j.catalog), requests: arr(j.requests) }); setBeta(arr(j?.beta).join(', ')); }).catch((e) => toast(s.err(e), { bad: true }));
   useEffect(() => { load(); }, []);
   const run = async (fn: () => Promise<any>, ok: string) => { try { await fn(); toast(ok); load(); } catch (e) { toast(s.err(e), { bad: true }); } };
   if (!d) return <Loader k="form" />;

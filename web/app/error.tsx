@@ -1,15 +1,10 @@
 'use client';
 import { useEffect } from 'react';
 import { reportErr } from '@/lib/report';
-import { useAutoRetry, Spin } from '@/components/autoretry';
+import { Fail } from '@/components/boundary';
 
-/** Error halaman: pulih otomatis (muat ulang bersih lalu coba lagi), tanpa perlu menekan tombol. */
+/** Error di satu halaman: tampil kotak kecil di tempat, bilah dan menu tetap hidup. "Coba lagi" hanya merender ulang halaman, tanpa muat ulang peramban. */
 export default function Err({ error, reset }: { error: Error; reset: () => void }) {
-  useEffect(() => { reportErr(error); }, [error]);
-  const gaveUp = useAutoRetry(error, () => location.reload());
-  if (!gaveUp) return <Spin />;
-  return <div style={{ padding: 32, textAlign: 'center' }}>
-    <p style={{ fontWeight: 700 }}>Koneksi bermasalah.</p>
-    <button onClick={() => { try { sessionStorage.removeItem('hh_try'); } catch {} location.reload(); }} style={{ padding: '10px 20px', borderRadius: 20, fontWeight: 700 }}>Coba lagi</button>
-    <div style={{ height: 8 }} /><button onClick={reset} style={{ padding: 8, color: 'gray' }}>Coba tanpa muat ulang</button></div>;
+  useEffect(() => { console.error('[Hulhup] halaman gagal dirender:', error, error?.stack); reportErr(error); }, [error]);
+  return <Fail onRetry={reset} />;
 }

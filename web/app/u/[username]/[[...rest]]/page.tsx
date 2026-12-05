@@ -35,11 +35,11 @@ export default async function Profile({ params }: Props) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
-      <ProfileScreen username={username} />
+      <ProfileScreen username={username} initial={d} />
       <section className="sr">
         <h1>{u.name}</h1><p>@{username}</p>{u.bio ? <p>{u.bio}</p> : null}
         <p>{num(u.followers ?? 0)} pengikut, {num(u.following ?? 0)} mengikuti</p>
-        {d.locked ? null : d.audios.map((p) => <Link key={p.id} href={`/p/${enc(p.id)}`}>{clip(p.text || p.desc || 'Audio', 80)}</Link>)}
+        {d.locked ? null : (d.audios ?? []).map((p) => <Link key={p.id} href={`/p/${enc(p.id)}`}>{clip(p.text || p.desc || 'Audio', 80)}</Link>)}
       </section>
     </>
   );

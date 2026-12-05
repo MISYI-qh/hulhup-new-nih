@@ -1,10 +1,11 @@
 // Masuk dengan Google lewat Firebase Auth (dimuat saat dipakai saja).
+import { retryImport } from './lazy';
 const CFG = { apiKey: 'AIzaSyCFtErbdLWkTwKIc3ADcRr27uTHFCYueCw', authDomain: 'hulhup.my.id', projectId: 'hulhup' };
 type Mods = { app: any; auth: any };
 let mods: Promise<Mods> | null = null;
 /** Muat Firebase lebih dulu supaya popup dibuka tepat saat tombol disentuh (kalau tidak, browser HP memblokirnya). */
 export function warmGoogle(): Promise<Mods> {
-  return (mods ??= Promise.all([import('firebase/app'), import('firebase/auth')]).then(([app, auth]) => ({ app, auth })));
+  return (mods ??= retryImport(() => Promise.all([import('firebase/app'), import('firebase/auth')])).then(([app, auth]) => ({ app, auth })).catch((e) => { mods = null; throw e; }));
 }
 const PEND = 'g_pending';
 const mk = async () => { const { app, auth } = await warmGoogle(); const a = app.getApps()[0] ?? app.initializeApp(CFG); return { auth, fa: auth.getAuth(a) }; };

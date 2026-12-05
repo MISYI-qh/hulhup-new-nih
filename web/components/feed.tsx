@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { A, Api, store, useStore } from '@/lib/store';
+import { A, Api, arr, store, useStore } from '@/lib/store';
 import { Empty, Loader, PBtn } from './ui';
 import { PostCard, bgmUrl } from './post';
+import { Boundary } from './boundary';
 import { HIcon } from './Icon';
 import LogoRefresh from './LogoRefresh';
 import { PinPill } from './pollx';
@@ -17,9 +18,9 @@ const seedCache = new Map<string, string>();
 let backAt = 0;
 export const keepFeed = () => { backAt = Date.now(); };
 if (typeof window !== 'undefined') addEventListener('popstate', () => { backAt = Date.now(); });
-export function HupsFeed({ filter, base = '/hups', header }: { filter: string; base?: string; header?: React.ReactNode }) {
+export function HupsFeed({ filter, base = '/hups', header, initial }: { filter: string; base?: string; header?: React.ReactNode; initial?: unknown[] }) {
   const s = useStore();
-  const [items, setItems] = useState<A[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<A[]>(() => arr(initial).map((e) => new A(e))); const [loading, setLoading] = useState(() => arr(initial).length === 0); const [error, setError] = useState<string | null>(null);
   const next = useRef(0), busy = useRef(false), more = useRef(false), scope = useRef({}), sc = useRef<HTMLDivElement>(null), alive = useRef(true), itemsRef = useRef<A[]>([]);
   itemsRef.current = items;
   const ck = `${base}|${filter}|${s.me?.username ?? ''}`;
@@ -29,7 +30,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
 
   const load = useCallback(async () => {
     seedRef.current = Math.random().toString(36).slice(2, 10); seedCache.set(ck, seedRef.current);
-    try { const j = await Api.req('GET', path()); setItems((j.items as any[]).map((e) => new A(e))); setPins(((j.pins ?? []) as any[]).map((e) => new A(e))); pinCache.set(ck, ((j.pins ?? []) as any[]).map((e) => new A(e))); next.current = Number(j.next) || 0; setError(null); } catch (e) { setError(store.err(e)); }
+    try { const j = await Api.req('GET', path()); setItems(arr(j.items).map((e) => new A(e))); setPins(arr(j.pins).map((e) => new A(e))); pinCache.set(ck, arr(j.pins).map((e) => new A(e))); next.current = Number(j.next) || 0; setError(null); } catch (e) { setError(store.err(e)); }
     setLoading(false);
   }, [filter, base]);
   useEffect(() => {
@@ -38,7 +39,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
     if (c && Date.now() - backAt < 3000 && c.items.length) {
       setItems(c.items); next.current = c.next; setLoading(false);
       const go = () => window.scrollTo(0, c.y); setTimeout(go, 0); setTimeout(go, 120); setTimeout(go, 400);
-    } else { setLoading(true); load(); }
+    } else { if (!itemsRef.current.length) setLoading(true); load(); }
     let y = c?.y ?? 0, tm = 0;
     const onScroll = () => { y = window.scrollY; if (!tm) tm = window.setTimeout(() => { tm = 0; if (itemsRef.current.length) feedCache.set(ck, { items: itemsRef.current, next: next.current, y, t: Date.now() }); }, 200); };
     addEventListener('scroll', onScroll, { passive: true });
@@ -51,7 +52,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
     if (document.visibilityState !== 'visible' || loading || busy.current || more.current) return;
     busy.current = true;
     try {
-      const j = await Api.req('GET', path()); const fresh = (j.items as any[]).map((e) => new A(e)); if (!alive.current) return; if (j.pins) { const np = (j.pins as any[]).map((e) => new A(e)); setPins(np); pinCache.set(ck, np); }
+      const j = await Api.req('GET', path()); const fresh = arr(j.items).map((e) => new A(e)); if (!alive.current) return; if (j.pins) { const np = arr(j.pins).map((e) => new A(e)); setPins(np); pinCache.set(ck, np); }
       const atTop = window.scrollY < 60;
       if (atTop) { setItems(fresh); next.current = Number(j.next) || 0; }
       else { for (const f of fresh) for (const o of itemsRef.current) if (o.id === f.id) { o.likes = f.likes; o.comments = f.comments; o.liked = f.liked; o.saved = f.saved; o.poll = f.poll; } store.poke(); }
@@ -63,7 +64,7 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
   const loadMore = useCallback(async () => {
     if (more.current || !next.current || loading) return;
     more.current = true;
-    try { const j = await Api.req('GET', path(`&next=${next.current}`)); setItems((cur) => { const have = new Set(cur.map((e) => e.id)); return [...cur, ...(j.items as any[]).map((e) => new A(e)).filter((e) => !have.has(e.id))]; }); next.current = Number(j.next) || 0; } catch {}
+    try { const j = await Api.req('GET', path(`&next=${next.current}`)); setItems((cur) => { const have = new Set(cur.map((e) => e.id)); return [...cur, ...arr(j.items).map((e) => new A(e)).filter((e) => !have.has(e.id))]; }); next.current = Number(j.next) || 0; } catch {}
     more.current = false;
   }, [filter, base, loading]);
   useEffect(() => { const f = () => { if (window.innerHeight + window.scrollY > document.body.scrollHeight - 600) loadMore(); }; addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f); }, [loadMore]);
@@ -95,6 +96,6 @@ export function HupsFeed({ filter, base = '/hups', header }: { filter: string; b
     {pins.length ? <div style={{ height: 40 }} /> : null}
     {header}
     {!items.length ? <div style={{ paddingTop: 60 }}><div className="empty"><div className="ic"><HIcon k="hups" size={32} color="var(--sub)" /></div><div>{s.t('no_hups')}</div></div></div>
-      : items.map((a, i) => <div key={a.id} className="rise" style={{ animationDelay: `${(i < 8 ? i : 0) * 80}ms` }}><PostCard a={a} scope={scope.current} onDeleted={() => setItems((c) => c.filter((e) => e.id !== a.id))} /></div>)}
+      : items.map((a, i) => <div key={a.id} className="rise" style={{ animationDelay: `${(i < 8 ? i : 0) * 80}ms` }}><Boundary name="Post"><PostCard a={a} scope={scope.current} onDeleted={() => setItems((c) => c.filter((e) => e.id !== a.id))} /></Boundary></div>)}
   </div></LogoRefresh>;
 }

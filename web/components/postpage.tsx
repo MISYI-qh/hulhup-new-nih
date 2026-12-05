@@ -6,7 +6,7 @@ import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast }
 import { Pick, askLabel, reportSheet, uploadAud, audSplit, withLabels } from './aud';
 import { Avatar, LinkEmbed, PostMedia, QuoteCard, MentionBar, MentionText, PhRun, QuoteSlot, pullQuote, firstUrl, quoteRef, badgeColor } from './rich';
 import { ActBtn, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
-import { A, ApiErr, Api, store, useStore } from '@/lib/store';
+import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
 import { mp4Meta, packMeta, prepImage, prepVideo } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
 import { kindOfUrl, proxied } from '@/lib/links';
@@ -71,7 +71,7 @@ function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDe
       {!c.ph && shown ? <div style={{ marginTop: 3 }}><MentionText text={shown} ptag={c.ptag === true} hideQuote={c.username === 'ddouq'} style={{ fontSize: 15, lineHeight: 1.45 }} /></div> : null}
       {!c.ph && c.username === 'ddouq' && shown ? <div style={{ marginTop: 6 }}><PostMedia text={shown} /></div> : null}
       {c.long === true && full == null ? <button className="tap" style={{ paddingTop: 4, color: 'var(--acc)', fontWeight: 700, fontSize: 13.5 }} onClick={lf ? undefined : loadFull}>{lf ? '…' : s.t('read_more')}</button> : null}
-      {((c.audios as any[]) ?? []).map((x, i) => <FileBar key={i} keyId={-(1000000000 + c.id * 4 + i)} url={`${x.url}`} secs={Number(x.secs)} scope={scope} />)}
+      {arr(c.audios).map((x, i) => <FileBar key={i} keyId={-(1000000000 + c.id * 4 + i)} url={`${x.url}`} secs={Number(x.secs)} scope={scope} />)}
       <div className="row2" style={{ gap: 0 }}><ActBtn k="sorot" onClick={onLike} on={c.liked === true} count={Number(c.likes)} />
         <button className="tap" style={{ padding: 8, color: 'var(--sub)', fontWeight: 700, fontSize: 13 }} onClick={s.me ? onReply : () => toast(s.t('need_login'))}>{s.t('reply')}</button>
         <span style={{ flex: 1 }} /><button className="tap" style={{ padding: 8, color: 'var(--sub)' }} onClick={menu} aria-label="Menu"><Icon n="more_horiz_rounded" size={20} /></button></div>
@@ -79,13 +79,13 @@ function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDe
 }
 
 // ---------- halaman post ----------
-export function PostScreen({ id, comment, seed }: { id: number; comment?: number; seed?: A | null }) {
+export function PostScreen({ id, comment, seed, initial }: { id: number; comment?: number; seed?: A | null; initial?: { post?: any; text?: string | null; comments?: unknown[] } | null }) {
   const s = useStore(); const n = useNav();
-  const [a, setA] = useState<A | null>(seed ?? null); const [text, setText] = useState(seed?.text ?? seed?.desc ?? ''); const [cmts, setCmts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true), [sending, setSending] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [a, setA] = useState<A | null>(() => seed ?? (initial?.post ? new A(initial.post) : null)); const [text, setText] = useState(seed?.text ?? initial?.text ?? initial?.post?.desc ?? seed?.desc ?? ''); const [cmts, setCmts] = useState<any[]>(() => arr(initial?.comments).map((c: any) => ({ ...c })));
+  const [loading, setLoading] = useState(!initial?.post), [sending, setSending] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [input, setInput] = useState(''); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef(''); const [hl, setHl] = useState<number | null>(comment ?? null); const [openT, setOpenT] = useState<Set<number>>(new Set());
   const scope = useRef({}); const ta = useRef<HTMLTextAreaElement>(null); const busy = useRef(false);
-  const comments = async () => setCmts(((await Api.req('GET', `/posts/${id}/comments`)).items as any[]).map((c) => ({ ...c })));
+  const comments = async () => setCmts(arr((await Api.req('GET', `/posts/${id}/comments`)).items).map((c) => ({ ...c })));
   const bgm = (p: A) => { if (p.bgm && p.files.length) store.playBgm(p.id, p.files[Math.min(p.files.length - 1, Math.max(0, p.bgmIdx))].url, scope.current); };
   const load = async () => {
     try {
@@ -98,7 +98,7 @@ export function PostScreen({ id, comment, seed }: { id: number; comment?: number
   useEffect(() => {
     const t = setInterval(async () => {
       if (loading || sending || busy.current || document.visibilityState !== 'visible') return; busy.current = true;
-      try { const p = await Api.req('GET', `/posts/${id}`); const cm = await Api.req('GET', `/posts/${id}/comments`); if (!sending) { { const np = new A(p.post); setA(np); setText((x) => p.text || np.text || np.desc || x); } setCmts((cm.items as any[]).map((c) => ({ ...c }))); } } catch {}
+      try { const p = await Api.req('GET', `/posts/${id}`); const cm = await Api.req('GET', `/posts/${id}/comments`); if (!sending) { { const np = new A(p.post); setA(np); setText((x: string) => p.text || np.text || np.desc || x); } setCmts(arr(cm.items).map((c) => ({ ...c }))); } } catch {}
       busy.current = false;
     }, 5000); return () => clearInterval(t);
   }, [id, loading, sending]);
@@ -212,7 +212,7 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
 // ---------- pilih akun ----------
 function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: Record<string, any>) => void }) {
   const s = useStore(); const [sel, setSel] = useState<Record<string, any>>({ ...init }); const [q, setQ] = useState(''); const [found, setFound] = useState<any[]>([]); const seq = useRef(0);
-  const search = async (v: string) => { setQ(v); const id = ++seq.current; if (!v.trim()) { setFound([]); return; } try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(v.trim())}`); if (id === seq.current) setFound((j.users as any[]).filter((u) => u.username !== s.me?.username)); } catch {} };
+  const search = async (v: string) => { setQ(v); const id = ++seq.current; if (!v.trim()) { setFound([]); return; } try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(v.trim())}`); if (id === seq.current) setFound(arr(j.users).filter((u) => u.username !== s.me?.username)); } catch {} };
   const tile = (u: any) => { const on = u.username in sel; return <button key={u.username} className="tap row2" onClick={() => setSel((c) => { const m = { ...c }; on ? delete m[u.username] : (m[u.username] = u); return m; })} style={{ width: '100%', textAlign: 'left', marginBottom: 8, padding: '8px 14px 8px 10px', borderRadius: 24, background: on ? 'color-mix(in srgb, var(--ink) 14%, transparent)' : 'var(--soft)' }}>
     <Avatar url={u.avatar} name={u.name} size={38} /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, fontSize: 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.name}</div><div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{u.username}</div></div><Icon n={on ? 'check_circle_rounded' : 'circle_outlined'} color={on ? 'var(--ink)' : 'var(--sub)'} /></button>; };
   const chosen = Object.values(sel);

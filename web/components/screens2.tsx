@@ -10,7 +10,7 @@ import { Pick, askLabel, audIcon, chooseSheet, profileAud, relKinds, reportSheet
 import { PostCard } from './post';
 import LogoRefresh from './LogoRefresh';
 import { BirthField, StreakChip, UserTile, newRecovery } from './screens1';
-import { A, Api, U, store, useStore } from '@/lib/store';
+import { A, Api, U, arr, store, useStore } from '@/lib/store';
 
 const useTick = () => { const [, set] = useState(0); return () => set((x) => x + 1); };
 
@@ -75,10 +75,10 @@ export function RelationsScreen({ u }: { u: string }) {
 }
 
 // ---------- profil ----------
-export function ProfileScreen({ username, tab0 = 0 }: { username: string | null; tab0?: number }) {
+export function ProfileScreen({ username, tab0 = 0, initial }: { username: string | null; tab0?: number; initial?: { user?: any; audios?: unknown[]; locked?: boolean } | null }) {
   const s = useStore(); const n = useNav(); const tick = useTick();
-  const [user, setUser] = useState<U | null>(null); const [list, setList] = useState<A[]>([]), [liked, setLiked] = useState<A[]>([]), [saved, setSaved] = useState<A[]>([]);
-  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [locked, setLocked] = useState(false), [err, setErr] = useState<string | null>(null);
+  const [user, setUser] = useState<U | null>(() => (initial?.user ? new U(initial.user) : null)); const [list, setList] = useState<A[]>(() => arr(initial?.audios).map((e) => new A(e))), [liked, setLiked] = useState<A[]>([]), [saved, setSaved] = useState<A[]>([]);
+  const [loading, setLoading] = useState(!initial?.user), [busy, setBusy] = useState(false), [locked, setLocked] = useState(initial?.locked === true), [err, setErr] = useState<string | null>(null); const seeded = useRef(!!initial?.user);
   const [tab, setTab] = useState(tab0 === 1 ? 0 : tab0); const [rel, setRel] = useState<any>({ status: 'none', type: '' });
   const [relCount, setRelCount] = useState(0), [relIn, setRelIn] = useState(0); const [view, setView] = useState(false); const scope = useRef({});
   const u = username ?? s.me?.username ?? null; const mine = !!u && u === s.me?.username;
@@ -87,14 +87,14 @@ export function ProfileScreen({ username, tab0 = 0 }: { username: string | null;
     if (!u) return;
     try {
       const j = await Api.req('GET', `/users/${u}`);
-      setUser(new U(j.user)); setList((j.audios as any[]).map((e) => new A(e))); setLocked(j.locked === true); setRel({ status: 'none', type: '', ...(j.rel ?? {}) });
-      if (mine) { const r = await Api.req('GET', '/me/relations'); setRelCount(r.active.length); setRelIn(r.incoming.length); setLiked(((await Api.req('GET', '/me/liked')).audios as any[]).map((e) => new A(e))); setSaved(((await Api.req('GET', '/me/saved')).audios as any[]).map((e) => new A(e))); }
-      else { setRelCount((await Api.req('GET', `/users/${u}/relations`)).items.length); setRelIn(0); }
+      setUser(new U(j.user)); setList(arr(j.audios).map((e) => new A(e))); setLocked(j.locked === true); setRel({ status: 'none', type: '', ...(j.rel ?? {}) });
+      if (mine) { const r = await Api.req('GET', '/me/relations'); setRelCount(arr(r?.active).length); setRelIn(arr(r?.incoming).length); setLiked(arr((await Api.req('GET', '/me/liked')).audios).map((e) => new A(e))); setSaved(arr((await Api.req('GET', '/me/saved')).audios).map((e) => new A(e))); }
+      else { setRelCount(arr((await Api.req('GET', `/users/${u}/relations`)).items).length); setRelIn(0); }
       setErr(null);
     } catch (e) { setErr(store.err(e)); }
     setLoading(false);
   };
-  useEffect(() => { if (s.ready) { setLoading(true); load(); } }, [u, s.ready, s.me?.username]);
+  useEffect(() => { if (s.ready) { if (!seeded.current) setLoading(true); seeded.current = false; load(); } }, [u, s.ready, s.me?.username]);
   if (!username && s.ready && !s.me) return <Screen><Empty icon="person_outline_rounded" text={`${s.t('guest')}\n${s.t('guest_note')}`} action={<button className="tap pbtn" style={{ width: 200 }} onClick={() => n.push('/login')}>{s.t('login')}</button>} /></Screen>;
 
   const follow = async () => { setBusy(true); try { const j = await Api.req('POST', `/users/${u}/follow`); user!.isFollowing = j.following; user!.followers = j.followers; } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); };
@@ -120,7 +120,7 @@ export function ProfileScreen({ username, tab0 = 0 }: { username: string | null;
   const shown = tab === 2 ? liked : tab === 3 ? saved : list;
   const gone = (id: number) => { setList((c) => c.filter((e) => e.id !== id)); setLiked((c) => c.filter((e) => e.id !== id)); setSaved((c) => c.filter((e) => e.id !== id)); };
   return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : null}>
-    {loading || !s.ready ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>
+    {(loading || !s.ready) && !(initial?.user && user) ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>
       <div style={{ padding: '10px 24px 0' }}><button className="tap" disabled={!user.avatar} onClick={() => setView(true)} aria-label={user.name} style={{ display: 'block', borderRadius: '50%' }}><Avatar url={user.avatar} name={user.name} size={96} /></button></div>
       <div style={{ padding: '16px 24px 0', textAlign: 'left' }}>
         <div className="row2" style={{ gap: 6 }}><h1 style={{ margin: 0, fontWeight: 800, fontSize: 24, letterSpacing: -.5 }}>{user.name}</h1>{user.verified ? <Icon n="verified_rounded" size={22} color={badgeColor(user.username)} /> : null}</div>
@@ -221,7 +221,7 @@ export function EditProfileScreen() {
   };
   const save = async () => {
     setBusy(true);
-    try { const j = await Api.req('PATCH', '/me', { name, username: user, bio, birth: age }); await s.refresh(); toast(s.t('saved')); history.length > 1 ? n.back() : n.replace(`/@${j.user.username}`); }
+    try { const j = await Api.req('PATCH', '/me', { name, username: user, bio, birth: age }); await s.refresh(); toast(s.t('saved')); history.length > 1 ? n.back() : n.replace(`/@${j?.user?.username ?? user}`); }
     catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
   };
   return <Screen title={s.t('edit_profile')}><div style={{ paddingBottom: 40 }}>
@@ -297,7 +297,7 @@ export function PwScreen() {
 // ---------- sesi ----------
 export function SessionsScreen() {
   const s = useStore(); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = async () => { try { setItems((await Api.req('GET', '/me/sessions')).items); setErr(null); } catch (e) { setErr(store.err(e)); } };
+  const load = async () => { try { setItems(arr((await Api.req('GET', '/me/sessions')).items)); setErr(null); } catch (e) { setErr(store.err(e)); } };
   useEffect(() => { if (s.ready && s.me) load(); }, [s.ready, s.me?.username]);
   if (!s.me) return <Screen title={s.t('sess_t')}>{s.ready ? <NeedLogin /> : <Loader k="form" />}</Screen>;
   const out = async (it: any) => { if (!(await confirmDlg(s.t('sess_out'), s.t('sess_out_q'), s.t('sess_out'), true))) return; try { await Api.req('DELETE', `/me/sessions/${it.id}`); toast(s.t('logout_others_done')); load(); } catch (e) { toast(s.err(e), { bad: true }); } };
