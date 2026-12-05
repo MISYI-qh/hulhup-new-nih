@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { GuestHide, useGuest } from './guest';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon, HIcon } from './Icon';
@@ -133,13 +134,13 @@ export function MediaView({ a }: { a: A }) {
   return <div>{a.kind === 'video' ? <VideoEmbed url={src} /> : <ImageEmbed src={src} orig="" />}
     {a.ai ? <AiTag label={store.t(a.kind === 'video' ? (a.aiKind === 'edited' ? 'ai_video_edit' : 'ai_video') : (a.aiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo'))} /> : null}</div>;
 }
-export function AudioBars({ a, scope }: { a: A; scope?: unknown }) {
+function AudioBarsRaw({ a, scope }: { a: A; scope?: unknown }) {
   if (a.kind === 'image' || a.kind === 'video') return <MediaView a={a} />;
   return <div>{a.files.map((f, i) => <FileBar key={i} keyId={fileKey(a, i)} url={f.url} secs={f.secs ?? 0} scope={scope} onStart={() => store.countPlay(a)} />)}
     {a.ai ? <AiTag label={store.t(a.aiKind === 'edited' ? 'ai_audio_edit' : 'ai_audio')} /> : null}</div>;
 }
 /** Penanda backsound: terputar otomatis saat post terlihat; pembaca bisa mematikannya. */
-export function BgmBar({ a }: { a: A }) {
+function BgmBarRaw({ a }: { a: A }) {
   const s = useStore(); const live = s.bgmKey === a.id && !s.bgmMuted;
   return <div className="bgm" onClick={(e) => e.stopPropagation()}>
     <Icon n="music_note_rounded" size={18} color={live ? 'var(--acc)' : 'var(--sub)'} />
@@ -149,8 +150,9 @@ export function BgmBar({ a }: { a: A }) {
 }
 
 export function OwnerRow({ a, more }: { a: A; more?: () => void }) {
-  const s = useStore();
-  return <div className="hrow">
+  const s = useStore(); const guest = useGuest(); const r = useRouter();
+  const gl = (e: React.MouseEvent) => { if (guest) { e.preventDefault(); e.stopPropagation(); r.push('/login'); } };
+  return <div className="hrow" onClickCapture={gl}>
     <Link href={`/@${a.owner}`} onClick={(e) => e.stopPropagation()}><Avatar url={a.ownerAvatar} name={a.ownerName} size={42} /></Link>
     <Link href={`/@${a.owner}`} onClick={(e) => e.stopPropagation()} style={{ flex: 1, minWidth: 0, textDecoration: 'none', color: 'inherit' }}>
       <div style={{ display: 'flex', alignItems: 'center' }}><span className="hname" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.owner}</span>{a.ownerVerified ? <Verified u={a.owner} /> : null}</div>
@@ -167,9 +169,9 @@ export function ActBtn({ k, onClick, on, count }: { k: 'sorot' | 'comment' | 'sa
 }
 /** Aksi di bawah post: sorot, komentar, simpan, bagikan. */
 export function PostActions({ a, onComments }: { a: A; onComments?: () => void }) {
-  const s = useStore(); const r = useRouter();
+  const s = useStore(); const r = useRouter(); const guest = useGuest();
   return <div>
-    <div className="actrow">
+    <div className="actrow" onClickCapture={(e) => { if (guest) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}>
       <ActBtn k="sorot" on={a.liked} count={a.likes} onClick={() => likeAudio(a)} />
       <ActBtn k="comment" count={a.comments} onClick={onComments ?? (() => r.push(`/p/${postCode(a.id)}`))} />
       <span style={{ flex: 1 }} />
@@ -220,7 +222,7 @@ const fullTexts = new Map<number, Promise<string | null>>();
 const loadFullText = (id: number) => { let p = fullTexts.get(id); if (!p) { p = Api.req('GET', `/posts/${id}`).then((j) => (typeof j.text === 'string' ? j.text : null)).catch(() => { fullTexts.delete(id); return null; }); fullTexts.set(id, p); } return p; };
 /** Di daftar Hups teks tampil penuh; post panjang diambil utuh saat kartu mendekati layar. */
 export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDeleted?: () => void }) {
-  const s = useStore(); const r = useRouter(); useUnlock(a);
+  const s = useStore(); const r = useRouter(); useUnlock(a); const guest = useGuest();
   const ref = useRef<HTMLDivElement>(null); const [full, setFull] = useState<string | null>(null);
   const text = (full ?? a.text ?? a.desc).trim();
   useEffect(() => { store.countView(a); }, [a.id]);
@@ -230,7 +232,7 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     io.observe(el); return () => io.disconnect();
   }, [a.id, a.long, a.text, full]);
   const q = quoteRef(text), url = q ? null : firstUrl(text);
-  return <article ref={ref} className="hcard tap" style={{ display: 'block', cursor: 'pointer', textAlign: 'left' }} data-id={a.id} onClick={() => r.push(`/p/${postCode(a.id)}`)}
+  return <article ref={ref} className="hcard tap" style={{ display: 'block', cursor: 'pointer', textAlign: 'left' }} data-id={a.id} onClick={() => r.push(guest ? '/login' : `/p/${postCode(a.id)}`)}
     itemScope itemType="https://schema.org/SocialMediaPosting">
     <OwnerRow a={a} more={() => postMenu(a, onDeleted)} />
     <div style={{ padding: '8px 8px 0 0' }}><AudChip rand={a.rand} to={a.to} /></div>
@@ -244,3 +246,7 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     <PostActions a={a} />
   </article>;
 }
+
+export const AudioBars = (p: React.ComponentProps<typeof AudioBarsRaw>) => <GuestHide><AudioBarsRaw {...p} /></GuestHide>;
+
+export const BgmBar = (p: React.ComponentProps<typeof BgmBarRaw>) => <GuestHide><BgmBarRaw {...p} /></GuestHide>;

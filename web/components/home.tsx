@@ -42,7 +42,7 @@ export function PopupBody({ a, close }: { a: A; close: () => void }) {
   const s = useStore(); const n = useNav(); useUnlock(a); const on = s.playing === a.id;
   const total = Math.max(1, s.dur > 0 ? s.dur : a.secs * 1000);
   const off = s.isOffline(a.id), q = quoteRef(a.desc), url = q ? null : firstUrl(a.desc);
-  const open = (p: string) => { close(); n.push(p); };
+  const open = (p: string) => { close(); n.push(s.ready && !s.me ? '/login' : p); };
   return <div className="stack" style={{ gap: 0 }}>
     {a.pprof ? <button className="tap row2" style={{ textAlign: 'left' }} onClick={() => open(`/@${a.owner}`)}>
       <Avatar url={a.ownerAvatar} name={a.ownerName} size={46} />
@@ -55,11 +55,11 @@ export function PopupBody({ a, close }: { a: A; close: () => void }) {
     <PostMedia text={a.desc} media={a.media} />
     <LockedParts a={a} />
     <div style={{ height: a.pprof || a.desc.trim() ? 14 : 4 }} />
-    {a.url ? <div className="row2" style={{ background: 'var(--soft)', borderRadius: 26, padding: '8px 6px 8px 8px' }}>
+    {a.url && !(s.ready && !s.me) ? <div className="row2" style={{ background: 'var(--soft)', borderRadius: 26, padding: '8px 6px 8px 8px' }}>
       <button className={`tap pbtn2${on ? ' on' : ''}`} style={{ width: 44, height: 44, borderRadius: on ? 13 : 22 }} aria-label={on ? 'Jeda' : 'Putar'} onClick={() => s.play(a).catch(() => toast(s.t('e_server'), { bad: true }))}><Icon n={on ? 'pause_rounded' : 'play_arrow_rounded'} size={26} /></button>
       <div style={{ flex: 1, margin: '0 12px', height: 6, borderRadius: 4, background: 'color-mix(in srgb, var(--ink) 12%, transparent)', overflow: 'hidden' }}><ProgBar on={on} totalMs={total} /></div>
       <span style={{ fontSize: 13, fontWeight: 700, color: on ? 'var(--ink)' : 'var(--sub)' }}><TimeText on={on} secs={a.secs} full /></span></div> : null}
-    {a.url ? <div style={{ marginTop: 10 }}><SpeedRow /></div> : null}
+    {a.url && !(s.ready && !s.me) ? <div style={{ marginTop: 10 }}><SpeedRow /></div> : null}
     <div style={{ height: 6 }} />
     <PostActions a={a} onComments={() => open(`/p/${postCode(a.id)}`)} />
     {s.me && s.me.username !== a.owner ? <button className="tap row2" style={{ justifyContent: 'center', padding: '12px 0 2px', color: 'var(--sub)', fontSize: 13, fontWeight: 600 }} onClick={() => reportSheet({ audio: a.id })}><Icon n="flag_outlined" size={16} />{s.t('report')}</button> : null}

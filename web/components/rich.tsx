@@ -1,5 +1,6 @@
 'use client';
 import { LockedParts } from './lock';
+import { GuestHide } from './guest';
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -233,7 +234,7 @@ function AudioEmbed({ url, host: h }: { url: string; host: string }) {
     <div style={{ padding: '4px 0 0 6px', color: 'var(--sub)', fontSize: 11.5 }}>{name} · {store.t('ext_note').replace('{h}', h)}</div></div>;
 }
 /** Deretan media dari URL: digeser ke samping seperti Threads, tiap item tampil langsung. */
-export function PostMedia({ text, media }: { text: string; media?: string[] }) {
+function PostMediaRaw({ text, media }: { text: string; media?: string[] }) {
   const s = useStore(); const q = quoteRef(text);
   const list: string[] = [...(media ?? [])];
   if (!q) for (const r of mediaRefs(text, !!s.me)) if (!list.includes(r.url)) list.push(r.url);
@@ -261,3 +262,5 @@ export function pullQuote(text: string): { text: string; quote: string | null } 
   return { text: (text.slice(0, q.at) + text.slice(q.at + q.len)).replace(/[ \t]+\n/g, '\n').replace(/^\s+/, '').replace(/ {2,}/g, ' '), quote: url };
 }
 export { firstUrl, quoteRef };
+
+export const PostMedia = (p: React.ComponentProps<typeof PostMediaRaw>) => <GuestHide><PostMediaRaw {...p} /></GuestHide>;

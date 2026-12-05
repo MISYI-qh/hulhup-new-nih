@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { GuestHide } from './guest';
 import { A, Api, useStore } from '@/lib/store';
 import { Icon } from './Icon';
 import { fmtFull } from './dtpick';
@@ -31,7 +32,7 @@ function useTick(on: boolean, ms: number) {
 }
 const label = (s: ReturnType<typeof useStore>, k: string) => s.t(`lock_${k}`);
 /** Bagian yang digembok: satu gembok besar bila semua terkunci, selain itu penanda di tempat bagian itu. */
-export function LockedParts({ a }: { a: A }) {
+function LockedPartsRaw({ a }: { a: A }) {
   const s = useStore(); const locked = a.hidden.length > 0 && a.unlockAt > Date.now(); useTick(locked, a.unlockAt);
   if (!a.hidden.length) return null;
   const when = fmtFull(a.unlockAt, s.lang), left = a.unlockAt - Date.now();
@@ -48,3 +49,5 @@ export function UnlockChip({ a }: { a: A }) {
   if (!open && a.hidden.length > 0 && !hasVisible(a)) return null;
   return <div className="pxchip"><Icon n={open ? 'lock_open_rounded' : 'lock_rounded'} size={14} />{s.t(open ? 'unlocked_at' : 'unlock_at').replace('{w}', fmtFull(a.unlockAt, s.lang))}</div>;
 }
+
+export const LockedParts = (p: React.ComponentProps<typeof LockedPartsRaw>) => <GuestHide><LockedPartsRaw {...p} /></GuestHide>;

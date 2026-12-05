@@ -1,5 +1,6 @@
 'use client';
 import { DateTimePick, fmtFull } from './dtpick';
+import { GuestHide } from './guest';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { Api, store, useStore, type A, type Poll } from '@/lib/store';
@@ -25,7 +26,7 @@ export function ExpiryChip({ a }: { a: A }) {
 export function PinTag() { const s = useStore(); return <div className="pxchip"><Icon n="push_pin_rounded" size={14} />{s.t('pinned_tag')}</div>; }
 
 /* ───────── tampilan voting ───────── */
-export function PollView({ a }: { a: A }) {
+function PollViewRaw({ a }: { a: A }) {
   const s = useStore(); const p = a.poll;
   const [mode, setMode] = useState<'pct' | 'cnt'>('pct');
   const [sel, setSel] = useState<number[]>([]); const [editing, setEditing] = useState(false); const [busy, setBusy] = useState(false);
@@ -171,3 +172,5 @@ export function PinPill({ n, onOpen }: { n: number; onOpen: () => void }) {
   if (!n) return null;
   return <div className="pinpill-w"><button className="tap pinpill" onClick={onOpen}><Icon n="push_pin_rounded" size={16} />{s.t('pin_n').replace('{n}', `${n}`)}<Icon n="expand_more_rounded" size={18} /></button></div>;
 }
+
+export const PollView = (p: React.ComponentProps<typeof PollViewRaw>) => <GuestHide><PollViewRaw {...p} /></GuestHide>;
