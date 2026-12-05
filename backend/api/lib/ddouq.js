@@ -6,6 +6,7 @@ import { q, one, many } from './db.js';
 import { ApiErr, now } from './util.js';
 import { getAudio } from './blobs.js';
 import * as T from './phtools.js';
+import { tokenRule } from './plans.js';
 
 export const PH_USER = 'ddouq';
 export const PH_WINDOW = 24 * 3600 * 1000; // jendela 24 jam, dihitung sejak masukan pertama; jatah dalam 'jam' (disimpan setengah-jam)
@@ -394,10 +395,13 @@ async function costFor(allowId) {
 /** Hitung satu masukan secara atomik (cost = setengah-jam). Jendela mulai dari masukan pertama dan di-reset setelah 24 jam. */
 async function consume(uid, cost = 2) {
   const t = now();
+  const u = await one('select id, username from users where id=$1', [uid]);
+  const rule = u ? await tokenRule(u).catch(() => null) : null; // paket gratis/plus/pro: token per 2 hari
+  const win = rule ? rule.win : PH_WINDOW;
   const r = await one(`update ddouq_access set
       win_start = case when win_start = 0 or $2 - win_start >= $3 then $2 else win_start end,
       used = case when win_start = 0 or $2 - win_start >= $3 then $5 else used + $5 end
-    where user_id = $1 and (exempt or win_start = 0 or $2 - win_start >= $3 or used + $5 <= coalesce(lim, $4) * 2) returning user_id`, [uid, t, PH_WINDOW, PH_LIMIT, cost]);
+    where user_id = $1 and (exempt or win_start = 0 or $2 - win_start >= $3 or used + $5 <= coalesce($6::int, lim, $4) * 2) returning user_id`, [uid, t, win, PH_LIMIT, cost, rule ? rule.lim : null]);
   return !!r;
 }
 const refund = (uid, cost = 2) => q('update ddouq_access set used = greatest(used - $2, 0) where user_id=$1', [uid, cost]).catch(() => {});

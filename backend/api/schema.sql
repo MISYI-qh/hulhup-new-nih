@@ -409,3 +409,57 @@ CREATE TABLE IF NOT EXISTS google_accounts (
   signup   BOOLEAN NOT NULL DEFAULT FALSE,
   created  BIGINT NOT NULL
 );
+
+-- ---------- paket (gratis / plus / pro), kuota foto-video, token ddouq ----------
+CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS catalog (
+  key        TEXT PRIMARY KEY,
+  kind       TEXT NOT NULL CHECK (kind IN ('plan','quota','token')),
+  label      TEXT NOT NULL,
+  quota      INT NOT NULL DEFAULT 0,
+  tokens     INT NOT NULL DEFAULT 0,
+  amount     INT NOT NULL DEFAULT 0,
+  price      BIGINT NOT NULL DEFAULT 0,
+  discount   BIGINT NOT NULL DEFAULT 0,
+  next_price BIGINT,
+  active     BOOLEAN NOT NULL DEFAULT TRUE,
+  pos        INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS subs (
+  user_id      BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  plan         TEXT NOT NULL,
+  start_at     BIGINT NOT NULL,
+  end_at       BIGINT NOT NULL,
+  carry        INT NOT NULL DEFAULT 0,
+  extra_quota  INT NOT NULL DEFAULT 0,
+  extra_tokens INT NOT NULL DEFAULT 0,
+  warned       BOOLEAN NOT NULL DEFAULT FALSE,
+  badge_given  BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE TABLE IF NOT EXISTS quota_use (
+  post_id  BIGINT PRIMARY KEY,
+  user_id  BIGINT NOT NULL,
+  cost     INT NOT NULL,
+  secs_max INT NOT NULL DEFAULT 0,
+  used_at  BIGINT NOT NULL,
+  refunded BOOLEAN NOT NULL DEFAULT FALSE
+);
+CREATE INDEX IF NOT EXISTS quota_use_user ON quota_use(user_id, used_at);
+CREATE TABLE IF NOT EXISTS sub_requests (
+  id       BIGSERIAL PRIMARY KEY,
+  user_id  BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind     TEXT NOT NULL,
+  item     TEXT NOT NULL,
+  status   TEXT NOT NULL DEFAULT 'pending',
+  created  BIGINT NOT NULL,
+  decided  BIGINT,
+  price    BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS sub_requests_st ON sub_requests(status, created);
+ALTER TABLE ddouq_access ADD COLUMN IF NOT EXISTS win_ms BIGINT;
+INSERT INTO catalog(key, kind, label, quota, tokens, amount, price, pos) VALUES
+  ('plus', 'plan', 'Plus', 25, 10, 0, 15000, 1),
+  ('pro', 'plan', 'Pro', 50, 20, 0, 30000, 2),
+  ('quota_10', 'quota', 'Tambah 10 kuota', 0, 0, 10, 5000, 3),
+  ('token_5', 'token', 'Tambah 5 token ddouq', 0, 0, 5, 3000, 4)
+ON CONFLICT DO NOTHING;

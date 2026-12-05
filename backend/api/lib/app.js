@@ -11,6 +11,7 @@ import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import { verifyGoogle } from './google.js';
+import * as PL from './plans.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -714,6 +715,7 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
   if (!own) throw new ApiErr('not_found', 404);
   const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [own.id]);
   await q('delete from audios where id=$1', [own.id]);
+  await PL.refundOnDelete(own.id).catch(() => {});
   await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [own.id]);
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
   return { ok: true };
@@ -1180,11 +1182,13 @@ async function sweep(force = false) {
   for (const d of dead) {
     const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [d.id]);
     if (!(await one('delete from audios where id=$1 returning id', [d.id]))) continue;
+    await PL.refundOnDelete(d.id).catch(() => {});
     await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [d.id]);
     await Promise.all(bl.map((b) => delAudio(b.store, b.key).catch(() => {})));
     await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'expired',$2,$3,$4)`, [d.owner, actor, String(d.descr || '').slice(0, 80), t]);
     pushLater(Number(d.owner), 'expired', actor || 0, String(d.descr || '').slice(0, 80)); removed++;
   }
+  await PL.sweep(async () => {}).catch(() => {});
   return { warned, removed };
 }
 
@@ -1225,7 +1229,8 @@ route('POST', /^\/posts$/, async (c) => {
   if (poll && poll.ends && wait && lockParts.includes('poll')) poll.ends += wait;
   if (n === 0 && !text && !media.length && !poll) throw new ApiErr('empty');
   const mk = n === 1 && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
-  if (mk && !(await slotInfo()).open) throw new ApiErr('media_slot_taken', 409);
+  const charge = mk ? await PL.chargePlan(u, mk, b.media_secs) : null; // pemilik paket memakai kuota, bukan slot rebutan
+  if (mk && !charge && !(await slotInfo()).open) throw new ApiErr('media_slot_taken', 409);
   const bgm = n === 1 && !mk && b.bgm === true, bgmIdx = 0, inRand = b.in_rand === true, inHups = b.in_hups === true; // default mati; pilih Acak, Hups, atau keduanya
   if (!inRand && !inHups) throw new ApiErr('need_where');
   const rnd = parseAud(b.rand, false, true) ?? 'public';
@@ -1246,6 +1251,7 @@ route('POST', /^\/posts$/, async (c) => {
         [u.id, cutPreview(text), rnd, b.pprof !== false, now(), body, key, text.length, inRand, inHups, n, n > 0, bgm, mentions.join(','), bgmIdx, JSON.stringify(media)]);
       for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
       const pid = Number(r.rows[0].id);
+      if (charge) await PL.recordUse(t, pid, u.id, charge);
       if (expAt) await t.query('update audios set expires_at=$2 where id=$1', [pid, expAt]);
       if (unlockAt) await t.query('update audios set unlock_at=$2, lock_parts=$3, unlock_done=false where id=$1', [pid, unlockAt, lockParts.join(',')]);
       if (poll) {
@@ -1256,11 +1262,11 @@ route('POST', /^\/posts$/, async (c) => {
     });
   } catch (e) { if (key) await delAudio('mongo', key); throw e; }
   if (n === 0 && !unlockAt) await mentionNotify(id, u.id);
-  if (mk) {
+  if (mk && !charge) {
     const got = await one('update media_slot set started=$1, owner=$2, post=$3 where id=1 and (started=0 or $1 - started >= $4) returning id', [now(), u.id, id, MEDIA_WINDOW]);
     if (!got) { await q('delete from audios where id=$1', [id]); throw new ApiErr('media_slot_taken', 409); }
     await q('update audios set kind=$2 where id=$1', [id, mk]);
-  }
+  } else if (mk) await q('update audios set kind=$2 where id=$1', [id, mk]);
   if (b.ai_comment === false || b.ai_view === false) await q('update audios set ai_comment=$2, ai_view=$3 where id=$1', [id, b.ai_comment !== false, b.ai_view !== false]);
   if (media.length && !unlockAt) await PH.later(PH.watchPost(id));
   if (!unlockAt && b.ai_comment !== false && PH_TAG.test(text) && await PH.accessOf(u.id)) { await q('update audios set ptag=true where id=$1', [id]); await PH.later(ddouqReply(u, id, null, text)); }
@@ -1282,7 +1288,9 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   if (!body.length || body.length > cap) throw new ApiErr('too_big', 413);
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
-  const secs = Math.min(kind === 'video' ? 10 : 15, Math.max(1, parseInt(c.query.secs, 10) || (kind === 'video' ? 10 : 15)));
+  const qu = kind === 'video' ? await one('select secs_max from quota_use where post_id=$1', [a.id]) : null;
+  const secs = Math.min(qu ? PL.MAX_VIDEO_SECS : kind === 'video' ? 10 : 15, Math.max(1, parseInt(c.query.secs, 10) || (kind === 'video' ? 10 : 15)));
+  if (qu && Number(qu.secs_max) > 0 && secs > Number(qu.secs_max) + 1) throw new ApiErr('video_too_long', 400); // lebih panjang dari yang dibayar kuota
   const store = storeFor(secs), key = await putAudio(store, body, mime);
   const dk = have === 0 ? (kind === 'image' ? deksImage(meta || body, meta ? body : null) : kind === 'video' ? deksVideo(body, meta) : deksAudio(body)) : null; if (dk) logDeks(`u${u.id} post-audio`, dk);
   try {
@@ -1723,6 +1731,80 @@ route('PUT', /^\/admin\/badge$/, async (c) => {
   if (b && b !== o.badge) { await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'badge',$2,$3,$4)`, [o.id, me.id, b, now()]); pushLater(Number(o.id), 'badge', Number(me.id), ''); }
   return { ok: true, username: o.username, badge: b };
 });
+// ---------- paket, kuota, token ----------
+route('GET', /^\/me\/plan$/, async (c) => PL.planStatus(c.need()));
+route('POST', /^\/me\/plan\/request$/, async (c) => {
+  const u = c.need();
+  await hit(`plr:${u.id}`, 20, 3600);
+  return PL.createRequest(u, String(c.body.kind ?? ''), String(c.body.item ?? ''));
+});
+route('GET', /^\/pay\/qr$/, async (c) => {
+  const u = c.need();
+  if (!(await PL.isBeta(u)) || (await PL.kvGet('pay_qr_on', '0')) !== '1') throw new ApiErr('not_found', 404);
+  const key = await PL.kvGet('pay_qr_key', ''), mime = await PL.kvGet('pay_qr_mime', 'image/png');
+  if (!key) throw new ApiErr('not_found', 404);
+  const b = await getAudio('mongo', key);
+  return { binary: b, mime, cache: 'private, no-store' };
+});
+const reqView = async (r) => { const us = await one('select username, name from users where id=$1', [r.user_id]); return { id: Number(r.id), user: us?.username, name: us?.name, kind: r.kind, item: r.item, status: r.status, price: Number(r.price), created: Number(r.created), decided: r.decided ? Number(r.decided) : null }; };
+route('GET', /^\/admin\/plans$/, async (c) => {
+  needAdmin(c);
+  const pend = await many(`select * from sub_requests where status='pending' order by id`);
+  const done = await many(`select * from sub_requests where status<>'pending' order by id desc limit 30`);
+  const subs = await many(`select s.*, u.username from subs s join users u on u.id=s.user_id order by s.end_at desc limit 100`);
+  return {
+    requests: await Promise.all(pend.map(reqView)), history: await Promise.all(done.map(reqView)),
+    catalog: (await PL.catalogList(true)).map((r) => ({ ...PL.priceView(r), next_price: r.next_price === null ? null : Number(r.next_price) })),
+    beta: await PL.betaList(), qr_on: (await PL.kvGet('pay_qr_on', '0')) === '1', qr_has: !!(await PL.kvGet('pay_qr_key', '')),
+    subs: subs.map((x) => ({ user: x.username, plan: x.plan, start_at: Number(x.start_at), end_at: Number(x.end_at), active: Number(x.end_at) > now() })),
+  };
+});
+route('POST', /^\/admin\/plans\/requests\/(\d+)\/(approve|reject)$/, async (c, m) => { needAdmin(c); return PL.decide(m[1], m[2] === 'approve'); });
+route('PUT', /^\/admin\/plans\/catalog\/([a-z0-9_]{2,30})$/, async (c, m) => {
+  needAdmin(c);
+  const r = await one('select * from catalog where key=$1', [m[1]]);
+  if (!r) throw new ApiErr('not_found', 404);
+  const b = c.body, n = (v, d) => (v === undefined ? d : Math.max(0, Math.floor(Number(v)) || 0));
+  const next = b.next_price === undefined ? r.next_price : (b.next_price === null || b.next_price === '' ? null : n(b.next_price, 0));
+  await q('update catalog set label=$2, quota=$3, tokens=$4, amount=$5, price=$6, discount=$7, next_price=$8, active=$9 where key=$1',
+    [m[1], b.label === undefined ? r.label : String(b.label).slice(0, 40) || r.label, n(b.quota, r.quota), n(b.tokens, r.tokens), n(b.amount, r.amount), n(b.price, Number(r.price)), n(b.discount, Number(r.discount)), next, b.active === undefined ? r.active : !!b.active]);
+  return { ok: true };
+});
+route('PUT', /^\/admin\/plans\/beta$/, async (c) => {
+  needAdmin(c);
+  const list = [...new Set((Array.isArray(c.body.users) ? c.body.users : []).map((x) => String(x).trim().toLowerCase().replace(/^@/, '')).filter((x) => UN.test(x)))].slice(0, 500);
+  await PL.kvSet('beta_users', list.join(','));
+  return { ok: true, beta: list };
+});
+route('POST', /^\/admin\/plans\/grant$/, async (c) => {
+  needAdmin(c);
+  const o = await one('select id from users where username=$1', [String(c.body.username ?? '').toLowerCase()]);
+  if (!o) throw new ApiErr('not_found', 404);
+  const plan = String(c.body.plan ?? '');
+  if (plan === 'free') { await q('delete from subs where user_id=$1', [o.id]); await q(`update users set badge=null, verified=false where id=$1 and badge='purple'`, [o.id]); return { ok: true }; }
+  await PL.applyPlan(o.id, plan);
+  return { ok: true };
+});
+route('PUT', /^\/admin\/plans\/qr$/, async (c) => { needAdmin(c); await PL.kvSet('pay_qr_on', c.body.on ? '1' : '0'); return { ok: true }; });
+route('POST', /^\/admin\/plans\/qr$/, async (c) => {
+  needAdmin(c);
+  const raw = await readBody(c.req, 3 * 1024 * 1024 + 1);
+  const mime = imageMime(raw);
+  if (!raw.length || !mime) throw new ApiErr('bad_file');
+  const old = await PL.kvGet('pay_qr_key', '');
+  const key = await putAudio('mongo', raw, mime);
+  await PL.kvSet('pay_qr_key', key); await PL.kvSet('pay_qr_mime', mime);
+  if (old) await delAudio('mongo', old).catch(() => {});
+  return { ok: true };
+});
+route('DELETE', /^\/admin\/plans\/qr$/, async (c) => {
+  needAdmin(c);
+  const old = await PL.kvGet('pay_qr_key', '');
+  await PL.kvSet('pay_qr_key', ''); await PL.kvSet('pay_qr_on', '0');
+  if (old) await delAudio('mongo', old).catch(() => {});
+  return { ok: true };
+});
+
 route('POST', /^\/ddouq\/admin\/grant$/, async (c) => {
   needAdmin(c);
   const o = await one(`select id from users where username=$1 and status='active'`, [String(c.body.username ?? '').toLowerCase()]);
