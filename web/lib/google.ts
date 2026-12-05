@@ -16,3 +16,14 @@ export async function googleToken(): Promise<string> {
     throw new Error(e?.code || 'google');
   }
 }
+
+/** Pesan untuk kegagalan masuk Google (kode Firebase tidak boleh tampil sebagai "tidak terhubung ke server"). */
+import { store, ApiErr } from './store';
+export function gErr(e: any): string {
+  if (e instanceof ApiErr) return store.err(e);
+  const m = String(e?.message || '');
+  if (m === 'auth/unauthorized-domain') return 'Domain ini belum diizinkan di Firebase (Authorized domains).';
+  if (m === 'auth/popup-blocked') return 'Popup diblokir browser. Izinkan popup lalu coba lagi.';
+  if (m === 'network' || m === 'auth/network-request-failed') return store.t('e_network');
+  return store.t('e_bad_google') + (m ? ` (${m})` : '');
+}

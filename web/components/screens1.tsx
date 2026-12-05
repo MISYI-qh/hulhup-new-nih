@@ -1,5 +1,5 @@
 'use client';
-import { googleToken } from '../lib/google';
+import { googleToken, gErr } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AnimMark from './AnimMark';
@@ -87,7 +87,7 @@ export function AuthScreen() {
       await finish(j);
     } catch (e: any) {
       if (e?.message === 'cancel') { setBusy(false); return; }
-      setBusy(false); toast(s.err(e), { bad: true });
+      setBusy(false); toast(gErr(e), { bad: true });
     }
   };
   const goReg = async () => {

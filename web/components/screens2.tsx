@@ -1,5 +1,5 @@
 'use client';
-import { googleToken } from '../lib/google';
+import { googleToken, gErr } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon, HIcon } from './Icon';
@@ -247,7 +247,7 @@ function GoogleRow() {
         if (!(await confirmDlg(s.t('google_unlink'), s.t('google_unlink_q'), s.t('google_unlink'), true))) return;
         setG(await Api.req('DELETE', '/me/google')); toast(s.t('saved'));
       } else { const tk = await googleToken(); setG(await Api.req('POST', '/me/google', { token: tk })); toast(s.t('google_linked')); }
-    } catch (e: any) { if (e?.message !== 'cancel') toast(s.err(e), { bad: true }); } finally { setBusy(false); }
+    } catch (e: any) { if (e?.message !== 'cancel') toast(gErr(e), { bad: true }); } finally { setBusy(false); }
   };
   return <button className="tap srow" onClick={tap}><Icon n="link_rounded" size={22} /><span style={{ flex: 1 }}>{s.t('google_row')}{g?.linked && g.email ? <span style={{ display: 'block', fontSize: 12.5, color: 'var(--sub)', fontWeight: 500 }}>{g.email}</span> : null}</span>{g ? <Icon n={g.linked ? 'check_circle_rounded' : 'close_rounded'} size={24} color={g.linked ? 'var(--acc)' : 'var(--heart)'} /> : null}</button>;
 }
