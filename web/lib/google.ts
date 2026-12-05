@@ -10,9 +10,10 @@ export function warmGoogle(): Promise<Mods> {
 const PEND = 'g_pending';
 const mk = async () => { const { app, auth } = await warmGoogle(); const a = app.getApps()[0] ?? app.initializeApp(CFG); return { auth, fa: auth.getAuth(a) }; };
 /** intent: 'login' atau 'link'. Popup dulu; kalau diblokir/tidak didukung, beralih ke pengalihan halaman dan melempar Error('redirect'). */
-export async function googleToken(intent: 'login' | 'link' = 'login'): Promise<string> {
+export async function googleToken(intent: 'login' | 'link' = 'login', redirectOnly = false): Promise<string> {
   const { auth, fa } = await mk();
   const p = new auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+  if (redirectOnly) { try { sessionStorage.setItem(PEND, intent); } catch {} await auth.signInWithRedirect(fa, p); throw new Error('redirect'); }
   try {
     const r = await auth.signInWithPopup(fa, p);
     const t = await r.user.getIdToken(true);

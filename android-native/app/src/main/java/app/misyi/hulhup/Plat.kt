@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import java.io.File
 
 /** Jembatan ke sistem Android: izin mikrofon, pemilih berkas, bagikan, salin, buka tautan, pasang APK (padanan plugin Flutter). */
@@ -30,18 +31,28 @@ object Plat {
     private var galL: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
 
     class GoogleCancel : Exception("cancel")
-    /** Masuk dengan Google (Credential Manager); mengembalikan ID token untuk diperiksa backend. */
-    suspend fun googleToken(): String {
+    private var gWait: CompletableDeferred<String?>? = null
+    private var gOpened = false
+    /** Dipanggil MainActivity saat tab browser mengembalikan kode lewat hulhup://google?code=... */
+    fun googleCode(code: String?) { gWait?.complete(code) }
+    /** Dipanggil saat app kembali ke depan: kalau tab ditutup tanpa hasil, anggap dibatalkan. */
+    fun googleResumed() {
+        val w = gWait ?: return; if (!gOpened) return
+        kotlinx.coroutines.MainScope().launch { kotlinx.coroutines.delay(1200); if (!w.isCompleted) w.complete(null) }
+    }
+    /** Masuk dengan Google lewat tab browser bawaan Android (Chrome Custom Tab): Google melarang login di WebView. Mengembalikan ID token untuk diperiksa backend. */
+    suspend fun googleToken(intent: String = "login"): String {
         val a = act ?: throw Exception("google")
-        val opt = com.google.android.libraries.identity.googleid.GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setAutoSelectEnabled(false)
-            .setServerClientId("555376760197-5hp95ao1asjbq2j5pvkc3j9b0iea3agm.apps.googleusercontent.com").build()
-        val rq = androidx.credentials.GetCredentialRequest.Builder().addCredentialOption(opt).build()
+        val b = ByteArray(18); java.security.SecureRandom().nextBytes(b)
+        val state = android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+        val w = CompletableDeferred<String?>(); gWait = w; gOpened = false
         try {
-            val c = androidx.credentials.CredentialManager.create(a).getCredential(a, rq).credential
-            if (c is androidx.credentials.CustomCredential && c.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
-                return com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(c.data).idToken
-            throw Exception("google")
-        } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { throw GoogleCancel() }
+            androidx.browser.customtabs.CustomTabsIntent.Builder().setShowTitle(true).build()
+                .launchUrl(a, Uri.parse("https://hulhup.my.id/google-app?intent=$intent&state=$state"))
+            gOpened = true
+            val code = kotlinx.coroutines.withTimeoutOrNull(600_000) { w.await() } ?: throw GoogleCancel()
+            return Api.req("POST", "/auth/google/claim", org.json.JSONObject().put("code", code).put("state", state)).getString("token")
+        } finally { gWait = null; gOpened = false }
     }
 
     /** Dipanggil di onCreate MainActivity (sebelum STARTED). */

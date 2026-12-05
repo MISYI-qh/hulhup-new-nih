@@ -13,7 +13,7 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:theme="@style/Theme.Hulhup">
-        <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Hulhup.Starting" android:launchMode="singleTop"
+        <activity android:name=".MainActivity" android:exported="true" android:theme="@style/Theme.Hulhup.Starting" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode|locale|layoutDirection">
             <intent-filter>
@@ -25,6 +25,12 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="hulhup.my.id"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="hulhup" android:host="google"/>
             </intent-filter>
         </activity>
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files" android:exported="false" android:grantUriPermissions="true">

@@ -579,6 +579,19 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   assert.equal((await call('POST', '/auth/google', { body: { token: 'x.y.z' } })).error, 'bad_google');
   assert.equal((await call('POST', '/auth/google', { body: { token: tok({ iss: 'https://accounts.google.com', aud: 'lain', sub: '1', email: 'a@b.c', exp }) } })).error, 'bad_google');
   assert.equal((await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') + 'x' } })).error, 'bad_google');
+  { // serah-terima Google ke aplikasi: kode sekali pakai, terikat state
+    const st = 'state-state-state-state-1234';
+    assert.equal((await call('POST', '/auth/google/handoff', { body: { token: gt('111', 'budi@gmail.com'), state: 'pendek' } })).error, 'bad_request');
+    assert.equal((await call('POST', '/auth/google/handoff', { body: { token: 'x.y.z', state: st } })).error, 'bad_google');
+    const h = await call('POST', '/auth/google/handoff', { body: { token: gt('111', 'budi@gmail.com'), state: st } });
+    assert.ok(h.code);
+    assert.equal((await call('POST', '/auth/google/claim', { body: { code: h.code, state: 'salah-salah-salah-salah-12' } })).error, 'not_found');
+    assert.equal((await call('POST', '/auth/google/claim', { body: { code: h.code, state: st } })).error, 'not_found'); // sudah habis setelah percobaan salah
+    const h2 = await call('POST', '/auth/google/handoff', { body: { token: gt('111', 'budi@gmail.com'), state: st } });
+    const cl = await call('POST', '/auth/google/claim', { body: { code: h2.code, state: st } });
+    assert.ok(cl.token);
+    assert.equal((await call('POST', '/auth/google/claim', { body: { code: h2.code, state: st } })).error, 'not_found');
+  }
   const n = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } });
   assert.equal(n.need_signup, true); assert.equal(n.email, 'budi@gmail.com');
   const s = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com'), username: 'budig', birth: '2000-01-01' } });

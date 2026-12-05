@@ -4,7 +4,7 @@ import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
 import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
-import { randomInt, timingSafeEqual, createHash } from 'node:crypto';
+import { randomInt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
@@ -343,6 +343,25 @@ async function gUser(tok) {
   try { return await verifyGoogle(tok); } catch { throw new ApiErr('bad_google', 401); }
 }
 const gInfo = async (uid) => { const r = await one('select email, signup from google_accounts where user_id=$1', [uid]); return r ? { email: r.email, signup: r.signup } : null; };
+
+// Serah-terima login Google dari tab browser ke aplikasi Android: kode sekali pakai (2 menit) yang hanya bisa diambil pemegang `state`.
+route('POST', /^\/auth\/google\/handoff$/, async (c) => {
+  await hit(`glh:${c.ip}`, 20, 600);
+  const state = String(c.body.state ?? ''); if (!/^[A-Za-z0-9_-]{20,80}$/.test(state)) throw new ApiErr('bad_request', 400);
+  await gUser(c.body.token);
+  await q(`delete from kv where k like 'gh:%' and (v::json->>'e')::bigint < $1`, [Date.now()]);
+  const code = randomBytes(18).toString('base64url');
+  await PL.kvSet(`gh:${code}`, JSON.stringify({ t: c.body.token, s: state, e: Date.now() + 120000 }));
+  return { code };
+});
+route('POST', /^\/auth\/google\/claim$/, async (c) => {
+  await hit(`glc:${c.ip}`, 30, 600);
+  const k = `gh:${String(c.body.code ?? '')}`; const raw = await PL.kvGet(k, ''); if (!raw) throw new ApiErr('not_found', 404);
+  await q('delete from kv where k=$1', [k]);
+  let o; try { o = JSON.parse(raw); } catch { throw new ApiErr('not_found', 404); }
+  if (o.e < Date.now() || o.s !== String(c.body.state ?? '')) throw new ApiErr('not_found', 404);
+  return { token: o.t };
+});
 
 route('POST', /^\/auth\/google$/, async (c) => {
   await hit(`gl:${c.ip}`, 30, 600);

@@ -77,8 +77,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { boot() } }
     }
 
+    override fun onResume() { super.onResume(); Plat.googleResumed() }
+
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        if (i.data?.scheme == "hulhup" && i.data?.host == "google") { Plat.googleCode(i.data?.getQueryParameter("code")); return }
         val p = i.data?.let { u -> if (u.host == "hulhup.my.id" || u.host == "www.hulhup.my.id") (u.encodedPath ?: "/") else null } ?: return
         pageFor(p)?.let { Nav.go(it) }
     }
