@@ -150,7 +150,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
             Spacer(Modifier.height(24.dp))
             Column(Modifier.animateContentSize(tween(320, easing = FastOutSlowInEasing))) {
                 if (reg) { Field(s.t("name"), name, { name = it }, max = 40); Spacer(Modifier.height(16.dp)) }
-                Field(s.t("username"), user, { user = it }, max = 20)
+                Field(if (reg) s.t("username") else s.t("user_or_email"), user, { user = it }, max = if (reg) 20 else 254)
                 Spacer(Modifier.height(16.dp))
                 Field(s.t("password"), pw, { pw = it }, secret = true)
                 if (reg) HText(s.t("pw_not_email"), 12.5f, FontWeight.ExtraBold, Heart, modifier = Modifier.padding(top = 6.dp))
@@ -166,7 +166,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
             }
             Tap(Modifier.fillMaxWidth(), .98f, onTap = { if (!busy) goG() }) {
                 Row(Modifier.fillMaxWidth().height(52.dp).border(1.5.dp, ink().copy(alpha = .18f), RoundedCornerShape(26.dp)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Box(Modifier.size(22.dp).background(Color.White, CircleShape).border(1.dp, ink().copy(alpha = .1f), CircleShape), contentAlignment = Alignment.Center) { HText("G", 14f, FontWeight.ExtraBold, Color(0xFF4285F4)) }
+                    GoogleG(20.dp)
                     Spacer(Modifier.width(10.dp)); HText(s.t("google_continue"), 15f, FontWeight.Bold)
                 }
             }
@@ -500,5 +500,18 @@ suspend fun newRecovery() {
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) {
             itemsIndexed(s.offline.toList(), key = { _, a -> "o${a.id}" }) { i, a -> In(i) { AudioRow(a, showOwner = true, scope = owner) } }
         }
+    }
+}
+
+@Composable fun GoogleG(size: androidx.compose.ui.unit.Dp) {
+    val parts = remember { listOf(
+        "M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" to Color(0xFFEA4335),
+        "M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z" to Color(0xFF4285F4),
+        "M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z" to Color(0xFFFBBC05),
+        "M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" to Color(0xFF34A853)
+    ).map { (d, c) -> androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath() to c } }
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val k = this.size.width / 48f
+        androidx.compose.ui.graphics.drawscope.scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) { for ((p, c) in parts) drawPath(p, c) }
     }
 }

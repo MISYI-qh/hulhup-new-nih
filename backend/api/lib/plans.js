@@ -120,9 +120,9 @@ export async function applyPlan(uid, plan, { renew = false } = {}) {
   if (cur && Number(cur.end_at) > t) {
     // diperpanjang sebelum habis: sisa kuota bulan ini terbawa ke siklus berikutnya
     const st = await quotaState(uid, cur);
-    const start = Number(cur.end_at);
+    const start = t;
     const keep = renew && cur.plan === plan;
-    await q('update subs set plan=$2, start_at=$3, end_at=$4, carry=$5, extra_quota=0, extra_tokens=0, warned=false where user_id=$1', [uid, plan, start, start + CYCLE, keep ? st.left : st.left]);
+    await q('update subs set plan=$2, start_at=$3, end_at=$4, carry=$5, extra_quota=0, extra_tokens=0, warned=false where user_id=$1', [uid, plan, start, Number(cur.end_at) + CYCLE, keep ? st.left : st.left]);
   } else {
     await q(`insert into subs(user_id, plan, start_at, end_at) values ($1,$2,$3,$4) on conflict (user_id) do update set plan=excluded.plan, start_at=excluded.start_at, end_at=excluded.end_at, carry=0, extra_quota=0, extra_tokens=0, warned=false`, [uid, plan, t, t + CYCLE]);
   }

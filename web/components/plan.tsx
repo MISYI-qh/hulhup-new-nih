@@ -1,4 +1,5 @@
 'use client';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { NeedLogin, Screen, useNav, useReady } from './shell';
 import { Loader, PBtn, toast } from './ui';
@@ -116,11 +117,13 @@ export function PlanCards({ d, reload, only }: { d: any; reload: () => void | Pr
 export function PlanPopup() {
   const s = useStore(); const [d, setD] = useState<any>(null); const ran = useRef(false);
   const load = () => Api.req('GET', '/me/plan').then((j) => setD(j && { ...j, catalog: arr(j.catalog), pending: arr(j.pending) })).catch(() => {});
+  const path = usePathname() || ''; const onAuth = path.startsWith('/login') || path.startsWith('/recover');
   useEffect(() => {
-    if (!s.me || ran.current) return; ran.current = true;
+    if (!s.me) { ran.current = false; setD(null); return; }
+    if (ran.current || onAuth) return; ran.current = true;
     Api.req('GET', '/me/plan').then((j) => { if (j?.beta && j.popup && (j.plan === 'free' || j.expiring)) setD({ ...j, catalog: arr(j.catalog), pending: arr(j.pending) }); }).catch(() => {});
-  }, [s.me?.username]);
-  if (!d) return null;
+  }, [s.me?.username, onAuth]);
+  if (!d || onAuth) return null;
   return <div style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'var(--soft)', overflowY: 'auto', paddingTop: 'env(safe-area-inset-top)' }}>
     <div style={{ maxWidth: 520, margin: '0 auto', padding: '8px 16px calc(40px + env(safe-area-inset-bottom))' }}>
       <button className="tap" aria-label="Tutup" onClick={() => setD(null)} style={{ width: 44, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icon n="close_rounded" size={26} /></button>

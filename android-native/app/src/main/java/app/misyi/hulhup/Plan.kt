@@ -120,7 +120,8 @@ private var popShown = false
 @Composable fun PlanPopup() {
     val s = Store; var d by remember { mutableStateOf<JSONObject?>(null) }
     LaunchedEffect(s.me?.username) {
-        if (s.me == null || popShown) return@LaunchedEffect
+        if (s.me == null) { popShown = false; return@LaunchedEffect }
+        if (popShown) return@LaunchedEffect
         try { val j = Api.req("GET", "/me/plan"); if (j.optBoolean("beta") && j.optBoolean("popup", true) && (j.optString("plan") == "free" || j.optBoolean("expiring"))) { d = j; popShown = true } } catch (_: Exception) {}
     }
     val o = d ?: return

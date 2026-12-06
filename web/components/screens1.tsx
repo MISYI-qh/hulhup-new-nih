@@ -120,7 +120,7 @@ export function AuthScreen() {
       <Seg<string> items={[['login', s.t('login')], ['register', s.t('register')]]} value={reg ? 'register' : 'login'} on={(v) => setReg(v === 'register')} />
       <div className="stack" style={{ marginTop: 24, gap: 16 }}>
         {reg ? <Field label={s.t('name')} value={name} onChange={setName} max={40} auto="name" /> : null}
-        <Field label={s.t('username')} value={user} onChange={setUser} max={20} auto="username" />
+        <Field label={reg ? s.t('username') : s.t('user_or_email')} value={user} onChange={setUser} max={reg ? 20 : 254} auto="username" />
         <Field label={s.t('password')} value={pw} onChange={setPw} secret auto={reg ? 'new-password' : 'current-password'} />
         {reg ? <div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--bad, #d33)', marginTop: -8, letterSpacing: .2 }}>{s.t('pw_not_email')}</div> : null}
         {reg ? <Field label={s.t('email')} value={email} onChange={setEmail} max={254} auto="email" type="email" /> : null}
@@ -317,12 +317,12 @@ export function NotifScreen() {
   };
   const open = (x: any) => { const k = `${x.type}`, post = x.post ?? 0; if (k === 'ddouq_code' || k === 'ddouq_granted' || k === 'ddouq_revoked') return; if (k === 'sent') { s.setFilter('me'); n.push('/'); return; } if (['comment', 'reply'].includes(k) && post && x.comment) n.push(`/p/${postCode(post)}/c/${x.comment}`); else if (['comment', 'reply', 'mention', 'like'].includes(k) && post) n.push(`/p/${postCode(post)}`); else n.push(`/@${x.username}`); };
   const body = (x: any) => {
-    const k = `${x.type}`, sys = ['streak', 'missed', 'tired', 'badge'].includes(k), like = k === 'like', cm = k === 'comment' || k === 'reply', relk = k === 'rel_req' || k === 'rel_ok';
+    const k = `${x.type}`, sys = ['streak', 'missed', 'tired', 'badge', 'admin'].includes(k), like = k === 'like', cm = k === 'comment' || k === 'reply', relk = k === 'rel_req' || k === 'rel_ok';
     const bg = x.seen === true ? 'var(--soft)' : 'color-mix(in srgb, var(--ink) 12%, transparent)';
     const when = <span style={{ color: 'var(--sub)', fontSize: 12 }}>{s.ago(x.created)}</span>;
     if (sys) return <div className="row2" style={{ gap: 14, padding: 12, background: bg, borderRadius: 26, marginBottom: 10, alignItems: 'center' }}>
       <span style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--brand)', display: 'grid', placeItems: 'center', flex: 'none' }}><AnimMark width={26} colors={['#fff', '#5b47f5', '#4330d0']} /></span>
-      <div style={{ flex: 1 }}><div className="row2"><b style={{ fontSize: 15, flex: 1 }}>{k === 'tired' ? s.t('r_title') : 'Hulhup'}</b>{when}</div><div style={{ fontSize: 15, lineHeight: 1.4, marginTop: 2 }}>{k === 'tired' ? s.t('r_body') : k === 'badge' ? s.t('n_badge') : s.t(k === 'streak' ? 'n_streak' : 'n_missed').replace('{n}', `${x.n}`)}</div></div></div>;
+      <div style={{ flex: 1 }}><div className="row2"><b style={{ fontSize: 15, flex: 1 }}>{k === 'tired' ? s.t('r_title') : 'Hulhup'}{k === 'admin' ? <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 10, background: 'var(--brand)', color: '#fff' }}>developer hulhup</span> : null}</b>{when}</div><div style={{ fontSize: 15, lineHeight: 1.4, marginTop: 2 }}>{k === 'tired' ? s.t('r_body') : k === 'badge' ? s.t('n_badge') : k === 'admin' ? <>{s.notifText(k, `${x.extra ?? ''}`)}<AdminNotifMedia extra={`${x.extra ?? ''}`} /></> : s.t(k === 'streak' ? 'n_streak' : 'n_missed').replace('{n}', `${x.n}`)}</div></div></div>;
     return <div className="row2" style={{ gap: 14, padding: 12, background: bg, borderRadius: 26, marginBottom: 10, alignItems: 'center' }}>
       <span style={{ position: 'relative', flex: 'none' }}><Avatar url={x.avatar} name={x.name} size={46} />
         <span style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: 'var(--btn)', border: '2px solid var(--bg)', display: 'grid', placeItems: 'center', color: 'var(--cream)' }}>
@@ -337,7 +337,7 @@ export function NotifScreen() {
       {items.map((x) => selecting
         ? <div key={x.id} className="row2 tap" role="checkbox" aria-checked={sel.has(x.id)} style={{ borderRadius: 28, border: `2px solid ${sel.has(x.id) ? 'var(--ink)' : 'transparent'}`, cursor: 'pointer' }} onClick={() => setSel((c) => { const m = new Set(c); m.has(x.id) ? m.delete(x.id) : m.add(x.id); return m; })}>
           <span style={{ padding: '0 4px 0 10px', color: sel.has(x.id) ? 'var(--ink)' : 'var(--sub)' }}><Icon n={sel.has(x.id) ? 'check_circle_rounded' : 'circle_outlined'} /></span><div style={{ flex: 1, pointerEvents: 'none' }}>{body(x)}</div></div>
-        : <div key={x.id} className="tap" style={{ cursor: 'pointer' }} onClick={() => ['streak', 'missed', 'tired', 'badge'].includes(`${x.type}`) ? undefined : open(x)} onContextMenu={(e) => { e.preventDefault(); setSelecting(true); setSel(new Set([x.id])); }}>{body(x)}</div>)}
+        : <div key={x.id} className="tap" style={{ cursor: 'pointer' }} onClick={() => ['streak', 'missed', 'tired', 'badge', 'admin'].includes(`${x.type}`) ? undefined : open(x)} onContextMenu={(e) => { e.preventDefault(); setSelecting(true); setSel(new Set([x.id])); }}>{body(x)}</div>)}
     </div>}</Screen>;
 }
 

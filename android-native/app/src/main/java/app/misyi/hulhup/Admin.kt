@@ -41,7 +41,7 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
 }
 
 @Composable private fun Card(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp), content = content)
+    Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).border(1.dp, ink().copy(alpha = .14f), RoundedCornerShape(22.dp)).padding(14.dp), content = content)
 
 @Composable private fun Spin() = Box(Modifier.fillMaxWidth().padding(30.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(Modifier.size(26.dp), color = ink(), strokeWidth = 2.4.dp) }
 
@@ -262,6 +262,18 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
         if (!all) { Spacer(Modifier.height(10.dp)); Field("Username (pisahkan koma)", to, { to = it }, max = 600) }
         Spacer(Modifier.height(10.dp)); Field("Teks", text, { text = it }, max = 600, lines = 4)
         Spacer(Modifier.height(10.dp)); Field("Tautan foto/video (satu per baris, opsional)", media, { media = it }, max = 1200, lines = 3)
+        Spacer(Modifier.height(8.dp))
+        PBtn("Unggah foto (maks 4 MB)", {
+            sc.launch {
+                try {
+                    val u = Plat.pickGallery(false) ?: return@launch
+                    val b = Store.app.contentResolver.openInputStream(u)?.use { it.readBytes() } ?: return@launch
+                    if (b.size > 4 * 1024 * 1024) { toast("Berkas terlalu besar (maks 4 MB)", true); return@launch }
+                    val j = Api.raw("/admin/notify/media", b, "application/octet-stream")
+                    media = (media.trim() + "\n" + j.optString("url")).trim(); toast("Berkas terunggah")
+                } catch (e: Exception) { toast(s.err(e), true) }
+            }
+        })
         Spacer(Modifier.height(14.dp))
         PBtn("Kirim", {
             busy = true

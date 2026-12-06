@@ -318,6 +318,7 @@ route('POST', /^\/register$/, async (c) => {
   if (ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
   const email = String(b.email ?? '').trim().toLowerCase();
   if (!okEmail(email)) throw new ApiErr('bad_email');
+  if (await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [email])) throw new ApiErr('email_taken', 409);
   const { salt, hash } = await hashPw(pw);
   let u;
   try {
@@ -335,7 +336,7 @@ route('POST', /^\/login$/, async (c) => {
   const username = String(c.body.username ?? '').trim().toLowerCase();
   await hit(`login:${c.ip}`, 20, 600);
   await hit(`loginu:${username}`, 8, 600);
-  const u = await one('select * from users where username=$1', [username]);
+  const u = await one('select * from users where username=$1 or lower(email)=$1 order by (username=$1) desc limit 1', [username]);
   const okPw = u ? await checkPw(String(c.body.password ?? '').trim(), u.pass_salt, u.pass_hash) : (await checkPw(String(c.body.password ?? '').trim(), DUMMY.salt, DUMMY.hash), false); // waktu sama walau akun tidak ada
   if (!u || !okPw) throw new ApiErr('bad_credentials', 401);
   if (u.status !== 'active') throw new ApiErr('banned', 403);
@@ -650,6 +651,7 @@ route('PATCH', /^\/me$/, async (c) => {
   if (birth !== u.birth && ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
   const email = 'email' in b ? String(b.email ?? '').trim().toLowerCase() : (u.email || '');
   if (email && !okEmail(email)) throw new ApiErr('bad_email');
+  if (email && email !== (u.email || '') && await one('select 1 x from users where lower(email)=$1 and id<>$2 limit 1', [email, u.id])) throw new ApiErr('email_taken', 409);
   let r;
   try { r = await one('update users set name=$2, bio=$3, username=$4, birth=$5, email=$6 where id=$1 returning *', [u.id, name, bio, nu, birth, email || null]); }
   catch (e) { if (e.code === '23505') throw new ApiErr('username_taken', 409); throw e; }
@@ -763,6 +765,22 @@ route('GET', /^\/notifications$/, async (c) => {
 });
 
 // Admin kirim notifikasi ke akun tertentu atau semua: teks dan/atau media (tautan foto/video).
+route('POST', /^\/admin\/notify\/media$/, async (c) => {
+  needAdmin(c);
+  const raw = await readBody(c.req, 4 * 1024 * 1024 + 1);
+  const im = imageMime(raw), vm = im ? null : videoMime(raw);
+  if (!raw.length || raw.length > 4 * 1024 * 1024 || !(im || vm)) throw new ApiErr('bad_file');
+  const key = await putAudio('mongo', raw, im || vm);
+  const ext = im ? ({ 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' }[im] || 'jpg') : 'mp4';
+  return { url: `https://${c.req.headers.host}/pub/nm/${key}.${ext}`, mime: im || vm };
+});
+route('GET', /^\/pub\/nm\/([\w-]+)\.(?:jpg|png|webp|gif|mp4)$/, async (c, m) => {
+  let b; try { b = await getAudio('mongo', m[1]); } catch { b = null; }
+  if (!b) throw new ApiErr('not_found', 404);
+  const mime = imageMime(b) || videoMime(b) || 'application/octet-stream';
+  return { binary: b, mime, cache: 'public, max-age=86400' };
+});
+
 route('POST', /^\/admin\/notify$/, async (c) => {
   needAdmin(c);
   const text = okText(c.body.text).slice(0, 600), media = okMedia(c.body.media);

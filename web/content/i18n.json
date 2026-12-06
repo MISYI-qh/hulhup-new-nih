@@ -2411,6 +2411,18 @@
 "Email",
 "Email"
 ],
+"user_or_email": [
+"Nama pengguna atau email",
+"Username or email"
+],
+"acct_email": [
+"Email akun",
+"Account email"
+],
+"e_email_taken": [
+"Email ini sudah dipakai akun lain. Masuk saja atau pakai email lain.",
+"This email is already used by another account. Sign in or use another email."
+],
 "e_bad_email": [
 "Email tidak valid",
 "Invalid email"

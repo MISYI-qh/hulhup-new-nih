@@ -277,6 +277,7 @@ export function SettingsScreen({ section }: { section?: string }) {
       {row('edit_outlined', s.t('edit_profile'), () => { if (s.needNet()) n.push('/settings/profile'); })}
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}
       <GoogleRow />
+      {s.me.email ? <div style={{ padding: '4px 4px 12px', fontSize: 13, color: 'var(--sub)' }}>{s.t('acct_email')}: <b style={{ color: 'var(--ink)', fontWeight: 700 }}>{s.me.email}</b></div> : null}
       {s.me ? <PlanRow /> : null}
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
       <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}
