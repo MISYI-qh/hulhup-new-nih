@@ -336,7 +336,7 @@ route('POST', /^\/login$/, async (c) => {
   const username = String(c.body.username ?? '').trim().toLowerCase();
   await hit(`login:${c.ip}`, 20, 600);
   await hit(`loginu:${username}`, 8, 600);
-  const u = await one('select * from users where username=$1 or lower(email)=$1 order by (username=$1) desc limit 1', [username]);
+  const u = await one('select * from users where username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [username]);
   const okPw = u ? await checkPw(String(c.body.password ?? '').trim(), u.pass_salt, u.pass_hash) : (await checkPw(String(c.body.password ?? '').trim(), DUMMY.salt, DUMMY.hash), false); // waktu sama walau akun tidak ada
   if (!u || !okPw) throw new ApiErr('bad_credentials', 401);
   if (u.status !== 'active') throw new ApiErr('banned', 403);
@@ -349,7 +349,7 @@ route('POST', /^\/password\/forgot$/, async (c) => {
   if (!id || id.length > 120) throw new ApiErr('bad_request');
   await hit(`pwf:${c.ip}`, 10, 3600);
   await hit(`pwfu:${id}`, 5, 3600);
-  const u = await one('select id, email, name from users where status=\'active\' and (username=$1 or lower(email)=$1) order by (username=$1) desc limit 1', [id]);
+  const u = await one('select id, coalesce(nullif(email, \'\'), (select email from google_accounts g where g.user_id=users.id limit 1)) as email, name from users where status=\'active\' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [id]);
   if (u && u.email && okEmail(u.email)) {
     const code = String(randomInt(0, 1000000)).padStart(6, '0');
     await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 15 * 60 * 1000]);
@@ -364,7 +364,7 @@ route('POST', /^\/password\/reset$/, async (c) => {
   const pw = String(c.body.new ?? '').trim();
   await hit(`pwr:${c.ip}`, 20, 3600);
   if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
-  const u = await one('select id from users where status=\'active\' and (username=$1 or lower(email)=$1) order by (username=$1) desc limit 1', [id]);
+  const u = await one('select id from users where status=\'active\' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [id]);
   const r = u ? await one('select * from pw_reset where user_id=$1', [u.id]) : null;
   if (!r || Number(r.expires) < now() || r.tries >= 5) throw new ApiErr('bad_code', 400);
   if (sha(code + ':' + u.id) !== r.code_hash) { await q('update pw_reset set tries=tries+1 where user_id=$1', [u.id]); throw new ApiErr('bad_code', 400); }
@@ -757,7 +757,8 @@ route('GET', /^\/notifications$/, async (c) => {
   const rows = await many(
     `select n.id, n.type, n.created, n.seen, n.n, n.extra, n.actor, n.audio, n.cmt, a.username, a.name, a.av_ver, au.descr from notifs n
      left join users a on a.id=n.actor left join audios au on au.id=n.audio where n.to_user=$1 order by n.created desc, n.id desc limit 60`, [u.id]);
-  const items = rows.filter((r) => r.actor === null || r.username).map((r) => (r.actor === null
+  const t0 = now(); const live = (r) => { if (r.type !== 'admin') return true; try { const e = JSON.parse(r.extra || '{}').exp; return !e || e > t0; } catch { return true; } };
+  const items = rows.filter((r) => live(r) && (r.actor === null || r.username)).map((r) => (r.actor === null
     ? { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, n: r.n, username: '', name: 'Hulhup', avatar: null, desc: '', extra: r.type === 'admin' ? r.extra : undefined }
     : { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, username: r.username, name: r.name, avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, desc: r.descr ?? '', extra: r.extra, post: r.audio ? Number(r.audio) : 0, comment: r.cmt ? Number(r.cmt) : 0 }));
   await q('update notifs set seen=true where to_user=$1 and not seen', [u.id]);
@@ -781,6 +782,17 @@ route('GET', /^\/pub\/nm\/([\w-]+)\.(?:jpg|png|webp|gif|mp4)$/, async (c, m) => 
   return { binary: b, mime, cache: 'public, max-age=86400' };
 });
 
+route('GET', /^\/admin\/notify$/, async (c) => {
+  needAdmin(c);
+  const rows = await many("select extra, count(*)::int n, min(created) created from notifs where type='admin' group by extra order by min(created) desc limit 50");
+  const items = []; for (const r of rows) { try { const j = JSON.parse(r.extra); if (j.batch) items.push({ batch: j.batch, text: j.text || '', media: j.media || [], exp: j.exp || 0, n: r.n, created: Number(r.created) }); } catch {} }
+  return { items };
+});
+route('DELETE', /^\/admin\/notify\/([0-9a-f]{12})$/, async (c, m) => {
+  needAdmin(c);
+  const r = await q("delete from notifs where type='admin' and extra like $1", ['%"batch":"' + m[1] + '"%']);
+  return { ok: true, n: r.rowCount };
+});
 route('POST', /^\/admin\/notify$/, async (c) => {
   needAdmin(c);
   const text = okText(c.body.text).slice(0, 600), media = okMedia(c.body.media);
@@ -789,8 +801,9 @@ route('POST', /^\/admin\/notify$/, async (c) => {
   const names = all ? [] : (Array.isArray(c.body.to) ? c.body.to : []).map((s) => String(s).trim().toLowerCase().replace(/^@/, '')).filter(Boolean).slice(0, 500);
   if (!all && !names.length) throw new ApiErr('need_accounts');
   const us = all ? await many("select id from users where status='active'") : await many("select id from users where username = any($1) and status='active'", [names]);
-  const extra = JSON.stringify({ text, media });
+  const days = Number(c.body.days) > 0 ? Math.min(365, Number(c.body.days)) : 0;
   const t = now();
+  const extra = JSON.stringify({ text, media, batch: Math.random().toString(16).slice(2, 14).padEnd(12, '0'), exp: days ? t + days * 86400e3 : 0 });
   for (const x of us) await q("insert into notifs(to_user, type, actor, extra, created) values ($1,'admin',null,$2,$3)", [x.id, extra, t]);
   if (us.length <= 2000) for (const x of us) pushLater(Number(x.id), 'admin', 0, text || 'Pesan dari Hulhup');
   return { ok: true, sent: us.length };
@@ -1851,10 +1864,10 @@ route('GET', /^\/admin\/users$/, async (c) => {
 route('GET', /^\/admin\/reports$/, async (c) => {
   needAdmin(c);
   const st = c.query.status === 'all' ? '' : "and r.status='open'";
-  const r = await many(`select r.id, r.reason, r.status, r.created, r.target_audio, r.target_comment, ru.username reporter, tu.username target, a.descr post_text, a.hidden, cm.body comment_text
+  const r = await many(`select r.id, r.reason, r.status, r.created, r.target_audio, r.target_comment, ru.username reporter, tu.username target, coalesce(nullif(a.body,''), nullif(a.descr,'')) post_text, a.mime post_mime, a.media post_media, a.hidden, cm.body comment_text
     from reports r left join users ru on ru.id=r.reporter left join users tu on tu.id=r.target_user left join audios a on a.id=r.target_audio left join comments cm on cm.id=r.target_comment
     where true ${st} order by r.id desc limit 100`);
-  return { reports: r.map((x) => ({ id: Number(x.id), reason: x.reason, status: x.status, created: Number(x.created), reporter: x.reporter, target: x.target, post: x.target_audio ? Number(x.target_audio) : null, comment: x.target_comment ? Number(x.target_comment) : null, post_text: x.post_text ? String(x.post_text).slice(0, 200) : null, comment_text: x.comment_text ? String(x.comment_text).slice(0, 200) : null, taken_down: !!x.hidden })) };
+  return { reports: r.map((x) => ({ id: Number(x.id), reason: x.reason, status: x.status, created: Number(x.created), reporter: x.reporter, target: x.target, post: x.target_audio ? Number(x.target_audio) : null, comment: x.target_comment ? Number(x.target_comment) : null, post_text: ((x.post_text ? String(x.post_text).slice(0, 200) : '') + (String(x.post_mime || '').startsWith('image') ? ' [Foto]' : String(x.post_mime || '').startsWith('video') ? ' [Video]' : String(x.post_mime || '').startsWith('audio') ? ' [Audio]' : '') + (Array.isArray(x.post_media) && x.post_media.length ? ' ' + x.post_media.join(' ') : '')).trim() || (x.target_audio ? '[Post tanpa teks]' : null), comment_text: x.comment_text ? String(x.comment_text).slice(0, 200) : null, taken_down: !!x.hidden })) };
 });
 route('POST', /^\/admin\/reports\/(\d+)\/dismiss$/, async (c, m) => { needAdmin(c); await q(`update reports set status='dismissed' where id=$1`, [m[1]]); return { ok: true }; });
 /** Takedown postingan atau komentar publik: pemiliknya otomatis diberi tahu lewat notifikasi beserta alasannya. */

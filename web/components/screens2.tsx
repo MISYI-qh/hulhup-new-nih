@@ -265,7 +265,8 @@ function GoogleRow() {
     } catch (e: any) { if (e?.message !== 'cancel' && e?.message !== 'redirect') { const m = gErr(e); setMsg(m); toast(m, { bad: true }); } } finally { setBusy(false); }
   };
   const sub = msg || (g ? (g.linked ? g.email || '' : s.t('google_tap')) : '');
-  return <button className="tap srow" onClick={tap} disabled={busy}><Icon n="link_rounded" size={22} /><span style={{ flex: 1 }}>{s.t('google_row')}{sub ? <span style={{ display: 'block', fontSize: 12.5, color: msg ? '#E5484D' : 'var(--sub)', fontWeight: 500 }}>{sub}</span> : null}</span>{busy ? <span style={{ fontSize: 12.5, color: 'var(--sub)' }}>…</span> : g ? <Icon n={g.linked ? 'check_circle_rounded' : 'close_rounded'} size={24} color={g.linked ? 'var(--acc)' : 'var(--heart)'} /> : null}</button>;
+  const lines = <div style={{ padding: '2px 6px 12px', fontSize: 13, color: 'var(--sub)', display: 'grid', gap: 2 }}>{g?.linked && g.email ? <div>Login Google: <b style={{ color: 'var(--ink)' }}>{g.email}</b></div> : null}{s.me?.email ? <div>Login email: <b style={{ color: 'var(--ink)' }}>{s.me.email}</b></div> : null}</div>;
+  return <><button className="tap srow" onClick={tap} disabled={busy}><Icon n="link_rounded" size={22} /><span style={{ flex: 1 }}>{s.t('google_row')}{sub ? <span style={{ display: 'block', fontSize: 12.5, color: msg ? '#E5484D' : 'var(--sub)', fontWeight: 500 }}>{sub}</span> : null}</span>{busy ? <span style={{ fontSize: 12.5, color: 'var(--sub)' }}>…</span> : g ? <Icon n={g.linked ? 'check_circle_rounded' : 'close_rounded'} size={24} color={g.linked ? 'var(--acc)' : 'var(--heart)'} /> : null}</button>{lines}</>;
 }
 export function SettingsScreen({ section }: { section?: string }) {
   const s = useStore(); const n = useNav();
@@ -277,7 +278,6 @@ export function SettingsScreen({ section }: { section?: string }) {
       {row('edit_outlined', s.t('edit_profile'), () => { if (s.needNet()) n.push('/settings/profile'); })}
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}
       <GoogleRow />
-      {s.me.email ? <div style={{ padding: '4px 4px 12px', fontSize: 13, color: 'var(--sub)' }}>{s.t('acct_email')}: <b style={{ color: 'var(--ink)', fontWeight: 700 }}>{s.me.email}</b></div> : null}
       {s.me ? <PlanRow /> : null}
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
       <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}

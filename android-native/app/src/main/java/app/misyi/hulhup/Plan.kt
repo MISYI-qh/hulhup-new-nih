@@ -37,7 +37,7 @@ private fun dtm(ms: Long) = java.text.SimpleDateFormat("d MMMM yyyy, HH.mm", Loc
 private fun JSONArray.list(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
 
 @Composable private fun PCard(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(16.dp), content = content)
+    Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).border(1.dp, ink().copy(alpha = .16f), RoundedCornerShape(22.dp)).padding(16.dp), content = content)
 
 @Composable private fun PriceBlock(c: JSONObject) {
     val disc = c.optLong("discount")
@@ -75,7 +75,8 @@ private fun JSONArray.list(): List<JSONObject> = (0 until length()).map { getJSO
                 Row(verticalAlignment = Alignment.CenterVertically) { HText("Paket ${planName(plan)}", 20f, FontWeight.ExtraBold); if (plan == "pro") { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.Verified, null, Modifier.size(20.dp), tint = PURPLE) } }
                 if (act) {
                     val qo = o.getJSONObject("quota"); val total = qo.optInt("total"); val left = qo.optInt("left")
-                    HText("Berakhir ${dtm(o.optLong("ends_at"))} (${o.optInt("days_left")} hari lagi)", 14f, color = sub(), modifier = Modifier.padding(top = 4.dp))
+                    HText("Mulai ${dtm(o.optLong("start_at"))}", 14f, color = sub(), modifier = Modifier.padding(top = 4.dp))
+                    HText("Berhenti ${dtm(o.optLong("ends_at"))} (${o.optInt("days_left")} hari lagi)", 14f, color = sub(), modifier = Modifier.padding(top = 2.dp))
                     if (o.optBoolean("expiring")) Box(Modifier.padding(top = 10.dp).fillMaxWidth().background(Color(0x1FE5484D), RoundedCornerShape(14.dp)).padding(12.dp, 10.dp)) { HText("Paketmu hampir habis. Perpanjang sebelum berakhir supaya sisa kuota terbawa.", 13.5f, FontWeight.Bold, Color(0xFFE5484D)) }
                     HText("Kuota foto/video", 15f, FontWeight.ExtraBold, modifier = Modifier.padding(top = 16.dp))
                     Box(Modifier.padding(top = 8.dp, bottom = 6.dp).fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(bgOf())) { Box(Modifier.fillMaxWidth(if (total > 0) (left.toFloat() / total).coerceIn(0f, 1f) else 0f).fillMaxHeight().background(PURPLE)) }

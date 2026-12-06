@@ -479,8 +479,12 @@ fun sidecar(b: ByteArray): ByteArray {
                             if (g != null) Icon(if (linked) Icons.Rounded.CheckCircle else Icons.Rounded.Close, null, Modifier.size(24.dp), tint = if (linked) acc() else Color(0xFFE0524A))
                         }
                     }
+                    Column(Modifier.padding(start = 6.dp, bottom = 10.dp)) {
+                        val ge = g?.optString("email").orEmpty()
+                        if (linked && ge.isNotEmpty()) Row { HText("Login Google: ", 13f, color = sub()); HText(ge, 13f, FontWeight.Bold) }
+                        if (me.email.isNotEmpty()) Row { HText("Login email: ", 13f, color = sub()); HText(me.email, 13f, FontWeight.Bold) }
+                    }
                 }
-                if (me.email.isNotEmpty()) Row(Modifier.padding(start = 6.dp, bottom = 10.dp)) { HText(s.t("acct_email") + ": ", 13f, color = sub()); HText(me.email, 13f, FontWeight.Bold) }
                 Spacer(Modifier.height(6.dp))
                 Pick(s.t("pvis"), me.pvis, withLabels(profileAud)) { v -> sc.launch { try { s.setPvis(v); toast(s.t("saved")) } catch (e: Exception) { toast(s.err(e), true) } } }
                 Spacer(Modifier.height(14.dp))

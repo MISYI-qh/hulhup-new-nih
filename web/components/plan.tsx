@@ -35,7 +35,7 @@ export function PlanScreen() {
     <div style={card}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b style={{ fontSize: 20 }}>Paket {PLAN_NAME[d.plan] ?? d.plan}</b>{d.plan === 'pro' ? <Icon n="verified_rounded" size={20} color="#8B5CF6" /> : null}</div>
       {act ? <>
-        <div style={{ color: 'var(--sub)', marginTop: 4 }}>Berakhir {dt(d.ends_at)} ({d.days_left} hari lagi)</div>
+        <div style={{ color: 'var(--sub)', marginTop: 4 }}>Mulai {dt(d.start_at)}</div><div style={{ color: 'var(--sub)', marginTop: 2 }}>Berhenti {dt(d.ends_at)} ({d.days_left} hari lagi)</div>
         {d.expiring ? <div style={{ marginTop: 10, padding: '10px 12px', borderRadius: 14, background: 'rgba(229,72,77,.12)', color: '#E5484D', fontWeight: 700, fontSize: 13.5 }}>Paketmu hampir habis. Perpanjang sebelum berakhir supaya sisa kuota terbawa.</div> : null}
         <div style={{ marginTop: 16, fontWeight: 800 }}>Kuota foto/video</div>
         <div style={{ margin: '8px 0 6px' }}><Bar used={d.quota.used} total={d.quota.total} /></div>

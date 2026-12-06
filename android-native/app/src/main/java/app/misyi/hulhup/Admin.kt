@@ -28,7 +28,7 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("adm_title"))
         if (s.me?.username != "hulhup") { HText(s.t("adm_only"), 15f, color = sub(), modifier = Modifier.padding(22.dp)); return@Column }
-        Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
+        Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).border(1.dp, ink().copy(alpha = .16f), RoundedCornerShape(26.dp)).padding(4.dp)) {
             for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t4", "adm_tnotif").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
                 Box(Modifier.fillMaxWidth().height(40.dp).background(if (tab == i) ink() else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
                     HText(s.t(tk), 12.5f, FontWeight.ExtraBold, if (tab == i) bgOf() else sub(), maxLines = 1)
@@ -254,6 +254,9 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
 /** Kirim notifikasi dari admin ke semua akun atau akun tertentu: teks dan/atau media (tautan foto/video). */
 @Composable private fun AdminNotify() {
     val s = Store; val sc = rememberCoroutineScope()
+    var days by remember { mutableStateOf("") }; var hist by remember { mutableStateOf<JSONArray?>(null) }
+    suspend fun loadH() { try { hist = Api.req("GET", "/admin/notify").optJSONArray("items") } catch (_: Exception) {} }
+    LaunchedEffect(Unit) { loadH() }
     var all by remember { mutableStateOf(false) }; var to by remember { mutableStateOf("") }; var text by remember { mutableStateOf("") }; var media by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     Card {
         HText("Kirim notifikasi", 15f, FontWeight.ExtraBold)
@@ -263,6 +266,7 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
         if (!all) { Spacer(Modifier.height(10.dp)); Field("Username (pisahkan koma)", to, { to = it }, max = 600) }
         Spacer(Modifier.height(10.dp)); Field("Teks", text, { text = it }, max = 600, lines = 4)
         Spacer(Modifier.height(10.dp)); Field("Tautan foto/video (satu per baris, opsional)", media, { media = it }, max = 1200, lines = 3)
+        Spacer(Modifier.height(10.dp)); Field("Hilang otomatis setelah (hari, kosong = tetap)", days, { days = it.filter { c -> c.isDigit() }.take(3) }, max = 3)
         Spacer(Modifier.height(8.dp))
         PBtn("Unggah foto (maks 4 MB)", {
             sc.launch {
@@ -281,11 +285,24 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
             sc.launch {
                 try {
                     val body = JSONObject().put("text", text.trim()).put("media", JSONArray(media.split(Regex("[\\s,]+")).filter { it.startsWith("http") }))
+                    if (days.isNotEmpty()) body.put("days", days.toInt())
                     body.put("to", if (all) "all" else JSONArray(to.split(Regex("[ ,@]+")).filter { it.isNotBlank() }))
-                    val j = Api.req("POST", "/admin/notify", body); toast("Terkirim ke ${j.optInt("sent")} akun"); text = ""; media = ""
+                    val j = Api.req("POST", "/admin/notify", body); toast("Terkirim ke ${j.optInt("sent")} akun"); text = ""; media = ""; loadH()
                 } catch (e: Exception) { toast(s.err(e), true) }
                 busy = false
             }
         }, loading = busy)
+    }
+    val hs = hist
+    if (hs != null && hs.length() > 0) {
+        HText("Terkirim", 15f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
+        for (i in 0 until hs.length()) {
+            val h = hs.getJSONObject(i); val exp = h.optLong("exp")
+            Card {
+                HText(h.optString("text").ifEmpty { "(media)" }, 14f, maxLines = 3)
+                HText("${h.optInt("n")} akun · " + (if (exp > 0) "hilang " + java.text.SimpleDateFormat("d MMM yyyy HH.mm", java.util.Locale("id", "ID")).format(java.util.Date(exp)) else "tidak hilang otomatis"), 12.5f, color = sub(), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+                PBtn("Hapus dari semua akun", { sc.launch { try { Api.req("DELETE", "/admin/notify/" + h.optString("batch")); toast("Dihapus"); loadH() } catch (e: Exception) { toast(s.err(e), true) } } })
+            }
+        }
     }
 }
