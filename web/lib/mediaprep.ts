@@ -10,8 +10,8 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> 
   return { blob: b, secs: 1 };
 }
 
-/** Video: ambil maks 10 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */
-export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 10): Promise<{ blob: Blob; secs: number }> {
+/** Video: ambil maks 20 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */
+export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 20): Promise<{ blob: Blob; secs: number }> {
   const url = URL.createObjectURL(f);
   try {
     const v = document.createElement('video'); v.src = url; v.playsInline = true; v.muted = false; v.preload = 'auto';

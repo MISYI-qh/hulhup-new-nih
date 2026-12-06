@@ -132,8 +132,8 @@
 "Not enough photo/video quota. Request a top up on the Plans page."
 ],
 "e_video_too_long": [
-"Video maksimal 45 detik.",
-"Videos can be 45 seconds at most."
+"Video maksimal 20 detik.",
+"Videos can be 20 seconds at most."
 ],
 "e_no_plan": [
 "Kamu belum punya paket aktif.",
@@ -1944,12 +1944,12 @@
 "Video"
 ],
 "mp_note": [
-"Foto/video: 1 jatah per 2 minggu untuk semua akun, siapa cepat dia dapat. Video maks 10 detik.",
-"Photo/video: 1 slot every 2 weeks for all accounts, first come first served. Video max 10 seconds."
+"Foto: 3 per minggu per akun (reset tiap Minggu). Video: 1 jatah per 2 minggu untuk semua akun, maks 20 detik, siapa cepat dia dapat.",
+"Photos: 3 per week per account (resets every Sunday). Video: 1 slot every 2 weeks for all accounts, max 20 seconds, first come first served."
 ],
 "mp_taken": [
-"Jatah foto/video sudah dipakai {u}. Dibuka lagi {d}.",
-"The photo/video slot is taken by {u}. Opens again {d}."
+"Jatah video sudah dipakai {u}. Dibuka lagi {d}.",
+"The video slot is taken by {u}. Opens again {d}."
 ],
 "mp_big": [
 "Hasil masih terlalu besar, pilih yang lebih pendek",
@@ -2450,5 +2450,17 @@
 "email_note": [
 "Dipakai untuk pemulihan akun nanti. Tidak ditampilkan ke orang lain.",
 "Used for account recovery later. Not shown to others."
+],
+"mp_photo_none": [
+"Jatah foto minggu ini habis (3 per minggu). Reset hari Minggu.",
+"No photos left this week (3 per week). Resets on Sunday."
+],
+"mp_photo_left": [
+"Sisa foto minggu ini: {n} dari 3 (reset tiap Minggu). Video: 1 jatah per 2 minggu untuk semua akun, maks 20 detik.",
+"Photos left this week: {n} of 3 (resets every Sunday). Video: 1 slot every 2 weeks for all accounts, max 20 seconds."
+],
+"e_photo_limit": [
+"Jatah foto minggu ini habis (3 per minggu). Reset hari Minggu.",
+"No photos left this week (3 per week). Resets on Sunday."
 ]
 }

@@ -228,7 +228,7 @@ function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: R
 // ---------- tulis post ----------
 export function ComposeScreen() {
   const s = useStore(); const n = useNav();
-  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
+  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
   const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [sch, setSch] = useState<ExpDraft>(newExp()), [schOpen, setSchOpen] = useState(false), [expOpen, setExpOpen] = useState(false);
   useEffect(() => { try { const u = new URLSearchParams(location.search).get('quote'); if (u && quoteRef(u)) setCq(u); } catch {} }, []);
   const onText = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setText(r.text); return; } } setText(v); };
@@ -256,11 +256,10 @@ export function ComposeScreen() {
     const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (!r) return;
     setPicked(r); if (!Object.keys(r).length) { const l = audSplit(rand).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); }
   };
-  const [plan, setPlan] = useState<any>(null);
-  useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); Api.req('GET', '/me/plan').then((j) => setPlan(j.beta && j.plan !== 'free' ? j : null)).catch(() => {}); }, []);
+  useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); }, []);
   const pickMedia = async (kind: 'image' | 'video', f?: File | null) => {
     if (!f) return; setPrep(true);
-    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f, undefined, plan ? plan.max_video_secs : 10); if (pm) URL.revokeObjectURL(pm.url);
+    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f, undefined, 20); if (pm) URL.revokeObjectURL(pm.url);
       const url = URL.createObjectURL(r.blob);
       // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
       const blob = kind === 'image' ? new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]) : new Blob([packMeta(await mp4Meta(f), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
@@ -303,7 +302,7 @@ export function ComposeScreen() {
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
   };
   const hasAcc = audSplit(rand).includes('accounts');
-  const slotTaken = !!slot && !slot.open && !plan;
+  const videoTaken = !!slot && !slot.open, photoNone = !!slot?.photo && slot.photo.left <= 0;
   const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-label={label} title={label} disabled={off || busy} onClick={click}><Icon n={icon} size={22} /></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
   return <Screen title={s.t(editId ? 'edit_title' : 'new_post')}><div className="cp">
@@ -320,12 +319,12 @@ export function ComposeScreen() {
       {pm.kind === 'image' ? <img src={pm.url} alt="" style={{ width: '100%', display: 'block', maxHeight: 380, objectFit: 'cover' }} /> : <video src={pm.url} muted loop autoPlay playsInline style={{ width: '100%', display: 'block', maxHeight: 380 }} />}
       <button className="tap" aria-label="Hapus" onClick={() => { URL.revokeObjectURL(pm.url); setPm(null); }} style={{ position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={19} /></button></div> : null}
     {mediaOpen && !pm && !clip ? <div className="cp-att">
-      {slotTaken ? <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45 }}>{s.t('mp_taken').replace('{u}', slot!.holder ? `@${slot!.holder}` : '').replace('{d}', new Date(slot!.reset_at).toLocaleDateString())}</div>
-        : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          {([['image', true], ['image', false], ['video', true], ['video', false]] as const).map(([k, cam]) => <label key={k + cam} className="tap" style={{ height: 46, borderRadius: 23, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, opacity: prep || busy ? .5 : 1 }}>
-            <Icon n={cam ? (k === 'image' ? 'photo_camera_rounded' : 'videocam_outlined') : (k === 'image' ? 'image_outlined' : 'video_library_rounded')} size={19} />{prep ? '…' : s.t(`mp_${k === 'image' ? 'photo' : 'video'}${cam ? '_cam' : '_gal'}`)}
-            <input type="file" accept={k === 'image' ? 'image/*' : 'video/*'} {...(cam ? { capture: 'environment' } : {})} hidden disabled={prep || busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pickMedia(k, f); }} /></label>)}
-        </div>}</div> : null}
+      <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>{photoNone ? s.t('mp_photo_none') : slot?.photo ? s.t('mp_photo_left').replace('{n}', `${slot.photo.left}`) : s.t('mp_note')}{videoTaken ? ' ' + s.t('mp_taken').replace('{u}', slot!.holder ? `@${slot!.holder}` : '').replace('{d}', new Date(slot!.reset_at).toLocaleDateString()) : ''}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        {([['image', true], ['image', false], ['video', true], ['video', false]] as const).filter(([k]) => k === 'image' ? !photoNone : !videoTaken).map(([k, cam]) => <label key={k + cam} className="tap" style={{ height: 46, borderRadius: 23, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, opacity: prep || busy ? .5 : 1 }}>
+          <Icon n={cam ? (k === 'image' ? 'photo_camera_rounded' : 'videocam_outlined') : (k === 'image' ? 'image_outlined' : 'video_library_rounded')} size={19} />{prep ? '…' : s.t(`mp_${k === 'image' ? 'photo' : 'video'}${cam ? '_cam' : '_gal'}`)}
+          <input type="file" accept={k === 'image' ? 'image/*' : 'video/*'} {...(cam ? { capture: 'environment' } : {})} hidden disabled={prep || busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pickMedia(k, f); }} /></label>)}
+      </div></div> : null}
     {poll ? <PollEditor v={poll} set={setPoll} onClose={() => setPoll(null)} /> : null}
     {expOpen ? <ExpiryEditor v={exp} set={setExp} onClose={() => setExpOpen(false)} min={sch.custom && sch.at ? sch.at + 60000 : undefined} /> : exp.custom && expMs(exp) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setExpOpen(true)}><Icon n="schedule_rounded" size={14} />{exp.at != null ? s.t('exp_at') + ' ' + fmtFull(exp.at, s.lang) : s.t('exp_set').replace('{t}', leftText(expMs(exp)!))}</button> : null}
     {schOpen ? <ExpiryEditor kind="sched" v={sch} set={setSch} onClose={() => setSchOpen(false)} max={exp.custom && exp.at ? exp.at - 60000 : undefined} extra={lockParts.length ? <div style={{ marginTop: 14 }}><div className="cx-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>{s.t('lock_title')}</div><div style={{ display: 'flex', flexWrap: 'wrap' }}>{lockParts.map((k) => { const on = !lockOff.includes(k); return <button key={k} className="tap pxchip" style={{ margin: '0 6px 6px 0', padding: '8px 12px', fontSize: 13.5, ...(on ? { background: 'var(--ink)', color: 'var(--card)' } : {}) }} onClick={() => setLockOff((l) => (on ? [...l, k] : l.filter((x) => x !== k)))}><Icon n={on ? 'lock_rounded' : 'lock_open_rounded'} size={15} />{s.t(`lock_p_${k}`)}</button>; })}</div></div> : null} /> : sch.custom && expMs(sch) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setSchOpen(true)}><Icon n="lock_rounded" size={14} />{s.t('unlock_at').replace('{w}', fmtFull(sch.at ?? Date.now() + expMs(sch)!, s.lang))}</button> : null}

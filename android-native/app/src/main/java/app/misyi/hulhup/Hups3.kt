@@ -280,8 +280,7 @@ import org.json.JSONObject
     val media = remember { mutableStateListOf<String>() }
     var quote by remember { mutableStateOf(quote0) }
     var mclip by remember { mutableStateOf<MediaClip?>(null) }; var slot by remember { mutableStateOf<JSONObject?>(null) }; var prep by remember { mutableStateOf(false) }
-    var plan by remember { mutableStateOf<JSONObject?>(null) }
-    LaunchedEffect(Unit) { if (Store.me != null) { try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {}; try { val j = Api.req("GET", "/me/plan"); if (j.optBoolean("beta") && j.optString("plan") != "free") plan = j } catch (_: Exception) {} } }
+    LaunchedEffect(Unit) { if (Store.me != null) { try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {}} }
     var inR by remember { mutableStateOf(false) }; var inH by remember { mutableStateOf(false) }; var aiV by remember { mutableStateOf(true) }; var aiC by remember { mutableStateOf(true) }
     var mediaOpen by remember { mutableStateOf(false) }; var linkOpen by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
     var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; val lockOff = remember { mutableStateListOf<String>() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
@@ -369,7 +368,7 @@ import org.json.JSONObject
         val u = (if (cam) Plat.capture(kind == "video") else Plat.pickGallery(kind == "video")) ?: return
         prep = true
         try {
-            val cm0 = if (kind == "image") MediaPrep.image(Store.app, u) else MediaPrep.video(Store.app, u, plan?.optInt("max_video_secs", 10) ?: 10)
+            val cm0 = if (kind == "image") MediaPrep.image(Store.app, u) else MediaPrep.video(Store.app, u, 20)
             val cm = if (cm0 != null && kind == "video") MediaClip(cm0.kind, cm0.bytes, cm0.ext, cm0.secs, cm0.bmp, mp4Meta(Store.app, u)) else cm0
             if (cm == null) toast(s.t("media_fail"), true) else { Store.stop(); clip = null; playing = false; bgm = false; mclip = cm; mediaOpen = false }
         } catch (e: ApiErr) { toast(if (e.code == "media_big") s.t("media_big") else s.err(e), true) }
@@ -410,8 +409,8 @@ import org.json.JSONObject
                     }
                 }
             }
-            if (mclip != null) Box(Modifier.padding(top = 12.dp)) { MediaPickRow(mclip, prep, if (plan != null) null else slot, { }) { mclip = null } }
-            if (mediaOpen && mclip == null && clip == null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(null, prep, if (plan != null) null else slot, { k -> sc.launch { pickMedia(k) } }) { } }
+            if (mclip != null) Box(Modifier.padding(top = 12.dp)) { MediaPickRow(mclip, prep, slot, { }) { mclip = null } }
+            if (mediaOpen && mclip == null && clip == null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(null, prep, slot, { k -> sc.launch { pickMedia(k) } }) { } }
             poll?.let { PollEditor(it) { poll = null } }
             if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true, max = if (exp.custom && exp.at > 0) exp.at - 60000 else Long.MAX_VALUE) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clip != null) add("audio"); if (mclip != null || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
             else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenFull(sch.at)), 12f, FontWeight.Bold, sub()) } }

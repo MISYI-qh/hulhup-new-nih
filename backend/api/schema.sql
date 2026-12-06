@@ -468,3 +468,7 @@ ON CONFLICT DO NOTHING;
 -- Kode OTP lupa kata sandi (dikirim lewat email, 15 menit, maks 5 percobaan)
 CREATE TABLE IF NOT EXISTS pw_reset (user_id BIGINT PRIMARY KEY, code_hash TEXT NOT NULL, expires BIGINT NOT NULL, tries INT NOT NULL DEFAULT 0);
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS edited_at BIGINT;
+
+-- kuota foto 3 per minggu (dihitung dari unggahan, menghapus post tidak mengembalikan jatah)
+CREATE TABLE IF NOT EXISTS photo_log (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, post_id BIGINT, at BIGINT NOT NULL);
+CREATE INDEX IF NOT EXISTS photo_log_user ON photo_log(user_id, at);

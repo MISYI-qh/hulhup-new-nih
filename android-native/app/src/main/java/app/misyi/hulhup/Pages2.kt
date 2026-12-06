@@ -453,15 +453,6 @@ fun sidecar(b: ByteArray): ByteArray {
                 row(Icons.Outlined.Edit, s.t("edit_profile")) { if (s.needNet()) go("/settings/profile") }
                 row(Icons.Rounded.Key, s.t("change_pw")) { go("/settings/password") }
                 run {
-                    var on by remember { mutableStateOf(false) }
-                    LaunchedEffect(Unit) { try { on = Api.req("GET", "/me/plan").optBoolean("beta") } catch (_: Exception) {} }
-                    if (on) Tap(Modifier.fillMaxWidth(), .98f, onTap = { go("/plan") }) {
-                        Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Verified, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp)); HText("Paket Plus & Pro", 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-                run {
                     var g by remember { mutableStateOf<JSONObject?>(null) }
                     LaunchedEffect(Unit) { g = try { Api.req("GET", "/me/google") } catch (_: Exception) { JSONObject().put("linked", false) } }
                     val linked = g?.optBoolean("linked") == true

@@ -5,7 +5,6 @@ import { Boot } from '@/components/shell';
 import { DesktopRail } from '@/components/rail';
 import { Fresh } from '@/components/fresh';
 import { Pwa } from '@/components/pwa';
-import { PlanPopup } from '@/components/plan';
 import { Boundary } from '@/components/boundary';
 import { ConnBanner } from '@/components/connbanner';
 import { ORIGIN, API } from '@/lib/api';
@@ -43,7 +42,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
             {['H', 'u', 'l', 'h', 'u', 'p'].map((c, i) => <span key={i} className={`iw-l iw-l${i}`}><span className="iw-word">{c}</span></span>)}
           </div></div>
         <Boundary mode="hidden" name="Boot"><Boot /></Boundary>
-        <Boundary mode="hidden" name="Fresh"><Fresh /></Boundary><Boundary mode="hidden" name="Pwa"><Pwa /></Boundary><Boundary mode="hidden" name="PlanPopup"><PlanPopup /></Boundary>
+        <Boundary mode="hidden" name="Fresh"><Fresh /></Boundary><Boundary mode="hidden" name="Pwa"><Pwa /></Boundary>
         <ConnBanner />
         <Boundary mode="hidden" name="DesktopRail"><DesktopRail /></Boundary>
         <Boundary name="Halaman">{children}</Boundary>

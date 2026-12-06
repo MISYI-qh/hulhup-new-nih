@@ -68,7 +68,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().background(bgOf()), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.widthIn(max = 520.dp).fillMaxSize()) {
                             Intro { if (ready) Box(Modifier.fillMaxSize().navigationBarsPadding()) { NavHost() } }
-                            OverlayHost(); PlanPopup()
+                            OverlayHost()
                         }
                     }
                 }

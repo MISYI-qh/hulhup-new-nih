@@ -1,5 +1,6 @@
 package app.misyi.hulhup
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -28,15 +29,15 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("adm_title"))
         if (s.me?.username != "hulhup") { HText(s.t("adm_only"), 15f, color = sub(), modifier = Modifier.padding(22.dp)); return@Column }
-        Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).border(1.dp, ink().copy(alpha = .16f), RoundedCornerShape(26.dp)).padding(4.dp)) {
-            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t4", "adm_tnotif").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
-                Box(Modifier.fillMaxWidth().height(40.dp).background(if (tab == i) ink() else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
-                    HText(s.t(tk), 12.5f, FontWeight.ExtraBold, if (tab == i) bgOf() else sub(), maxLines = 1)
+        Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).border(1.dp, ink().copy(alpha = .16f), RoundedCornerShape(26.dp)).horizontalScroll(rememberScrollState()).padding(4.dp)) {
+            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_t2", "adm_t3", "adm_tpin", "adm_tnotif").withIndex()) Tap(Modifier, .97f, onTap = { tab = i }) {
+                Box(Modifier.height(40.dp).padding(horizontal = 4.dp).background(if (tab == i) ink() else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
+                    HText(s.t(tk), 12.5f, FontWeight.ExtraBold, if (tab == i) bgOf() else sub(), maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp))
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
-            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> PlansAdmin(); else -> AdminNotify() }
+            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminBadges(); 3 -> DdouqAccess(); 4 -> AdminPins(); else -> AdminNotify() }
         }
     }
 }
@@ -116,7 +117,7 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
                 if (cur != null) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 6.dp).size(16.dp), tint = badgeCol[cur] ?: Blue)
             }
             Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((k, label) in listOf(null to "adm_b_none", "purple" to "adm_b_purple", "blue" to "adm_b_blue", "orange" to "adm_b_orange")) {
+                for ((k, label) in listOf(null to "adm_b_none", "purple" to "adm_b_purple")) {
                     val on = cur == k
                     Tap(onTap = if (on) null else ({ sc.launch {
                         try { Api.req("PUT", "/admin/badge", JSONObject().put("username", u.optString("username")).put("badge", k ?: JSONObject.NULL)); toast(s.t("adm_badge_ok")); s.refresh(); load() } catch (e: Exception) { toast(s.err(e), true) }

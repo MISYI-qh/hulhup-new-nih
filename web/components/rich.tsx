@@ -25,7 +25,7 @@ export function Avatar({ url, name, size }: { url?: string | null; name: string;
 const BADGE_MAP: Record<string, string> = {};
 const BADGE_COL: Record<string, string> = { purple: '#8B5CF6', blue: 'var(--blue)', orange: '#FF7A1A' };
 if (typeof window !== 'undefined') Api.req('GET', '/badges').then((j: any) => { Object.assign(BADGE_MAP, j.badges || {}); store.poke(); }).catch(() => {});
-export const badgeColor = (u?: string) => BADGE_COL[BADGE_MAP[`${u}`]] || '#FF7A1A';
+export const badgeColor = (u?: string) => '#8B5CF6';
 export const Verified = ({ size = 15, u }: { size?: number; u?: string }) => <Icon n="verified_rounded" size={size} color={badgeColor(u)} style={{ marginLeft: 4 }} />;
 
 export function AiTag({ label }: { label: string }) { return <div className="aitag"><Icon n="auto_awesome_rounded" size={13} color="#d6336c" />{label}</div>; }

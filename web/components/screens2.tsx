@@ -241,12 +241,6 @@ export function EditProfileScreen() {
 }
 
 // ---------- pengaturan ----------
-function PlanRow() {
-  const n = useNav(); const [on, setOn] = useState(false);
-  useEffect(() => { Api.req('GET', '/me/plan').then((j) => setOn(!!j.beta)).catch(() => {}); }, []);
-  if (!on) return null;
-  return <button className="tap srow" onClick={() => n.push('/plan')}><Icon n="verified_rounded" size={22} /><span style={{ flex: 1 }}>Paket Plus &amp; Pro</span><Icon n="chevron_right_rounded" size={22} /></button>;
-}
 function GoogleRow() {
   const s = useStore(); const [g, setG] = useState<{ linked: boolean; email: string | null } | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const link = async (tk: string) => { setG(await Api.req('POST', '/me/google', { token: tk })); setMsg(''); toast(s.t('google_linked')); };
@@ -278,7 +272,6 @@ export function SettingsScreen({ section }: { section?: string }) {
       {row('edit_outlined', s.t('edit_profile'), () => { if (s.needNet()) n.push('/settings/profile'); })}
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}
       <GoogleRow />
-      {s.me ? <PlanRow /> : null}
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
       <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}
     {!section || section === 'language' ? <>{label(s.t('language'))}<Seg<string> items={[['id', 'Indonesia'], ['en', 'English']]} value={s.lang} on={(v) => s.setLang(v as 'id' | 'en')} /></> : null}

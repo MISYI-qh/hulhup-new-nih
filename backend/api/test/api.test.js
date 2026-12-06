@@ -612,76 +612,29 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   assert.equal((await call('POST', '/auth/google', { body: { token: gt('222', 'x@gmail.com') } })).need_signup, true);
 });
 
-test('paket: kuota, permintaan, perpanjang, hapus & pemulihan', async () => {
-  const { q, one } = await import('../lib/db.js');
-  const PL = await import('../lib/plans.js');
-  const adm = await reg('plgadm'); await q(`update users set role='admin' where username='plgadm'`);
-  const a = await reg('plgusr'), b = await reg('plgoth');
-  assert.equal((await call('GET', '/me/plan', { token: a })).beta, false);
-  assert.equal((await call('POST', '/me/plan/request', { token: a, body: { kind: 'plan', item: 'pro' } })).error, 'not_beta');
-  assert.equal((await call('PUT', '/admin/plans/beta', { token: adm, body: { users: ['plgusr', 'plgadm'] } })).ok, true);
-  const st0 = await call('GET', '/me/plan', { token: a });
-  assert.equal(st0.beta, true); assert.equal(st0.plan, 'free'); assert.equal(st0.tokens.lim, 3);
-  assert.ok(st0.catalog.find((x) => x.key === 'pro'));
-  assert.equal((await call('POST', '/me/plan/request', { token: a, body: { kind: 'quota', item: 'quota_10' } })).error, 'no_plan');
-  const r1 = await call('POST', '/me/plan/request', { token: a, body: { kind: 'plan', item: 'pro' } });
-  assert.ok(r1.id);
-  assert.equal((await call('POST', '/me/plan/request', { token: a, body: { kind: 'plan', item: 'pro' } })).error, 'already_pending');
-  assert.equal((await call('GET', '/me/plan', { token: a })).pending.length, 1);
-  assert.equal((await call('GET', '/admin/plans', { token: a })).error, 'forbidden');
-  const ap = await call('POST', `/admin/plans/requests/${r1.id}/approve`, { token: adm });
-  assert.equal(ap.ok, true);
-  const st1 = await call('GET', '/me/plan', { token: a });
-  assert.equal(st1.plan, 'pro'); assert.equal(st1.quota.total, 50); assert.equal(st1.quota.left, 50); assert.equal(st1.tokens.lim, 20); assert.equal(st1.pending.length, 0);
-  assert.equal((await q(`select badge from users where username='plgusr'`)).rows[0].badge, 'purple');
-  // foto = 2 kuota, video 1 kuota per 1,5 dtk (30 dtk = 20), video > 45 ditolak
-  { const P = await import('../lib/plans.js'); assert.equal(P.costOf('plus', 'video', 1), 1); assert.equal(P.costOf('plus', 'video', 1.5), 1); assert.equal(P.costOf('pro', 'video', 3), 2); assert.equal(P.costOf('pro', 'video', 45), 30); assert.equal(P.costOf('plus', 'image', 0), 3); }
-  const body = (x) => ({ in_rand: true, in_hups: true, text: 't', audios: 1, ...x });
-  assert.equal((await call('POST', '/posts', { token: a, body: body({ media_kind: 'video', media_secs: 50 }) })).error, 'video_too_long');
-  const p1 = await call('POST', '/posts', { token: a, body: body({ media_kind: 'image' }) }); assert.ok(p1.id);
-  const p2 = await call('POST', '/posts', { token: a, body: body({ media_kind: 'video', media_secs: 30 }) }); assert.ok(p2.id);
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 2 - 20);
-  // hapus dalam 10 hari: kuota kembali
-  await call('DELETE', `/audios/${p1.id}`, { token: a });
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 20);
-  // hapus setelah 10 hari: kuota hangus
-  await q('update quota_use set used_at=$2 where post_id=$1', [p2.id, Date.now() - 11 * 86400e3]);
-  await q(`update subs set start_at=start_at-$1, end_at=end_at-$1 where user_id=(select id from users where username='plgusr')`, [12 * 86400e3]);
-  await call('DELETE', `/audios/${p2.id}`, { token: a });
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.left, 50 - 20);
-  // slot rebutan tidak dipakai pemilik paket
-  assert.equal((await call('GET', '/media-slot')).open, true);
-  // top up kuota + token
-  const rq = await call('POST', '/me/plan/request', { token: a, body: { kind: 'quota', item: 'quota_10' } });
-  await call('POST', `/admin/plans/requests/${rq.id}/approve`, { token: adm });
-  assert.equal((await call('GET', '/me/plan', { token: a })).quota.total, 60);
-  const rt = await call('POST', '/me/plan/request', { token: a, body: { kind: 'token', item: 'token_5' } });
-  await call('POST', `/admin/plans/requests/${rt.id}/reject`, { token: adm });
-  assert.equal((await call('GET', '/me/plan', { token: a })).tokens.lim, 20);
-  // perpanjang: terlalu awal ditolak; mendekati habis, sisa kuota terbawa
-  assert.equal((await call('POST', '/me/plan/request', { token: a, body: { kind: 'renew' } })).error, 'too_early');
-  await q(`update subs set end_at=$1 where user_id=(select id from users where username='plgusr')`, [Date.now() + 3 * 86400e3]);
-  assert.equal((await call('GET', '/me/plan', { token: a })).expiring, true);
-  const left = (await call('GET', '/me/plan', { token: a })).quota.left;
-  const rn = await call('POST', '/me/plan/request', { token: a, body: { kind: 'renew' } });
-  await call('POST', `/admin/plans/requests/${rn.id}/approve`, { token: adm });
-  const st2 = await call('GET', '/me/plan', { token: a });
-  assert.equal(st2.quota.carry, left); assert.equal(st2.quota.total, 50 + left); assert.ok(st2.days_left >= 30);
-  // harga & diskon dari admin
-  assert.equal((await call('PUT', '/admin/plans/catalog/pro', { token: adm, body: { price: 40000, discount: 10000, next_price: 40000 } })).ok, true);
-  const pr = (await call('GET', '/me/plan', { token: a })).catalog.find((x) => x.key === 'pro');
-  assert.equal(pr.price, 40000); assert.equal(pr.now, 30000); assert.equal(pr.discount, 10000); assert.equal(pr.next, 40000);
-  // QR pembayaran: tampil hanya kalau admin menyalakan
-  assert.equal((await call('GET', '/pay/qr', { token: a })).error, 'not_found');
-  // paket habis: kembali gratis, centang dicabut
-  await q(`update subs set end_at=$1 where user_id=(select id from users where username='plgusr')`, [Date.now() - 1000]);
-  await call('GET', '/admin/plans', { token: adm }); await PL.sweep(async () => {});
-  const st3 = await call('GET', '/me/plan', { token: a });
-  assert.equal(st3.plan, 'free'); assert.equal((await q(`select badge from users where username='plgusr'`)).rows[0].badge, null);
-  assert.equal((await call('GET', '/me/plan', { token: b })).beta, false);
+test('kuota media: foto 3 per minggu, video rebutan maks 20 dtk', async () => {
+  const { q } = await import('../lib/db.js');
+  const Q = await import('../lib/quota.js');
+  const w = Q.weekStart(Date.UTC(2026, 11, 6, 20, 0)); // Minggu 6 Des 2026 03.00 WIB
+  assert.equal(new Date(w + 7 * 3600e3).getUTCDay(), 0); assert.equal((w + 7 * 3600e3) % 86400e3, 0);
+  const sat = Q.weekStart(Date.UTC(2026, 11, 5, 16, 59)); // Sabtu 23.59 WIB masih minggu lalu
+  assert.equal(w - sat, 7 * 86400e3);
+  const a = await reg('mqa'), b = await reg('mqb');
+  const body = (x) => ({ in_rand: true, in_hups: true, text: '', audios: 1, ...x });
+  assert.equal((await call('GET', '/me/plan', { token: a })).error, 'not_found');
+  const ps = [];
+  for (let i = 0; i < 3; i++) { const p = await call('POST', '/posts', { token: a, body: body({ media_kind: 'image' }) }); assert.ok(p.id); ps.push(p.id); }
+  assert.equal((await call('POST', '/posts', { token: a, body: body({ media_kind: 'image' }) })).error, 'photo_limit');
+  await call('DELETE', `/audios/${ps[0]}`, { token: a });
+  assert.equal((await call('POST', '/posts', { token: a, body: body({ media_kind: 'image' }) })).error, 'photo_limit'); // hapus tidak mengembalikan jatah
+  assert.equal((await call('GET', '/media-slot', { token: a })).photo.left, 0);
+  await q('update photo_log set at=at-$1 where user_id=(select id from users where username=$2)', [8 * 86400e3, 'mqa']);
+  assert.equal((await call('GET', '/media-slot', { token: a })).photo.left, 3);
+  assert.equal((await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 21 }) })).error, 'video_too_long');
+  const v = await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 20 }) }); assert.ok(v.id);
 });
 
-test('usia minimal, email, edit post 10 menit, launch paket', async () => {
+test('usia minimal, email, edit post 10 menit', async () => {
   const y = new Date().getUTCFullYear(), base = { name: 'kid', username: 'kidd', password: 'secret1', email: 'kid@mail.test' };
   assert.equal((await call('POST', '/register', { body: { ...base, birth: `${y - 10}-01-01` }, ip: '6.6.6.1' })).error, 'too_young');
   assert.equal((await call('POST', '/register', { body: { ...base, birth: '2000-01-01', email: 'bukan-email' }, ip: '6.6.6.1' })).error, 'bad_email');

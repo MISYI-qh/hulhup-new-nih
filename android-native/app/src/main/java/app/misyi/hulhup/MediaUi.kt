@@ -41,12 +41,12 @@ import org.json.JSONObject
         }
         return
     }
-    val open = slot?.optBoolean("open") == true
+    val vOpen = slot?.optBoolean("open") != false; val pLeft = slot?.optJSONObject("photo")?.optInt("left", 3) ?: 3; val pOpen = pLeft > 0
     Column(Modifier.fillMaxWidth()) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((k, icon, label) in listOf(Triple("image", Icons.Rounded.Image, "media_photo"), Triple("video", Icons.Rounded.Videocam, "media_video"))) {
-                Tap(Modifier.weight(1f), .97f, onTap = if (open && !prep) ({ onPick(k) }) else null) {
-                    Row(Modifier.fillMaxWidth().alpha(if (open) 1f else .45f).border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Tap(Modifier.weight(1f), .97f, onTap = if ((if (k == "image") pOpen else vOpen) && !prep) ({ onPick(k) }) else null) {
+                    Row(Modifier.fillMaxWidth().alpha(if (if (k == "image") pOpen else vOpen) 1f else .45f).border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         if (prep) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp) else Icon(icon, null, Modifier.size(22.dp), tint = ink())
                         Spacer(Modifier.width(8.dp)); HText(s.t(label), 14.5f, FontWeight.ExtraBold)
                     }
@@ -55,19 +55,18 @@ import org.json.JSONObject
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((k, label) in listOf("cam_image" to "media_cam_photo", "cam_video" to "media_cam_video")) {
-                Tap(Modifier.weight(1f), .97f, onTap = if (open && !prep) ({ onPick(k) }) else null) {
-                    Row(Modifier.fillMaxWidth().alpha(if (open) 1f else .45f).border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Tap(Modifier.weight(1f), .97f, onTap = if ((if (k == "cam_image") pOpen else vOpen) && !prep) ({ onPick(k) }) else null) {
+                    Row(Modifier.fillMaxWidth().alpha(if (if (k == "cam_image") pOpen else vOpen) 1f else .45f).border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.CameraAlt, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(8.dp)); HText(s.t(label), 14f, FontWeight.ExtraBold)
                     }
                 }
             }
         }
         if (slot != null) {
-            val msg = if (open) s.t("media_slot_open") else {
-                val d = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale(if (s.lang == "id") "id" else "en")).format(java.util.Date(slot.optLong("reset_at")))
-                s.t("media_slot_taken").replace("{u}", slot.optString("holder")).replace("{d}", d)
-            }
-            HText(msg + if (open) "\n" + s.t("media_note") else "", 12.5f, color = sub(), modifier = Modifier.padding(start = 6.dp, top = 8.dp), lh = 17f)
+            val d = java.text.SimpleDateFormat("d MMM yyyy", java.util.Locale(if (s.lang == "id") "id" else "en")).format(java.util.Date(slot.optLong("reset_at")))
+            val pm = if (pOpen) s.t("media_photo_left").replace("{n}", "$pLeft") else s.t("media_photo_none")
+            val vm = if (vOpen) s.t("media_slot_open") else s.t("media_slot_taken").replace("{u}", slot.optString("holder")).replace("{d}", d)
+            HText(pm + "\n" + vm + "\n" + s.t("media_note"), 12.5f, color = sub(), modifier = Modifier.padding(start = 6.dp, top = 8.dp), lh = 17f)
         }
     }
 }
