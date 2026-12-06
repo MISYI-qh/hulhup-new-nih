@@ -7,7 +7,7 @@ import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Seg, confirmDlg, sheet, toast } from './ui';
 import { audIcon, audText, AudChip } from './aud';
-import { Avatar, MentionText, Verified } from './rich';
+import { Avatar, MediaStrip, MentionText, Verified } from './rich';
 import { fmtWhen } from './pollx';
 import { PostCard, FileBar, savePost, likeAudio, toggleOfflinePost, TimeText } from './post';
 import { postCode } from '@/lib/links';
@@ -122,6 +122,7 @@ export function AuthScreen() {
         {reg ? <Field label={s.t('name')} value={name} onChange={setName} max={40} auto="name" /> : null}
         <Field label={s.t('username')} value={user} onChange={setUser} max={20} auto="username" />
         <Field label={s.t('password')} value={pw} onChange={setPw} secret auto={reg ? 'new-password' : 'current-password'} />
+        {reg ? <div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--bad, #d33)', marginTop: -8, letterSpacing: .2 }}>{s.t('pw_not_email')}</div> : null}
         {reg ? <Field label={s.t('email')} value={email} onChange={setEmail} max={254} auto="email" type="email" /> : null}
         {reg ? <BirthField label={s.t('age')} value={age} onChange={setAge} /> : null}
       </div>
@@ -134,18 +135,28 @@ export function AuthScreen() {
 
 export function RecoverScreen() {
   const s = useStore(); const n = useNav();
+  const [mode, setMode] = useState<'email' | 'code'>('email'), [step, setStep] = useState(0);
   const [user, setUser] = useState(''), [code, setCode] = useState(''), [pw, setPw] = useState(''), [busy, setBusy] = useState(false);
   const go = async () => {
     setBusy(true);
     try { const j = await Api.req('POST', '/recover', { username: user, code, password: pw }); await showRecoveryCode(`${j.recovery}`, true); toast(s.t('recover_ok')); n.back(); }
     catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
   };
+  const send = async () => { setBusy(true); try { await Api.req('POST', '/password/forgot', { id: user }); toast(s.t('forgot_sent')); setStep(1); } catch (e) { toast(s.err(e), { bad: true }); } setBusy(false); };
+  const reset = async () => { setBusy(true); try { await Api.req('POST', '/password/reset', { id: user, code, new: pw }); toast(s.t('forgot_done')); n.back(); } catch (e) { toast(s.err(e), { bad: true }); setBusy(false); } };
   return <Screen title={s.t('recover_title')}><div className="pad stack" style={{ gap: 16, paddingTop: 8, paddingBottom: 40 }}>
-    <div style={{ color: 'var(--sub)', lineHeight: 1.45 }}>{s.t('recover_hint')}</div>
-    <Field label={s.t('username')} value={user} onChange={setUser} max={20} />
-    <Field label={s.t('recovery_code')} value={code} onChange={setCode} max={14} />
-    <Field label={s.t('new_password')} value={pw} onChange={setPw} secret />
-    <div style={{ height: 12 }} /><PBtn loading={busy} onClick={go}>{s.t('recover_do')}</PBtn></div></Screen>;
+    <Seg<string> items={[['email', 'Email'], ['code', s.t('recovery_code')]]} value={mode} on={(v) => setMode(v as 'email' | 'code')} />
+    {mode === 'email' ? <>
+      <Field label={s.t('forgot_id')} value={user} onChange={setUser} max={120} />
+      {step === 1 ? <><Field label={s.t('forgot_code')} value={code} onChange={setCode} max={6} /><Field label={s.t('forgot_new')} value={pw} onChange={setPw} secret /><div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--sub)' }}>{s.t('pw_not_email')}</div></> : null}
+      <div style={{ height: 8 }} />{step === 0 ? <PBtn loading={busy} onClick={send}>{s.t('forgot_send')}</PBtn> : <><PBtn loading={busy} onClick={reset}>{s.t('forgot_reset')}</PBtn><PBtn ghost loading={busy} onClick={send}>{s.t('forgot_send')}</PBtn></>}
+    </> : <>
+      <div style={{ color: 'var(--sub)', lineHeight: 1.45 }}>{s.t('recover_hint')}</div>
+      <Field label={s.t('username')} value={user} onChange={setUser} max={20} />
+      <Field label={s.t('recovery_code')} value={code} onChange={setCode} max={14} />
+      <Field label={s.t('new_password')} value={pw} onChange={setPw} secret />
+      <div style={{ height: 12 }} /><PBtn loading={busy} onClick={go}>{s.t('recover_do')}</PBtn>
+    </>}</div></Screen>;
 }
 
 // ---------- baris audio ----------
@@ -316,7 +327,7 @@ export function NotifScreen() {
       <span style={{ position: 'relative', flex: 'none' }}><Avatar url={x.avatar} name={x.name} size={46} />
         <span style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', background: 'var(--btn)', border: '2px solid var(--bg)', display: 'grid', placeItems: 'center', color: 'var(--cream)' }}>
           {like ? <HIcon k="sorot" filled size={13} color="var(--cream)" /> : cm ? <HIcon k="comment" size={12} color="var(--cream)" /> : <Icon n={relk ? 'diversity_3_rounded' : 'person_add_alt_1_rounded'} size={11} color="var(--cream)" />}</span></span>
-      <div style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.4 }}><b style={{ fontWeight: 800 }}>{x.name}</b>{'  '}{s.notifText(k, `${x.extra ?? ''}`)}<div>{when}</div></div></div>;
+      <div style={{ flex: 1, minWidth: 0, fontSize: 15, lineHeight: 1.4 }}><b style={{ fontWeight: 800 }}>{x.name}</b>{'  '}{s.notifText(k, `${x.extra ?? ''}`)}{k === 'admin' ? <AdminNotifMedia extra={`${x.extra ?? ''}`} /> : null}<div>{when}</div></div></div>;
   };
   return <Screen title={s.t('notif')} actions={items?.length ? <button className="tap" style={{ padding: 10, fontWeight: 700 }} onClick={() => { setSelecting(!selecting); setSel(new Set()); }}>{selecting ? s.t('cancel') : s.t('notif_edit')}</button> : null}>
     {selecting ? <div className="row2" style={{ padding: '0 20px 8px', gap: 10 }}><div style={{ flex: 1 }}><PBtn ghost onClick={sel.size ? () => del(false) : undefined}>{s.t('notif_del_sel').replace('{n}', `${sel.size}`)}</PBtn></div><div style={{ flex: 1 }}><PBtn color="var(--heart)" onClick={() => del(true)}>{s.t('notif_del_all')}</PBtn></div></div> : null}
@@ -328,4 +339,9 @@ export function NotifScreen() {
           <span style={{ padding: '0 4px 0 10px', color: sel.has(x.id) ? 'var(--ink)' : 'var(--sub)' }}><Icon n={sel.has(x.id) ? 'check_circle_rounded' : 'circle_outlined'} /></span><div style={{ flex: 1, pointerEvents: 'none' }}>{body(x)}</div></div>
         : <div key={x.id} className="tap" style={{ cursor: 'pointer' }} onClick={() => ['streak', 'missed', 'tired', 'badge'].includes(`${x.type}`) ? undefined : open(x)} onContextMenu={(e) => { e.preventDefault(); setSelecting(true); setSel(new Set([x.id])); }}>{body(x)}</div>)}
     </div>}</Screen>;
+}
+
+function AdminNotifMedia({ extra }: { extra: string }) {
+  let m: string[] = []; try { m = arr(JSON.parse(extra).media).map(String); } catch {}
+  return m.length ? <div style={{ marginTop: 8 }}><MediaStrip items={m} /></div> : null;
 }

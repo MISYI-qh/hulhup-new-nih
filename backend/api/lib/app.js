@@ -2,6 +2,7 @@
 // Semua izin ditegakkan di sini. Tidak ada endpoint admin: moderasi hanya lewat database.
 import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
+import { sendMail } from './mail.js';
 import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
 import { randomInt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
@@ -170,7 +171,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
+const AUD_SQL = `select a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -189,7 +190,7 @@ function avx(a, reveal) {
   return {
     unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
     id: Number(a.id), kind: a.kind || 'audio', ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
-    created: Number(a.created), likes: a.likes, plays: a.plays || 0, views: a.views || 0, liked: a.liked, owner: a.ou, owner_name: a.oname,
+    created: Number(a.created), edited: a.edited_at ? Number(a.edited_at) : 0, likes: a.likes, plays: a.plays || 0, views: a.views || 0, liked: a.liked, owner: a.ou, owner_name: a.oname,
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
@@ -339,6 +340,40 @@ route('POST', /^\/login$/, async (c) => {
   if (!u || !okPw) throw new ApiErr('bad_credentials', 401);
   if (u.status !== 'active') throw new ApiErr('banned', 403);
   return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today) };
+});
+
+// ---------- lupa kata sandi: kode 6 angka lewat email (Resend) ----------
+route('POST', /^\/password\/forgot$/, async (c) => {
+  const id = String(c.body.id ?? '').trim().toLowerCase().replace(/^@/, '');
+  if (!id || id.length > 120) throw new ApiErr('bad_request');
+  await hit(`pwf:${c.ip}`, 10, 3600);
+  await hit(`pwfu:${id}`, 5, 3600);
+  const u = await one('select id, email, name from users where status=\'active\' and (username=$1 or lower(email)=$1) order by (username=$1) desc limit 1', [id]);
+  if (u && u.email && okEmail(u.email)) {
+    const code = String(randomInt(0, 1000000)).padStart(6, '0');
+    await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 15 * 60 * 1000]);
+    try { await sendMail({ to: u.email, subject: `Kode pemulihan Hulhup: ${code}`, text: `Halo ${u.name},\n\nKode untuk mengatur ulang kata sandi Hulhup kamu: ${code}\nBerlaku 15 menit. Jika bukan kamu yang meminta, abaikan email ini.\n\nPENTING: kata sandi Hulhup bukan kata sandi email kamu.` }); }
+    catch (e) { console.error('mail_fail', e.message); throw new ApiErr('mail_failed', 502); }
+  }
+  return { ok: true }; // selalu ok agar akun tidak bisa ditebak
+});
+route('POST', /^\/password\/reset$/, async (c) => {
+  const id = String(c.body.id ?? '').trim().toLowerCase().replace(/^@/, '');
+  const code = String(c.body.code ?? '').trim();
+  const pw = String(c.body.new ?? '').trim();
+  await hit(`pwr:${c.ip}`, 20, 3600);
+  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
+  const u = await one('select id from users where status=\'active\' and (username=$1 or lower(email)=$1) order by (username=$1) desc limit 1', [id]);
+  const r = u ? await one('select * from pw_reset where user_id=$1', [u.id]) : null;
+  if (!r || Number(r.expires) < now() || r.tries >= 5) throw new ApiErr('bad_code', 400);
+  if (sha(code + ':' + u.id) !== r.code_hash) { await q('update pw_reset set tries=tries+1 where user_id=$1', [u.id]); throw new ApiErr('bad_code', 400); }
+  const { salt, hash } = await hashPw(pw);
+  await tx(async (t) => {
+    await t.query('update users set pass_hash=$2, pass_salt=$3 where id=$1', [u.id, hash, salt]);
+    await t.query('delete from sessions where user_id=$1', [u.id]);
+    await t.query('delete from pw_reset where user_id=$1', [u.id]);
+  });
+  return { ok: true };
 });
 
 // ---------- masuk dengan Google ----------
@@ -721,10 +756,26 @@ route('GET', /^\/notifications$/, async (c) => {
     `select n.id, n.type, n.created, n.seen, n.n, n.extra, n.actor, n.audio, n.cmt, a.username, a.name, a.av_ver, au.descr from notifs n
      left join users a on a.id=n.actor left join audios au on au.id=n.audio where n.to_user=$1 order by n.created desc, n.id desc limit 60`, [u.id]);
   const items = rows.filter((r) => r.actor === null || r.username).map((r) => (r.actor === null
-    ? { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, n: r.n, username: '', name: 'Hulhup', avatar: null, desc: '' }
+    ? { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, n: r.n, username: '', name: 'Hulhup', avatar: null, desc: '', extra: r.type === 'admin' ? r.extra : undefined }
     : { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, username: r.username, name: r.name, avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, desc: r.descr ?? '', extra: r.extra, post: r.audio ? Number(r.audio) : 0, comment: r.cmt ? Number(r.cmt) : 0 }));
   await q('update notifs set seen=true where to_user=$1 and not seen', [u.id]);
   return { items };
+});
+
+// Admin kirim notifikasi ke akun tertentu atau semua: teks dan/atau media (tautan foto/video).
+route('POST', /^\/admin\/notify$/, async (c) => {
+  needAdmin(c);
+  const text = okText(c.body.text).slice(0, 600), media = okMedia(c.body.media);
+  if (!text && !media.length) throw new ApiErr('empty');
+  const all = c.body.to === 'all';
+  const names = all ? [] : (Array.isArray(c.body.to) ? c.body.to : []).map((s) => String(s).trim().toLowerCase().replace(/^@/, '')).filter(Boolean).slice(0, 500);
+  if (!all && !names.length) throw new ApiErr('need_accounts');
+  const us = all ? await many("select id from users where status='active'") : await many("select id from users where username = any($1) and status='active'", [names]);
+  const extra = JSON.stringify({ text, media });
+  const t = now();
+  for (const x of us) await q("insert into notifs(to_user, type, actor, extra, created) values ($1,'admin',null,$2,$3)", [x.id, extra, t]);
+  if (us.length <= 2000) for (const x of us) pushLater(Number(x.id), 'admin', 0, text || 'Pesan dari Hulhup');
+  return { ok: true, sent: us.length };
 });
 
 route('POST', /^\/notifications\/delete$/, async (c) => {
@@ -739,44 +790,109 @@ route('POST', /^\/notifications\/delete$/, async (c) => {
 const EDIT_WINDOW = 10 * 60 * 1000;
 route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
   const u = c.need(); await hit(`edit:${u.id}`, 40, 3600);
-  const a = await one('select id, created, body_key, n_audio, media, expires_at, unlock_at, unlock_done, lock_parts from audios where id=$1 and owner=$2', [m[1], u.id]);
+  const a = await one('select id, created, body_key, body, n_audio, media, kind, store, expires_at, unlock_at, unlock_done, lock_parts, rand, in_rand, in_hups, pprof, bgm from audios where id=$1 and owner=$2', [m[1], u.id]);
   if (!a) throw new ApiErr('not_found', 404);
   if (now() - Number(a.created) > EDIT_WINDOW) throw new ApiErr('edit_closed', 403);
-  const b = c.body, t = now();
+  const b = c.body, t0 = now();
+  // teks
+  let text = null, put = null;
+  const curText = b.text === undefined ? null : okText(b.text);
+  if (curText !== null) { if (curText.length > MAX_POST_TEXT) throw new ApiErr('too_long', 413); text = curText; await needddouqTag(u, text); }
+  // tautan media
+  const media = b.media === undefined ? (Array.isArray(a.media) ? a.media : []) : okMedia(b.media);
+  // jajak
+  const oldPoll = await one('select 1 x from polls where post_id=$1', [a.id]);
+  let poll = undefined; // undefined = biarkan
+  if (b.poll !== undefined) {
+    poll = b.poll === null ? null : okPoll(b.poll);
+    if (oldPoll && await one('select 1 x from poll_votes where post_id=$1 limit 1', [a.id])) throw new ApiErr('poll_has_votes', 409);
+  }
+  // berkas (audio / foto / video)
+  const file = b.file === 'remove' || b.file === 'replace' ? b.file : 'keep';
+  const mk = file === 'replace' && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
+  const newAudio = file === 'replace' && !mk;
+  let nAudio = file === 'keep' ? Number(a.n_audio) : file === 'remove' ? 0 : 1;
+  const hasFile = nAudio > 0;
+  const hasPoll = poll === undefined ? !!oldPoll : !!poll;
+  const finalText = text !== null ? text : String(a.body ?? '');
+  if (!finalText && !hasFile && !media.length && !hasPoll) throw new ApiErr('empty');
+  // lokasi tayang
+  const inRand = 'in_rand' in b ? b.in_rand === true : a.in_rand, inHups = 'in_hups' in b ? b.in_hups === true : a.in_hups;
+  if (!inRand && !inHups) throw new ApiErr('need_where');
+  const rnd = b.rand === undefined ? a.rand : (parseAud(b.rand, false, true) ?? 'public');
+  await ownLabels(u.id, rnd);
+  let to = null;
+  if (b.rand !== undefined || b.to !== undefined) {
+    if (audList(rnd).includes('accounts')) {
+      const names = (Array.isArray(b.to) ? b.to : []).map((s) => String(s).trim().toLowerCase()).filter(Boolean).slice(0, 200);
+      const us = names.length ? await many('select id from users where username = any($1) and id<>$2 and status=$3', [names, u.id, 'active']) : [];
+      to = us.map((r) => r.id);
+      if (!to.length) throw new ApiErr('need_accounts');
+    } else to = [];
+  }
+  // waktu hapus & gembok
   let expAt = a.expires_at === null || a.expires_at === undefined ? null : Number(a.expires_at);
   if ('expires_at' in b) {
     if (b.expires_at === null || b.expires_at === 0 || b.expires_at === '') expAt = null;
-    else { expAt = Number(b.expires_at); if (!Number.isFinite(expAt) || expAt < t + 60000 || expAt > t + 315360000000) throw new ApiErr('bad_expiry'); }
+    else { expAt = Number(b.expires_at); if (!Number.isFinite(expAt) || expAt < t0 + 60000 || expAt > t0 + 315360000000) throw new ApiErr('bad_expiry'); }
   }
-  let unlockAt = a.unlock_at ? Number(a.unlock_at) : 0;
-  const locked = !!a.unlock_at && !a.unlock_done && String(a.lock_parts || '') !== '';
-  if ('unlock_at' in b && locked) {
-    unlockAt = Number(b.unlock_at);
-    if (!Number.isFinite(unlockAt) || unlockAt < t + 30000 || unlockAt > t + 315360000000) throw new ApiErr('bad_unlock');
+  const wasLocked = !!a.unlock_at && !a.unlock_done && String(a.lock_parts || '') !== '';
+  let unlockAt = a.unlock_at ? Number(a.unlock_at) : 0, lockParts = String(a.lock_parts || '').split(',').filter(Boolean), unlockDone = !!a.unlock_done;
+  if ('unlock_at' in b) {
+    if (b.unlock_at === null || b.unlock_at === 0 || b.unlock_at === '') { unlockAt = 0; lockParts = []; unlockDone = false; }
+    else {
+      unlockAt = Number(b.unlock_at);
+      if (!Number.isFinite(unlockAt) || unlockAt < t0 + 30000 || unlockAt > t0 + 315360000000) throw new ApiErr('bad_unlock');
+      const has = { text: finalText.length > 0, audio: hasFile && !(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video'))), media: media.length > 0 || (hasFile && !!(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video')))), poll: hasPoll };
+      const want = Array.isArray(b.lock) ? b.lock.map(String) : LOCK_PARTS;
+      lockParts = LOCK_PARTS.filter((k) => want.includes(k) && has[k]);
+      if (!lockParts.length) throw new ApiErr('need_lock_part');
+      unlockDone = false;
+    }
+  } else if (wasLocked && Array.isArray(b.lock)) {
+    lockParts = LOCK_PARTS.filter((k) => b.lock.map(String).includes(k)); if (!lockParts.length) throw new ApiErr('need_lock_part');
   }
-  if (expAt && locked && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
-  let text = null, put = null;
-  if (b.text !== undefined) {
-    text = okText(b.text);
-    if (text.length > MAX_POST_TEXT) throw new ApiErr('too_long', 413);
-    const hasMedia = Array.isArray(a.media) ? a.media.length > 0 : false;
-    const poll = await one('select 1 x from polls where post_id=$1', [a.id]);
-    if (!text && Number(a.n_audio) === 0 && !hasMedia && !poll) throw new ApiErr('empty');
-    await needddouqTag(u, text);
-    put = await putText(text);
+  if (expAt && unlockAt && !unlockDone && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
+  // kuota / slot untuk media baru
+  let charge = null;
+  if (file !== 'keep' && Number(a.n_audio) > 0 && (a.kind === 'image' || a.kind === 'video')) await PL.refundOnDelete(a.id).catch(() => {});
+  if (mk) {
+    charge = await PL.chargePlan(u, mk, b.media_secs);
+    if (!charge) {
+      const sl = await one('select owner, post from media_slot where id=1'); const mine = sl && Number(sl.post) === Number(a.id);
+      if (!mine && !(await slotInfo()).open) throw new ApiErr('media_slot_taken', 409);
+    }
   }
+  if (text !== null) put = await putText(text);
+  const dead = file !== 'keep' ? await blobsOf('a.id=$1', 'c.post_id=$1', [a.id]) : [];
   try {
     await tx(async (tq) => {
       if (put) {
         const mentions = [...new Set((text.match(/@([a-z0-9_]{3,20})/g) || []).map((x) => x.slice(1)))].slice(0, 10);
         await tq.query('update audios set descr=$2, body=$3, body_key=$4, body_len=$5, mentions=$6 where id=$1', [a.id, cutPreview(text), put.body, put.key, text.length, mentions.join(',')]);
       }
-      await tq.query('update audios set expires_at=$2 where id=$1', [a.id, expAt]);
-      if (locked) await tq.query('update audios set unlock_at=$2 where id=$1', [a.id, unlockAt]);
+      await tq.query('update audios set media=$2::jsonb, rand=$3, in_rand=$4, in_hups=$5, pprof=$6, expires_at=$7, unlock_at=$8, lock_parts=$9, unlock_done=$10, edited_at=$11 where id=$1',
+        [a.id, JSON.stringify(media), rnd, inRand, inHups, 'pprof' in b ? b.pprof !== false : a.pprof, expAt, unlockAt || null, lockParts.join(','), unlockDone, t0]);
+      if (to) { await tq.query('delete from audio_to where audio_id=$1', [a.id]); for (const x of to) await tq.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [a.id, x]); }
+      if (file !== 'keep') {
+        await tq.query('delete from post_audios where post_id=$1', [a.id]);
+        await tq.query(`update audios set store=null, blob_key=null, mime=null, secs=0, kind=$2, n_audio=$3, pending=$4, bgm=$5, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, newAudio && b.bgm === true]);
+        if (charge) await PL.recordUse(tq, Number(a.id), u.id, charge);
+        await tq.query('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [a.id]);
+      }
+      if (poll !== undefined) {
+        await tq.query('delete from polls where post_id=$1', [a.id]);
+        if (poll) {
+          await tq.query('insert into polls(post_id, title, max_pick, show_first, ends_at, allow_change) values ($1,$2,$3,$4,$5,$6)', [a.id, poll.title, poll.max, poll.show_first, poll.ends, poll.allow_change]);
+          for (let i = 0; i < poll.opts.length; i++) await tq.query('insert into poll_opts(post_id, pos, label) values ($1,$2,$3)', [a.id, i, poll.opts[i]]);
+        }
+      }
     });
   } catch (e) { if (put?.key) await delAudio('mongo', put.key).catch(() => {}); throw e; }
   if (put && a.body_key) await delAudio('mongo', a.body_key).catch(() => {});
-  return { ok: true };
+  await Promise.all(dead.filter((x) => x.key !== a.body_key).map((x) => delAudio(x.store, x.key).catch(() => {})));
+  if (mk && !charge) { await q('update media_slot set started=$1, owner=$2, post=$3 where id=1 and (post=$3 or started=0 or $1 - started >= $4)', [t0, u.id, a.id, MEDIA_WINDOW]); }
+  return { ok: true, upload: nAudio > 0 && file === 'replace' };
 });
 
 route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {

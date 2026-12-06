@@ -239,7 +239,7 @@ import org.json.JSONObject
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HText(c.optString("name"), 14.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                HText(c.optString("username"), 14.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                 if (c.optBoolean("verified")) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 3.dp).size(14.dp), tint = badgeTint(c.optString("username")))
                 if (isAuthor) Box(Modifier.padding(start = 6.dp).background(ink(), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 2.dp)) { HText(s.t("author"), 10.5f, FontWeight.ExtraBold, bgOf()) }
                 Spacer(Modifier.width(6.dp))

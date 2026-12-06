@@ -121,7 +121,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
                     HText(a.owner, 15.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                     if (a.ownerVerified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(a.owner))
                 }
-                HText(s.`when`(a.created), 12.5f, color = sub(), maxLines = 1)
+                HText(s.`when`(a.created) + (if (a.edited > 0) " · " + s.t("edited") else ""), 12.5f, color = sub(), maxLines = 1)
             }
         }
         if (more != null) IconBtn(Icons.Rounded.MoreHoriz, color = sub()) { if (s.me == null) go("/login") else more() }

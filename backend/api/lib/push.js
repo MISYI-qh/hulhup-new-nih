@@ -43,10 +43,10 @@ export async function pushFlush() {
       const who = (a[0] && (a[0].name || a[0].username)) || 'Hulhup';
       for (const t of toks) {
         const lang = t.lang === 'en' ? 'en' : 'id';
-        const msg = TXT[lang][it.type]; if (!msg) continue;
+        const msg = it.type === 'admin' ? '' : TXT[lang][it.type]; if (msg === undefined) continue;
         const r = await fetch(`https://fcm.googleapis.com/v1/projects/${process.env.FCM_PROJECT}/messages:send`, {
           method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: { token: t.token, notification: { title: 'Hulhup', body: `${who} ${msg}` }, data: { type: it.type }, android: { priority: 'HIGH', notification: { icon: 'ic_stat_hulhup', channel_id: 'hulhup_main' } } } }),
+          body: JSON.stringify({ message: { token: t.token, notification: { title: 'Hulhup', body: it.type === 'admin' ? String(it.extra || 'Pesan dari Hulhup').slice(0, 160) : `${who} ${msg}` }, data: { type: it.type }, android: { priority: 'HIGH', notification: { icon: 'ic_stat_hulhup', channel_id: 'hulhup_main' } } } }),
         });
         if (r.status === 404) await q('delete from push_tokens where token=$1', [t.token]);
       }

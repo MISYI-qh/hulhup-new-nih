@@ -2331,6 +2331,82 @@
 "Tag @ddouq hanya membalas komentar dan memakai jatah akun pemberi tag. ddouq tidak bisa membuat post.",
 "Tagging @ddouq only gets a reply in comments and uses the tagger’s quota. ddouq cannot create posts."
 ],
+"edited": [
+"diedit",
+"edited"
+],
+"guest_title": [
+"Kamu masuk sebagai tamu",
+"You are browsing as a guest"
+],
+"guest_sub": [
+"Masuk / daftar untuk melihat",
+"Sign in / sign up to view"
+],
+"pw_not_email": [
+"KATA SANDI HULHUP BUKAN KATA SANDI EMAIL",
+"HULHUP PASSWORD IS NOT YOUR EMAIL PASSWORD"
+],
+"forgot_id": [
+"Username atau email",
+"Username or email"
+],
+"forgot_send": [
+"Kirim kode",
+"Send code"
+],
+"forgot_sent": [
+"Jika akunmu punya email, kode 6 angka sudah dikirim.",
+"If your account has an email, a 6-digit code was sent."
+],
+"forgot_code": [
+"Kode 6 angka",
+"6-digit code"
+],
+"forgot_new": [
+"Kata sandi baru",
+"New password"
+],
+"forgot_done": [
+"Kata sandi diganti. Silakan masuk.",
+"Password changed. Please sign in."
+],
+"forgot_reset": [
+"Ganti kata sandi",
+"Change password"
+],
+"e_bad_code": [
+"Kode salah atau kedaluwarsa",
+"Wrong or expired code"
+],
+"e_mail_failed": [
+"Email gagal dikirim, coba lagi nanti",
+"Could not send email, try again later"
+],
+"e_poll_has_votes": [
+"Jajak sudah ada yang memilih, tidak bisa diubah",
+"Poll already has votes and cannot be changed"
+],
+"edit_title": [
+"Edit post",
+"Edit post"
+],
+"edit_save": [
+"Simpan perubahan",
+"Save changes"
+],
+"edit_keep": [
+"Berkas lama dipakai",
+"Keeping current file"
+],
+"edit_remove_file": [
+"Hapus berkas lama",
+"Remove current file"
+],
+"n_admin": [
+"Pesan dari Hulhup",
+"Message from Hulhup"
+],
 "email": [
 "Email",
 "Email"

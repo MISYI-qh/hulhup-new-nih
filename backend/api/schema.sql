@@ -464,3 +464,7 @@ INSERT INTO catalog(key, kind, label, quota, tokens, amount, price, pos) VALUES
   ('quota_10', 'quota', 'Tambah 10 kuota', 0, 0, 10, 5000, 3),
   ('token_5', 'token', 'Tambah 5 token ddouq', 0, 0, 5, 3000, 4)
 ON CONFLICT DO NOTHING;
+
+-- Kode OTP lupa kata sandi (dikirim lewat email, 15 menit, maks 5 percobaan)
+CREATE TABLE IF NOT EXISTS pw_reset (user_id BIGINT PRIMARY KEY, code_hash TEXT NOT NULL, expires BIGINT NOT NULL, tries INT NOT NULL DEFAULT 0);
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS edited_at BIGINT;

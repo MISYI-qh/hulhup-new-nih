@@ -699,3 +699,33 @@ test('usia minimal, email, edit post 10 menit, launch paket', async () => {
   await q('update audios set created=$2 where id=$1', [p.id, Date.now() - 11 * 60 * 1000]);
   assert.equal((await call('PATCH', `/audios/${p.id}`, { token: t, body: { text: 'telat' } })).error, 'edit_closed');
 });
+
+test('lupa sandi, edit penuh, notifikasi admin', async () => {
+  const { outbox } = await import('../lib/mail.js');
+  const u = await reg('forgy');
+  assert.equal((await call('POST', '/password/forgot', { body: { id: 'nobody-xx' } })).ok, true);
+  assert.equal(outbox.length, 0);
+  assert.equal((await call('POST', '/password/forgot', { body: { id: 'forgy@mail.test' } })).ok, true);
+  assert.equal(outbox.length, 1);
+  const code = outbox[0].text.match(/: (\d{6})/)[1];
+  assert.equal((await call('POST', '/password/reset', { body: { id: 'forgy', code: '000000' === code ? '111111' : '000000', new: 'baru123' } })).error, 'bad_code');
+  assert.equal((await call('POST', '/password/reset', { body: { id: 'forgy', code, new: 'baru123' } })).ok, true);
+  assert.ok((await call('POST', '/login', { body: { username: 'forgy', password: 'baru123' } })).token);
+  assert.equal((await call('GET', '/me', { token: u })).error, 'unauthorized');
+  // edit penuh
+  const t = (await call('POST', '/login', { body: { username: 'forgy', password: 'baru123' } })).token;
+  const p = await call('POST', '/posts', { token: t, body: { in_rand: true, in_hups: true, text: 'awal', audios: 0 } });
+  assert.ok(p.id);
+  const e1 = await call('PATCH', `/audios/${p.id}`, { token: t, body: { text: 'baru', media: ['https://example.com/a.jpg'], in_rand: false, in_hups: true, poll: { title: 'x?', options: ['a', 'b'], max: 1 } } });
+  assert.equal(e1.ok, true, JSON.stringify(e1));
+  const g = await call("GET", `/posts/${p.id}`, { token: t });
+  assert.equal(g.text, "baru"); assert.ok(g.post.edited > 0);
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: t, body: { in_rand: false, in_hups: false } })).error, 'need_where');
+  // notifikasi admin
+  const adm = await reg('admnx'); const { q } = await import('../lib/db.js'); await q("update users set role='admin' where username='admnx'");
+  assert.equal((await call('POST', '/admin/notify', { token: t, body: { to: 'all', text: 'hi' } })).error, 'forbidden');
+  const n = await call('POST', '/admin/notify', { token: adm, body: { to: ['forgy'], text: 'halo', media: [] } });
+  assert.equal(n.sent, 1);
+  const ns = await call('GET', '/notifications', { token: t });
+  assert.equal(ns.items.find((x) => x.type === 'admin').extra.includes('halo'), true);
+});

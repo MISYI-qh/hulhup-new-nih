@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { GuestCover } from './guest';
 import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast } from './ui';
@@ -63,7 +64,7 @@ function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDe
     {depth > 0 ? <span style={{ width: 2, height: 34, margin: '4px 10px 0 0', background: 'color-mix(in srgb, var(--ink) 12%, transparent)', borderRadius: 1, flex: 'none' }} /> : null}
     <button className="tap" onClick={() => n.push(`/@${c.username}`)} aria-label={c.name}><Avatar url={c.avatar} name={`${c.name}`} size={34} /></button>
     <div style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
-      <div className="row2" style={{ gap: 0, flexWrap: 'wrap' }}><b style={{ fontWeight: 800, fontSize: 14.5 }}>{c.name}</b>{c.verified === true ? <Icon n="verified_rounded" size={14} color={badgeColor(`${c.username}`)} style={{ marginLeft: 3 }} /> : null}
+      <div className="row2" style={{ gap: 0, flexWrap: 'wrap' }}><b style={{ fontWeight: 800, fontSize: 14.5 }}>{c.username}</b>{c.verified === true ? <Icon n="verified_rounded" size={14} color={badgeColor(`${c.username}`)} style={{ marginLeft: 3 }} /> : null}
         {isAuthor ? <span style={{ marginLeft: 6, padding: '2px 7px', borderRadius: 8, background: 'var(--ink)', color: 'var(--bg)', fontSize: 10.5, fontWeight: 800 }}>{s.t('author')}</span> : null}
         <span style={{ marginLeft: 8, color: 'var(--sub)', fontSize: 12 }}>{s.when(Number(c.created))}</span></div>
       {c.pinned ? <div className="row2" style={{ gap: 4, marginTop: 2, color: 'var(--sub)', fontSize: 11.5, fontWeight: 700 }}><Icon n="push_pin_rounded" size={12} />{s.t('pinned')}</div> : null}
@@ -147,7 +148,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
       <OwnerRow a={p} />
       {shown ? <div style={{ paddingTop: 14, userSelect: 'text' }}><MentionText text={shown} hideQuote ptag={p.ptag} style={{ fontSize: 17, lineHeight: 1.55 }} /></div> : null}
       <PostMedia text={shown} media={p.media} />
-      <LockedParts a={p} />
+      <LockedParts a={p} /><GuestCover a={p} text={shown} />
       <PollView a={p} />
       {p.files.length ? <div style={{ paddingTop: 6 }}>{p.bgm ? <BgmBar a={p} /> : <AudioBars a={p} scope={scope.current} />}</div> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap' }}>{p.pinned ? <PinTag /> : null}<UnlockChip a={p} /><ExpiryChip a={p} /></div>
@@ -234,6 +235,17 @@ export function ComposeScreen() {
   const [rand, setRand] = useState('public'), [picked, setPicked] = useState<Record<string, any>>({}); const au = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { au.current?.pause(); }, []);
   const lock = useRef(false);
+  const [editId, setEditId] = useState<number | null>(null), [old, setOld] = useState<A | null>(null), [fileMode, setFileMode] = useState<'keep' | 'remove'>('keep');
+  useEffect(() => {
+    let id = 0; try { id = Number(new URLSearchParams(location.search).get('edit')) || 0; } catch {}
+    if (!id) return; setEditId(id);
+    Api.req('GET', `/posts/${id}`).then((j) => {
+      const p = new A(j.post); setOld(p); setText(String(j.text ?? p.text ?? p.desc ?? '')); setMedia(arr(p.media)); setRand(p.rand || 'public'); setInR(p.inRand); setInH(p.inHups); setPprof(p.pprof); setBgm(p.bgm);
+      if (p.expiresAt > 0) setExp({ custom: true, n: '1', unit: 'day', at: p.expiresAt });
+      if (p.unlockAt > Date.now()) { setSch({ custom: true, n: '1', unit: 'day', at: p.unlockAt }); setLockOff(['text', 'audio', 'media', 'poll'].filter((k) => !arr(p.lock).includes(k))); }
+      const tos = arr(p.to).map((x: any) => (typeof x === 'string' ? x : x.username)); if (tos.length) setPicked(Object.fromEntries(tos.map((u: string) => [u, { username: u, name: u }])));
+    }).catch((e) => toast(s.err(e), { bad: true }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s.me) return <Screen title={s.t('new_post')}>{s.ready ? <NeedLogin /> : <Loader k="form" />}</Screen>;
   const add = async () => { const c = await sheet<Clip>((close) => <RecordSheet close={close as any} />); if (!c) return; au.current?.pause(); setPlaying(false); setClip(c); setMediaOpen(false); };
   const play = () => {
@@ -269,6 +281,17 @@ export function ComposeScreen() {
     if (sm && exp.custom && exp.at != null && exp.at < (sch.at ?? 0) + 60000) { toast(s.t('e_expiry_before_unlock'), { bad: true }); setExpOpen(true); return; }
     if (!inR && !inH) { toast(s.t('e_need_where'), { bad: true }); return; }
     if (audSplit(rand).includes('accounts') && !Object.keys(picked).length) { toast(s.t('e_need_accounts'), { bad: true }); return; }
+    if (editId) {
+      lock.current = true; setBusy(true);
+      try {
+        const rep = !!(clip || pm);
+        const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange } : undefined;
+        const j = await Api.req('PATCH', `/audios/${editId}`, { text: t, media, pprof, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), file: rep ? 'replace' : fileMode === 'remove' ? 'remove' : 'keep', ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), ...(clip ? { bgm } : {}), ...(pl ? { poll: pl } : {}), expires_at: exp.custom && exp.at != null ? exp.at : null, unlock_at: sm ? sch.at : null, ...(sm ? { lock: lockSel } : {}) });
+        if (j.upload) { if (clip) await Api.send(`/posts/${editId}/audio?secs=${clip.secs}`, clip.blob, 'application/octet-stream'); else if (pm) await Api.send(`/posts/${editId}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream'); }
+        store.poke(); toast(s.t('edit_saved')); n.back();
+      } catch (e) { toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
+      return;
+    }
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
@@ -283,10 +306,11 @@ export function ComposeScreen() {
   const slotTaken = !!slot && !slot.open && !plan;
   const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-label={label} title={label} disabled={off || busy} onClick={click}><Icon n={icon} size={22} /></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
-  return <Screen title={s.t('new_post')}><div className="cp">
+  return <Screen title={s.t(editId ? 'edit_title' : 'new_post')}><div className="cp">
     <textarea className="cp-ta" rows={4} value={text} autoFocus placeholder={s.t('cp_ph')} onChange={(e) => onText(e.target.value)} />
     <MentionBar value={text} onPick={onText} />
     {cq ? <QuoteSlot url={cq} onClear={() => setCq(null)} /> : null}
+    {editId && old && (old.files.length > 0 || old.kind === 'image' || old.kind === 'video') && fileMode === 'keep' && !clip && !pm ? <div className="cp-att row2" style={{ gap: 10 }}><Icon n="attach_file_rounded" size={20} /><b style={{ flex: 1, fontSize: 14 }}>{s.t('edit_keep')}</b><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setFileMode('remove')} /></div> : null}
     {clip ? <div className="cp-att"><div className="row2" style={{ gap: 12 }}>
       <button className="tap" aria-label={playing ? 'Jeda' : 'Putar'} onClick={play} style={{ width: 44, height: 44, borderRadius: playing ? 13 : 22, background: playing ? 'var(--brand)' : 'var(--btn)', color: playing ? '#fff' : 'var(--cream)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n={playing ? 'pause_rounded' : 'play_arrow_rounded'} size={24} /></button>
       <div style={{ flex: 1, minWidth: 0 }}><Wave seed={clip.blob.size} height={34} /></div>
@@ -325,5 +349,5 @@ export function ComposeScreen() {
         {setRow(s.t('ai_cmt'), s.t('ai_cmt_d'), <Toggle v={aiC && aiV} on={(v) => aiV && setAiC(v)} />, !aiV)}
       </div> : null}
     </div>
-    <div style={{ height: 22 }} /><PBtn loading={busy} icon="arrow_upward_rounded" onClick={submit}>{s.t('upload')}</PBtn></div></Screen>;
+    <div style={{ height: 22 }} /><PBtn loading={busy} icon={editId ? 'check_rounded' : 'arrow_upward_rounded'} onClick={submit}>{s.t(editId ? 'edit_save' : 'upload')}</PBtn></div></Screen>;
 }
