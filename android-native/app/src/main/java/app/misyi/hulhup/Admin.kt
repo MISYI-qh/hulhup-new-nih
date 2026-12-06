@@ -28,14 +28,14 @@ private val badgeCol = mapOf("purple" to Color(0xFF8B5CF6), "blue" to Blue, "ora
         TopBar(back = true, title = s.t("adm_title"))
         if (s.me?.username != "hulhup") { HText(s.t("adm_only"), 15f, color = sub(), modifier = Modifier.padding(22.dp)); return@Column }
         Row(Modifier.padding(22.dp, 0.dp, 22.dp, 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
-            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t4").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
+            for ((i, tk) in listOf("adm_t0", "adm_t1", "adm_tpin", "adm_t4", "adm_tnotif").withIndex()) Tap(Modifier.weight(1f), .97f, onTap = { tab = i }) {
                 Box(Modifier.fillMaxWidth().height(40.dp).background(if (tab == i) ink() else Color.Transparent, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
                     HText(s.t(tk), 12.5f, FontWeight.ExtraBold, if (tab == i) bgOf() else sub(), maxLines = 1)
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
-            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); else -> PlansAdmin() }
+            when (tab) { 0 -> AdminOverview(); 1 -> { AdminReports(); ContentFinder() }; 2 -> AdminPins(); 3 -> PlansAdmin(); else -> AdminNotify() }
         }
     }
 }
@@ -247,5 +247,32 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
                 chip(s.t("pz_grant"), on = true) { call(JSONObject().put("username", x.optString("username")).put("exempt", false).put("lim", JSONObject.NULL), s.t("pz_ok_grant")) }
             }
         }
+    }
+}
+
+/** Kirim notifikasi dari admin ke semua akun atau akun tertentu: teks dan/atau media (tautan foto/video). */
+@Composable private fun AdminNotify() {
+    val s = Store; val sc = rememberCoroutineScope()
+    var all by remember { mutableStateOf(false) }; var to by remember { mutableStateOf("") }; var text by remember { mutableStateOf("") }; var media by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    Card {
+        HText("Kirim notifikasi", 15f, FontWeight.ExtraBold)
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((v, l) in listOf(false to "Akun tertentu", true to "Semua akun")) Tap(onTap = { all = v }) { Box(Modifier.background(if (all == v) ink() else bgOf(), RoundedCornerShape(20.dp)).padding(14.dp, 8.dp)) { HText(l, 13.5f, FontWeight.ExtraBold, if (all == v) bgOf() else sub()) } }
+        }
+        if (!all) { Spacer(Modifier.height(10.dp)); Field("Username (pisahkan koma)", to, { to = it }, max = 600) }
+        Spacer(Modifier.height(10.dp)); Field("Teks", text, { text = it }, max = 600, lines = 4)
+        Spacer(Modifier.height(10.dp)); Field("Tautan foto/video (satu per baris, opsional)", media, { media = it }, max = 1200, lines = 3)
+        Spacer(Modifier.height(14.dp))
+        PBtn("Kirim", {
+            busy = true
+            sc.launch {
+                try {
+                    val body = JSONObject().put("text", text.trim()).put("media", JSONArray(media.split(Regex("[\\s,]+")).filter { it.startsWith("http") }))
+                    body.put("to", if (all) "all" else JSONArray(to.split(Regex("[ ,@]+")).filter { it.isNotBlank() }))
+                    val j = Api.req("POST", "/admin/notify", body); toast("Terkirim ke ${j.optInt("sent")} akun"); text = ""; media = ""
+                } catch (e: Exception) { toast(s.err(e), true) }
+                busy = false
+            }
+        }, loading = busy)
     }
 }

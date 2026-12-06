@@ -217,6 +217,8 @@ object Strings {
         "e_poll_has_votes" to listOf("Jajak sudah ada yang memilih, tidak bisa diubah", "Poll already has votes and cannot be changed"),
         "edit_save" to listOf("Simpan perubahan", "Save changes"),
         "n_admin" to listOf("Pesan dari Hulhup", "Message from Hulhup"),
+        "adm_tnotif" to listOf("Notif", "Notify"),
+        "edit_keep" to listOf("Berkas lama dipakai", "Keeping current file"),
         "edited" to listOf("diedit", "edited"),
         "email" to listOf("Email", "Email"),
         "e_bad_email" to listOf("Alamat email tidak valid", "Invalid email address"),

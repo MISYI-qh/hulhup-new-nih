@@ -240,7 +240,7 @@ val kBuild get() = BuildConfig.BUILD
             androidx.compose.material3.Text(t, Modifier.padding(top = if (a.pprof) 12.dp else 0.dp), fontSize = 15.sp, lineHeight = 21.sp, maxLines = 6, overflow = TextOverflow.Ellipsis, color = ink(), fontFamily = Outfit)
         }
         if (qr != null) QuoteCard(qr.id)
-        MediaStrip(postMedia(d, a.media))
+        MediaStrip(postMedia(d, a.media)); GuestCover(a, d)
         Spacer(Modifier.height(if (a.pprof || d.isNotEmpty()) 14.dp else 4.dp))
         if (s.me == null) Unit else if (a.kind != "audio") PostMediaFile(a) else if (a.url.isNotEmpty()) {
             val on = s.playing == a.id

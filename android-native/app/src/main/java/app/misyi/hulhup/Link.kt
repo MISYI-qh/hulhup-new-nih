@@ -559,3 +559,17 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
         }
     }
 }
+
+/** Tamu: media, tautan, audio, voting, dan bagian terkunci ditutup; hanya teks yang terbaca. Ketuk membawa ke masuk/daftar. */
+@Composable fun GuestCover(a: A, text: String) {
+    if (Store.me != null) return
+    val has = a.media.isNotEmpty() || a.files.isNotEmpty() || a.url.isNotEmpty() || a.poll != null || a.hidden.isNotEmpty() || a.kind == "image" || a.kind == "video" || Regex("https?://|www\\.", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    if (!has) return
+    Tap(Modifier.padding(top = 10.dp, end = 8.dp), .98f, onTap = { go("/login") }) {
+        Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .18f), RoundedCornerShape(20.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(ink().copy(alpha = .08f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(22.dp), tint = ink()) }
+            Spacer(Modifier.width(12.dp))
+            Column { HText(Store.t("guest_title"), 14.5f, FontWeight.ExtraBold); HText(Store.t("guest_sub"), 13f, color = sub()) }
+        }
+    }
+}

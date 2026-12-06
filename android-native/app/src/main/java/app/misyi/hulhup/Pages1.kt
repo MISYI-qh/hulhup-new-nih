@@ -153,6 +153,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                 Field(s.t("username"), user, { user = it }, max = 20)
                 Spacer(Modifier.height(16.dp))
                 Field(s.t("password"), pw, { pw = it }, secret = true)
+                if (reg) HText(s.t("pw_not_email"), 12.5f, FontWeight.ExtraBold, Heart, modifier = Modifier.padding(top = 6.dp))
                 if (reg) { Spacer(Modifier.height(16.dp)); Field(s.t("email"), email, { email = it }, max = 120); Spacer(Modifier.height(16.dp)); BirthField(s.t("age"), age) { age = it } }
             }
             Spacer(Modifier.height(28.dp))
@@ -176,24 +177,50 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
 // ───────── lupa kata sandi ─────────
 @Composable fun RecoverPage() {
     val s = Store; val sc = rememberCoroutineScope()
+    var mode by remember { mutableIntStateOf(0) }; var step by remember { mutableIntStateOf(0) }
     var user by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("recover_title"))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 8.dp, 24.dp, 40.dp)) {
-            HText(s.t("recover_hint"), 15f, color = sub(), lh = 21.7f)
-            Spacer(Modifier.height(20.dp)); Field(s.t("username"), user, { user = it }, max = 20)
-            Spacer(Modifier.height(16.dp)); Field(s.t("recovery_code"), code, { code = it }, max = 14)
-            Spacer(Modifier.height(16.dp)); Field(s.t("new_password"), pw, { pw = it }, secret = true)
-            Spacer(Modifier.height(28.dp))
-            PBtn(s.t("recover_do"), {
-                busy = true
-                sc.launch {
-                    try {
-                        val j = Api.req("POST", "/recover", JSONObject().put("username", user).put("code", code).put("password", pw))
-                        showRecoveryCode(j.optString("recovery"), fresh = true); Nav.back(); toast(s.t("recover_ok"))
-                    } catch (e: Exception) { toast(s.err(e), true); busy = false }
+            Seg(listOf(0 to "Email", 1 to s.t("recovery_code")), mode) { mode = it }
+            Spacer(Modifier.height(16.dp))
+            if (mode == 0) {
+                Field(s.t("forgot_id"), user, { user = it }, max = 120)
+                if (step == 1) {
+                    Spacer(Modifier.height(16.dp)); Field(s.t("forgot_code"), code, { code = it }, max = 6)
+                    Spacer(Modifier.height(16.dp)); Field(s.t("forgot_new"), pw, { pw = it }, secret = true)
+                    HText(s.t("pw_not_email"), 12.5f, FontWeight.ExtraBold, Heart, modifier = Modifier.padding(top = 6.dp))
                 }
-            }, loading = busy)
+                Spacer(Modifier.height(24.dp))
+                if (step == 0) PBtn(s.t("forgot_send"), {
+                    busy = true
+                    sc.launch { try { Api.req("POST", "/password/forgot", JSONObject().put("id", user)); toast(s.t("forgot_sent")); step = 1 } catch (e: Exception) { toast(s.err(e), true) }; busy = false }
+                }, loading = busy) else {
+                    PBtn(s.t("forgot_reset"), {
+                        busy = true
+                        sc.launch { try { Api.req("POST", "/password/reset", JSONObject().put("id", user).put("code", code).put("new", pw)); toast(s.t("forgot_done")); Nav.back() } catch (e: Exception) { toast(s.err(e), true); busy = false } }
+                    }, loading = busy)
+                    Spacer(Modifier.height(10.dp))
+                    PBtn(s.t("forgot_send"), {
+                        sc.launch { try { Api.req("POST", "/password/forgot", JSONObject().put("id", user)); toast(s.t("forgot_sent")) } catch (e: Exception) { toast(s.err(e), true) } }
+                    }, ghost = true)
+                }
+            } else {
+                HText(s.t("recover_hint"), 15f, color = sub(), lh = 21.7f)
+                Spacer(Modifier.height(20.dp)); Field(s.t("username"), user, { user = it }, max = 20)
+                Spacer(Modifier.height(16.dp)); Field(s.t("recovery_code"), code, { code = it }, max = 14)
+                Spacer(Modifier.height(16.dp)); Field(s.t("new_password"), pw, { pw = it }, secret = true)
+                Spacer(Modifier.height(28.dp))
+                PBtn(s.t("recover_do"), {
+                    busy = true
+                    sc.launch {
+                        try {
+                            val j = Api.req("POST", "/recover", JSONObject().put("username", user).put("code", code).put("password", pw))
+                            showRecoveryCode(j.optString("recovery"), fresh = true); Nav.back(); toast(s.t("recover_ok"))
+                        } catch (e: Exception) { toast(s.err(e), true); busy = false }
+                    }
+                }, loading = busy)
+            }
         }
     }
 }

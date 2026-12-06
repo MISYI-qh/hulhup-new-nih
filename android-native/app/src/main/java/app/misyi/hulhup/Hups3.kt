@@ -162,7 +162,7 @@ import org.json.JSONObject
                             val qr = quoteRef(text)
                             if (qr != null) QuoteCard(qr.id)
                             MediaStrip(postMedia(text, p.media))
-                            LockedParts(p)
+                            LockedParts(p); GuestCover(p, text)
                             PollView(p)
                             if (p.files.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { if (p.bgm) BgmBar(p) else AudioBars(p, owner) }
                             if (p.pinned || p.expiresAt > 0 || p.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (p.pinned) PinTag(); UnlockChip(p); ExpiryChip(p) }
@@ -267,7 +267,7 @@ import org.json.JSONObject
 }
 
 // ---------- tulis post ----------
-@Composable fun ComposePage(quote0: String? = null) {
+@Composable fun ComposePage(quote0: String? = null, editId: Int? = null) {
     val s = Store; val sc = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var clip by remember { mutableStateOf<AudioClip?>(null) }
@@ -286,6 +286,17 @@ import org.json.JSONObject
     var mediaOpen by remember { mutableStateOf(false) }; var linkOpen by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
     var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; val lockOff = remember { mutableStateListOf<String>() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { Store.stop() } }
+    var old by remember { mutableStateOf<A?>(null) }; var fileRemoved by remember { mutableStateOf(false) }
+    LaunchedEffect(editId) {
+        if (editId == null) return@LaunchedEffect
+        try {
+            val j = Api.req("GET", "/posts/$editId"); val p = A(j.getJSONObject("post")); old = p
+            text = j.optString("text").ifEmpty { p.text ?: p.desc }; media.clear(); media.addAll(p.media); rand = p.rand; inR = p.inRand; inH = p.inHups; pprof = p.pprof; bgm = p.bgm
+            if (p.expiresAt > 0) { exp.custom = true; exp.at = p.expiresAt }
+            if (p.unlockAt > System.currentTimeMillis()) { sch.custom = true; sch.at = p.unlockAt; lockOff.clear(); lockOff.addAll(listOf("text", "audio", "media", "poll").filter { it !in p.lock }) }
+            if (p.to.isNotEmpty()) picked = p.to.associateWith { JSONObject().put("username", it).put("name", it) }
+        } catch (e: Exception) { toast(s.err(e), true) }
+    }
 
     suspend fun add() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c; playing = false; mediaOpen = false }
     suspend fun play() {
@@ -313,6 +324,26 @@ import org.json.JSONObject
         if (sch.custom && exp.custom && exp.at <= sch.at + 60000) { toast(s.t("e_expiry_before_unlock"), true); expOpen = true; return }
         if (!inR && !inH) { toast(s.t("e_need_where"), true); return }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
+        if (editId != null) {
+            busy = true
+            try {
+                val rep = c != null || mc != null
+                val b = JSONObject().put("text", t).put("media", JSONArray(media.toList())).put("pprof", pprof).put("rand", JSONArray(audSplit(rand))).put("in_rand", inR).put("in_hups", inH).put("to", JSONArray(picked.keys.toList()))
+                b.put("file", if (rep) "replace" else if (fileRemoved) "remove" else "keep")
+                if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) }
+                if (c != null) b.put("bgm", bgm)
+                if (pd != null) b.put("poll", pd.json())
+                b.put("expires_at", if (exp.custom && exp.at > 0) exp.at else JSONObject.NULL)
+                if (sch.custom && sch.at > 0) { b.put("unlock_at", sch.at); b.put("lock", JSONArray(lockSel)) } else b.put("unlock_at", JSONObject.NULL)
+                val j = Api.req("PATCH", "/audios/$editId", b)
+                if (j.optBoolean("upload")) {
+                    if (c != null) Api.multi("/posts/$editId/audio", c.bytes, mapOf("secs" to "${c.secs}"))
+                    if (mc != null) Api.multi("/posts/$editId/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
+                }
+                Store.poke(); Nav.back(); toast(s.t("edit_saved"))
+            } catch (e: Exception) { toast(s.err(e), true); busy = false }
+            return
+        }
         busy = true
         var id: Int? = null
         try {
@@ -356,7 +387,7 @@ import org.json.JSONObject
             Box(Modifier.size(46.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = if (on) bgOf() else ink()) }
         }
     Column(Modifier.fillMaxSize().imePadding()) {
-        TopBar(back = true, title = s.t("new_post"))
+        TopBar(back = true, title = s.t(if (editId != null) "edit_post" else "new_post"))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 if (text.isEmpty()) HText(s.t("cp_ph"), 19f, color = ink().copy(alpha = .35f))
@@ -364,6 +395,12 @@ import org.json.JSONObject
             }
             quote?.let { q -> QuoteSlot(q) { quote = null } }
             MentionBar(text) { text = it }
+            val o0 = old
+            if (editId != null && o0 != null && (o0.files.isNotEmpty() || o0.kind == "image" || o0.kind == "video") && !fileRemoved && clip == null && mclip == null)
+                Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AttachFile, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("edit_keep"), 14f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Tap(onTap = { fileRemoved = true }) { Icon(Icons.Rounded.Close, null, Modifier.size(22.dp), tint = sub()) }
+                }
             if (clip != null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(6.dp)) {
                 Column {
                     AudioSlot(clip, playing, { sc.launch { play() } }, if (busy) null else ({ sc.launch { add() } })) { Store.stop(); clip = null; playing = false; bgm = false }
@@ -414,7 +451,7 @@ import org.json.JSONObject
                 Row2(s.t("ai_cmt"), aiC && aiV, if (aiV) ({ aiC = it }) else null, s.t("ai_cmt_d"))
             }
             Spacer(Modifier.height(18.dp))
-            PBtn(s.t("upload"), { sc.launch { send() } }, loading = busy, icon = Icons.Rounded.ArrowUpward)
+            PBtn(s.t(if (editId != null) "edit_save" else "upload"), { sc.launch { send() } }, loading = busy, icon = if (editId != null) Icons.Rounded.Check else Icons.Rounded.ArrowUpward)
         }
     }
 }

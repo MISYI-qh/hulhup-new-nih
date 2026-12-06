@@ -177,15 +177,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
         }
     }
     when (r) {
-        "edit" -> {
-            val nt = sheet<String> { fin -> var v by remember { mutableStateOf(a.text ?: a.desc) }; Column {
-                HText(s.t("edit_post"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
-                Field(s.t("edit_post"), v, { v = it }, lines = 5)
-                HText(s.t("edit_note"), 12.5f, color = sub(), modifier = Modifier.padding(top = 8.dp, bottom = 12.dp))
-                PBtn(s.t("save"), { fin(v) })
-            } } ?: return
-            try { Api.req("PATCH", "/audios/${a.id}", JSONObject().put("text", nt)); a.text = nt; a.desc = nt.take(300); toast(s.t("edit_saved")); s.poke() } catch (e: Exception) { toast(s.err(e), true) }
-        }
+        "edit" -> go("/new?edit=${a.id}")
         "share" -> sharePost(a)
         "quote" -> go("/new?quote=" + java.net.URLEncoder.encode(postLink(a.id), "UTF-8"))
         "delete" -> {
@@ -214,7 +206,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             val qr = quoteRef(text)
             if (qr != null) QuoteCard(qr.id)
             MediaStrip(postMedia(text, a.media))
-            LockedParts(a)
+            LockedParts(a); GuestCover(a, text)
             PollView(a)
             if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a) else AudioBars(a, scope) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }

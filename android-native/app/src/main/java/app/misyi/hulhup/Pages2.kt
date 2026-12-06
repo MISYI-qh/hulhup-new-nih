@@ -683,6 +683,7 @@ private fun Modifier.androidx_focus(f: androidx.compose.ui.focus.FocusRequester)
                     Column(Modifier.weight(1f)) {
                         val t = buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(n.optString("name")) }; append("  ${s.notifText(k, n.str("extra"))}") }
                         androidx.compose.material3.Text(t, fontSize = 15.sp, lineHeight = 21.sp, color = ink(), fontFamily = Outfit)
+                        if (k == "admin") { val md = try { org.json.JSONObject(n.str("extra")).optJSONArray("media") } catch (_: Exception) { null }; if (md != null && md.length() > 0) Box(Modifier.padding(top = 8.dp)) { MediaStrip((0 until md.length()).map { md.optString(it) }) } }
                         Spacer(Modifier.height(2.dp)); HText(whenT, 12f, color = sub())
                     }
                 }
