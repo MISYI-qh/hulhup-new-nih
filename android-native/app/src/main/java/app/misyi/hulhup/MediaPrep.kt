@@ -68,6 +68,8 @@ object MediaPrep {
 
     /** Null bila gagal; error "too_big" dilempar lewat ApiErr bila hasil tetap terlalu besar. */
     suspend fun video(ctx: Context, uri: Uri, maxSecs: Int = 10): MediaClip? {
+        val sz = try { ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L } catch (_: Throwable) { 0L }
+        if (sz > 15L * 1024 * 1024) throw ApiErr("video_big_input")
         val capMs = maxSecs.coerceIn(1, 45) * 1000L
         var durMs = 0L; var w = 0; var h = 0
         try {

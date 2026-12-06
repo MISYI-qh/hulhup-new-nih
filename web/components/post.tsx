@@ -128,7 +128,8 @@ export const bgmUrl = (a: A) => a.files[Math.min(a.files.length - 1, Math.max(0,
 /** Foto/video post (upload langsung): berkas diambil dengan sesi login, lalu tampil PERSIS seperti media dari URL (ImageEmbed / VideoEmbed). */
 export function MediaView({ a }: { a: A }) {
   const [src, setSrc] = useState<string | null>(null); const [err, setErr] = useState(false);
-  useEffect(() => { let u = ''; let live = true; Api.bytes(a.files[0]?.url ?? a.url).then((b) => { if (!live) return; if (b) { u = URL.createObjectURL(b); setSrc(u); } else setErr(true); }).catch(() => live && setErr(true)); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [a.id]);
+  useEffect(() => { if (a.gone) return; let u = ''; let live = true; Api.bytes(a.files[0]?.url ?? a.url).then((b) => { if (!live) return; if (b) { u = URL.createObjectURL(b); setSrc(u); } else setErr(true); }).catch(() => live && setErr(true)); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [a.id]);
+  if (a.gone) return <div className="embed" style={{ display: 'grid', placeItems: 'center', minHeight: 90, marginRight: 8, padding: 14, textAlign: 'center', color: 'var(--sub)', fontWeight: 600, fontSize: 14 }}>{store.t('video_gone')}</div>;
   if (err) return <div className="embed" style={{ display: 'grid', placeItems: 'center', height: 120, marginRight: 8, color: 'var(--sub)' }}><Icon n="broken_image_outlined" size={28} /></div>;
   if (!src) return <div className="embed" style={{ marginRight: 8, aspectRatio: '4/3', background: 'var(--soft)' }} />;
   return <div>{a.kind === 'video' ? <VideoEmbed url={src} /> : <ImageEmbed src={src} orig="" />}

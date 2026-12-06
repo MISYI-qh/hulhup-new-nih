@@ -472,3 +472,6 @@ ALTER TABLE audios ADD COLUMN IF NOT EXISTS edited_at BIGINT;
 -- kuota foto 3 per minggu (dihitung dari unggahan, menghapus post tidak mengembalikan jatah)
 CREATE TABLE IF NOT EXISTS photo_log (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, post_id BIGINT, at BIGINT NOT NULL);
 CREATE INDEX IF NOT EXISTS photo_log_user ON photo_log(user_id, at);
+
+-- video terlama dihapus otomatis bila lebih dari 60; post tetap ada dengan keterangan
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS file_gone BOOLEAN NOT NULL DEFAULT FALSE;

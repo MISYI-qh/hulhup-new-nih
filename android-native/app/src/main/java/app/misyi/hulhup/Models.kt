@@ -20,7 +20,7 @@ class U(j: JSONObject) {
 
 /** Post/audio (padanan class A di core.dart). Disimpan sebagai JSON supaya bisa disimpan offline apa adanya. */
 class A(val j: JSONObject) {
-    val id = j.int("id"); val secs = j.int("secs"); val created = (j.optLong("created", 0L)); val edited = j.optLong("edited", 0L); var desc = j.str("desc"); val url = j.str("url")
+    val id = j.int("id"); val secs = j.int("secs"); val created = (j.optLong("created", 0L)); val edited = j.optLong("edited", 0L); val gone = j.optBoolean("gone", false); var desc = j.str("desc"); val url = j.str("url")
     val vis = j.str("vis", "public"); val rand = j.str("rand", "public"); val owner = j.str("owner"); val ownerName = j.str("owner_name")
     val ownerAvatar = j.strN("owner_avatar"); val ownerVerified = j.bool("owner_verified")
     val popup = j.bool("popup"); val pprof = if (j.has("pprof")) j.optBoolean("pprof") != false else true

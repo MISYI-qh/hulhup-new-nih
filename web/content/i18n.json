@@ -2462,5 +2462,13 @@
 "e_photo_limit": [
 "Jatah foto minggu ini habis (3 per minggu). Reset hari Minggu.",
 "No photos left this week (3 per week). Resets on Sunday."
+],
+"video_gone": [
+"Video ini telah dihapus otomatis",
+"This video was removed automatically"
+],
+"e_video_big_input": [
+"Video terlalu besar, maksimal 15 MB.",
+"Video is too big, 15 MB at most."
 ]
 }

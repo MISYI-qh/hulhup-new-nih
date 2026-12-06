@@ -682,3 +682,20 @@ test('lupa sandi, edit penuh, notifikasi admin', async () => {
   const ns = await call('GET', '/notifications', { token: t });
   assert.equal(ns.items.find((x) => x.type === 'admin').extra.includes('halo'), true);
 });
+
+test('video terlama otomatis dihapus bila lebih dari 30', async () => {
+  const { q, one } = await import('../lib/db.js');
+  const u = await reg('vidpr');
+  const uid = (await one('select id from users where username=$1', ['vidpr'])).id;
+  for (let i = 0; i < 61; i++) await q(`insert into audios(owner, descr, secs, store, blob_key, mime, kind, created, in_rand) values ($1,'',5,'mongo',$2,'video/mp4','video',$3,true)`, [uid, 'k' + i, 1000 + i]);
+  await q('update media_slot set started=0, owner=null, post=null where id=1');
+  const p = await call('POST', '/posts', { token: u, body: { in_rand: true, in_hups: true, text: '', audios: 1, media_kind: 'video', media_secs: 5 } });
+  assert.ok(p.id);
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(20)]);
+  await call('POST', `/posts/${p.id}/audio?secs=5`, { token: u, raw: mp4 });
+  const gone = await one(`select count(*)::int n from audios where file_gone`);
+  const live = await one(`select count(*)::int n from audios where kind='video' and blob_key is not null`);
+  assert.ok(live.n <= 30, 'live ' + live.n); assert.ok(gone.n >= 1);
+  const first = await call('GET', `/posts/${(await one(`select id from audios where blob_key is null and file_gone limit 1`)).id}`, { token: u });
+  assert.equal(first.post.gone, true); assert.equal(first.post.files.length, 0);
+});

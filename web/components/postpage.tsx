@@ -264,7 +264,7 @@ export function ComposeScreen() {
       // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
       const blob = kind === 'image' ? new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]) : new Blob([packMeta(await mp4Meta(f), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
       setPm({ kind, blob, secs: r.secs, url }); setMediaOpen(false); }
-    catch (e: any) { toast(e?.message === 'too_big' ? s.t('mp_big') : s.t('mp_fail'), { bad: true }); }
+    catch (e: any) { toast(e?.message === 'too_big' ? s.t('mp_big') : e?.message === 'video_big_input' ? s.t('e_video_big_input') : s.t('mp_fail'), { bad: true }); }
     setPrep(false);
   };
   const lockParts = [text.trim() || cq ? 'text' : '', clip ? 'audio' : '', pm || media.length ? 'media' : '', poll ? 'poll' : ''].filter(Boolean);

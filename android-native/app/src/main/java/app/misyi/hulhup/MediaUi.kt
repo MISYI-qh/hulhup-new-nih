@@ -73,6 +73,7 @@ import org.json.JSONObject
 
 /** Gambar/video sebuah post (kind image|video): berkas diambil dengan sesi login, lalu tampil PERSIS seperti media dari URL. */
 @Composable fun PostMediaFile(a: A) {
+    if (a.gone) { Box(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(18.dp), contentAlignment = Alignment.Center) { HText(Store.t("video_gone"), 14f, FontWeight.SemiBold, color = sub()) }; return }
     val url = a.files.firstOrNull()?.optString("url") ?: return
     var file by remember(a.id) { mutableStateOf<String?>(null) }
     var failed by remember(a.id) { mutableStateOf(false) }

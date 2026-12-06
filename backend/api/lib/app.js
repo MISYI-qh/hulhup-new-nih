@@ -4,7 +4,7 @@ import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
 import { sendMail } from './mail.js';
 import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
-import { storeFor, putAudio, putMedia, getAudio, delAudio } from './blobs.js';
+import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
 import { randomInt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
@@ -15,7 +15,7 @@ import { verifyGoogle } from './google.js';
 import * as PL from './quota.js';
 import { runSelfTest } from './deks/selftest.js';
 
-const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
+const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
 const MAX_IMG = 3 * 1024 * 1024, MAX_AUDIO = 1024 * 1024; // semua audio maks 1 MB; foto profil maks 3 MB
 const MAX_PACK = 4 * 1024 * 1024 + 200 * 1024; // paket foto profil + berkas asli untuk Deks (batas badan Vercel 4,5 MB)
 
@@ -171,7 +171,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
+const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -186,10 +186,11 @@ function avx(a, reveal) {
   const na = a.n_audio ?? 1;
   const lk = reveal ? [] : lockedOf(a), isMedia = a.kind === 'image' || a.kind === 'video';
   const hideFiles = lk.includes(isMedia ? 'media' : 'audio'), hideText = lk.includes('text'), hideMedia = lk.includes('media');
-  const files = hideFiles ? [] : Array.from({ length: na }, (_, i) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0 }));
+  const gone = a.file_gone === true;
+  const files = hideFiles || gone ? [] : Array.from({ length: na }, (_, i) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0 }));
   return {
     unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
-    id: Number(a.id), kind: a.kind || 'audio', ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
+    id: Number(a.id), gone, kind: a.kind || 'audio', ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
     created: Number(a.created), edited: a.edited_at ? Number(a.edited_at) : 0, likes: a.likes, plays: a.plays || 0, views: a.views || 0, liked: a.liked, owner: a.ou, owner_name: a.oname,
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
@@ -1330,6 +1331,14 @@ async function slotInfo() {
   const started = Number(r?.started || 0), open = !started || now() - started >= MEDIA_WINDOW;
   return { open, reset_at: open ? 0 : started + MEDIA_WINDOW, holder: open ? null : r.username ?? null };
 }
+/** Simpan paling banyak MAX_VIDEOS video: yang terlama dihapus berkasnya, post tetap ada dengan keterangan. */
+async function pruneVideos() {
+  const old = await many(`select id, store, blob_key from audios where kind='video' and blob_key is not null order by created desc, id desc offset $1 limit 200`, [MAX_VIDEOS]);
+  for (const o of old) {
+    await q(`update audios set file_gone=true, store=null, blob_key=null, mime=null where id=$1`, [o.id]);
+    await delAudio(o.store, o.blob_key).catch(() => {});
+  }
+}
 route('GET', /^\/media-slot$/, async (c) => ({ ...(await slotInfo()), max_video_secs: PL.MAX_VIDEO_SECS, photo: c.me ? await PL.photoState(c.me.id) : null }));
 
 /** Voting: 2–200 pilihan, tema opsional, batas pilihan per orang, hasil terlihat sebelum memilih atau tidak. */
@@ -1497,7 +1506,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const have = (a.store ? 1 : 0) + Number((await one('select count(*)::int n from post_audios where post_id=$1', [a.id])).n);
   if (have >= a.n_audio) throw new ApiErr('bad_request');
   const kind = a.kind === 'image' || a.kind === 'video' ? a.kind : null;
-  const cap = kind ? MAX_MEDIA : MAX_AUDIO;
+  const cap = kind === 'image' ? MAX_PHOTO : kind === 'video' ? MAX_MEDIA : MAX_AUDIO;
   const raw = await readBody(c.req, (kind ? MAX_PACK : cap) + 1024);
   const { meta, img } = kind ? unpack(raw) : { meta: null, img: raw };
   const body = img;
@@ -1505,13 +1514,14 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
   const secs = Math.min(kind === 'video' ? PL.MAX_VIDEO_SECS : 15, Math.max(1, parseInt(c.query.secs, 10) || (kind === 'video' ? 10 : 15)));
-  const { store, key } = kind ? await putMedia(body, mime, storeFor(secs)) : { store: storeFor(secs), key: await putAudio(storeFor(secs), body, mime) };
+  const store = storeFor(secs), key = await putAudio(store, body, mime);
   const dk = have === 0 ? (kind === 'image' ? deksImage(meta || body, meta ? body : null) : kind === 'video' ? deksVideo(body, meta) : deksAudio(body)) : null; if (dk) logDeks(`u${u.id} post-audio`, dk);
   try {
     if (have === 0) await q('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, ai=$6, ai_kind=$7, deks=$8 where id=$1', [a.id, store, key, mime, secs, dk?.ai ?? false, dk?.kind ?? null, dk ? brief(dk) : null]);
     else await q('insert into post_audios(post_id, idx, store, blob_key, mime, secs) values ($1,$2,$3,$4,$5,$6)', [a.id, have, store, key, mime, secs]);
     if (have + 1 >= a.n_audio && !a.sched_at) await q('update audios set pending=false where id=$1', [a.id]);
   } catch (e) { await delAudio(store, key); throw e; }
+  if (kind === 'video') await pruneVideos().catch((e) => console.error('prune_fail', e.message));
   if (have + 1 >= a.n_audio && !a.sched_at && a.unlock_done !== false) { await mentionNotify(a.id, u.id); await PH.later(PH.watchPost(Number(a.id))); }
   return { ok: true, done: have + 1 >= a.n_audio };
 });

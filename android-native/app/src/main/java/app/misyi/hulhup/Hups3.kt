@@ -371,7 +371,7 @@ import org.json.JSONObject
             val cm0 = if (kind == "image") MediaPrep.image(Store.app, u) else MediaPrep.video(Store.app, u, 20)
             val cm = if (cm0 != null && kind == "video") MediaClip(cm0.kind, cm0.bytes, cm0.ext, cm0.secs, cm0.bmp, mp4Meta(Store.app, u)) else cm0
             if (cm == null) toast(s.t("media_fail"), true) else { Store.stop(); clip = null; playing = false; bgm = false; mclip = cm; mediaOpen = false }
-        } catch (e: ApiErr) { toast(if (e.code == "media_big") s.t("media_big") else s.err(e), true) }
+        } catch (e: ApiErr) { toast(if (e.code == "media_big") s.t("media_big") else if (e.code == "video_big_input") s.t("e_video_big_input") else s.err(e), true) }
         prep = false
     }
     @Composable fun Row2(label: String, v: Boolean, on: ((Boolean) -> Unit)?, note: String? = null) {

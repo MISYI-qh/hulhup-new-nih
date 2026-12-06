@@ -4,14 +4,18 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> 
   const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  let q = 0.72, b: Blob | null = null;
-  for (let i = 0; i < 5; i++) { b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', q)); if (b && b.size <= 500 * 1024) break; q -= 0.1; }
+  // WebP bila didukung (lebih kecil di kualitas sama), jika tidak JPEG. Hasil dijaga jauh di bawah batas 1 MB.
+  const test = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.8)); const mime = test && test.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+  let q = 0.8, b: Blob | null = null;
+  for (let i = 0; i < 6; i++) { b = await new Promise<Blob | null>((r) => c.toBlob(r, mime, q)); if (b && b.size <= 400 * 1024) break; q -= 0.1; }
+  if (b && b.size > 1024 * 1024) throw new Error('too_big');
   if (!b) throw new Error('bad_file');
   return { blob: b, secs: 1 };
 }
 
 /** Video: ambil maks 20 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */
 export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 20): Promise<{ blob: Blob; secs: number }> {
+  if (f.size > 15 * 1024 * 1024) throw new Error('video_big_input');
   const url = URL.createObjectURL(f);
   try {
     const v = document.createElement('video'); v.src = url; v.playsInline = true; v.muted = false; v.preload = 'auto';
