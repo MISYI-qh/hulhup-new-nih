@@ -4,7 +4,7 @@ import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
 import { sendMail } from './mail.js';
 import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
-import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
+import { storeFor, putAudio, putMedia, getAudio, delAudio } from './blobs.js';
 import { randomInt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
@@ -1505,7 +1505,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
   const secs = Math.min(kind === 'video' ? PL.MAX_VIDEO_SECS : 15, Math.max(1, parseInt(c.query.secs, 10) || (kind === 'video' ? 10 : 15)));
-  const store = storeFor(secs), key = await putAudio(store, body, mime);
+  const { store, key } = kind ? await putMedia(body, mime, storeFor(secs)) : { store: storeFor(secs), key: await putAudio(storeFor(secs), body, mime) };
   const dk = have === 0 ? (kind === 'image' ? deksImage(meta || body, meta ? body : null) : kind === 'video' ? deksVideo(body, meta) : deksAudio(body)) : null; if (dk) logDeks(`u${u.id} post-audio`, dk);
   try {
     if (have === 0) await q('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, ai=$6, ai_kind=$7, deks=$8 where id=$1', [a.id, store, key, mime, secs, dk?.ai ?? false, dk?.kind ?? null, dk ? brief(dk) : null]);
