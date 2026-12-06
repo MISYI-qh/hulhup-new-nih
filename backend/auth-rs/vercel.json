@@ -1,0 +1,4 @@
+{
+  "regions": ["sin1"],
+  "rewrites": [{ "source": "/v1/login", "destination": "/api/auth" }]
+}
