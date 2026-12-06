@@ -333,7 +333,27 @@ route('POST', /^\/register$/, async (c) => {
   return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today), recovery: code };
 });
 
+// Login lewat layanan Rust (AUTH_RS_URL). Hanya jika layanan mati/error, jatuh ke jalur Node di bawah.
+async function rustLogin(c) {
+  const url = process.env.AUTH_RS_URL, secret = process.env.AUTH_RS_SECRET;
+  if (!url || !secret) return null;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-auth-secret': secret }, signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({ username: String(c.body.username ?? ''), password: String(c.body.password ?? ''), ip: c.ip, device: deviceOf(c.req) }) });
+    if (r.status >= 500 || r.status === 401 && (await r.clone().json().catch(() => ({}))).error === 'unauthorized') return null;
+    const j = await r.json().catch(() => null);
+    if (!j) return null;
+    if (!r.ok) throw new ApiErr(j.error || 'server_error', r.status);
+    return j;
+  } catch (e) { if (e instanceof ApiErr) throw e; console.error('auth_rs_fail', e.message); return null; }
+}
+
 route('POST', /^\/login$/, async (c) => {
+  const viaRust = await rustLogin(c);
+  if (viaRust) {
+    const ru = await one('select * from users where id=$1', [viaRust.user_id]);
+    if (ru) return { token: viaRust.token, user: await uv(ru, ru, c.today) };
+  }
   const username = String(c.body.username ?? '').trim().toLowerCase();
   await hit(`login:${c.ip}`, 20, 600);
   await hit(`loginu:${username}`, 8, 600);
