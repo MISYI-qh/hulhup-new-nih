@@ -352,8 +352,8 @@ route('POST', /^\/password\/forgot$/, async (c) => {
   const u = await one('select id, coalesce(nullif(email, \'\'), (select email from google_accounts g where g.user_id=users.id limit 1)) as email, name from users where status=\'active\' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [id]);
   if (u && u.email && okEmail(u.email)) {
     const code = String(randomInt(0, 1000000)).padStart(6, '0');
-    await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 15 * 60 * 1000]);
-    try { await sendMail({ to: u.email, subject: `Kode pemulihan Hulhup: ${code}`, text: `Halo ${u.name},\n\nKode untuk mengatur ulang kata sandi Hulhup kamu: ${code}\nBerlaku 15 menit. Jika bukan kamu yang meminta, abaikan email ini.\n\nPENTING: kata sandi Hulhup bukan kata sandi email kamu.` }); }
+    await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 10 * 60 * 1000]);
+    try { await sendMail({ to: u.email, subject: `Kode pemulihan Hulhup: ${code}`, text: `Halo ${u.name},\n\nKode untuk mengatur ulang kata sandi Hulhup kamu: ${code}\nBerlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.\n\nPENTING: kata sandi Hulhup bukan kata sandi email kamu.` }); }
     catch (e) { console.error('mail_fail', e.message); throw new ApiErr('mail_failed', 502); }
   }
   return { ok: true }; // selalu ok agar akun tidak bisa ditebak
