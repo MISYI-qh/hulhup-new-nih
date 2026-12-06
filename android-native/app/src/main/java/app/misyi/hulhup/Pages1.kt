@@ -512,6 +512,6 @@ suspend fun newRecovery() {
     ).map { (d, c) -> androidx.compose.ui.graphics.vector.PathParser().parsePathString(d).toPath() to c } }
     androidx.compose.foundation.Canvas(Modifier.size(size)) {
         val k = this.size.width / 48f
-        androidx.compose.ui.graphics.drawscope.scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) { for ((p, c) in parts) drawPath(p, c) }
+        androidx.compose.ui.graphics.drawscope.withTransform({ scale(k, k, pivot = androidx.compose.ui.geometry.Offset.Zero) }) { for ((p, c) in parts) drawPath(p, c) }
     }
 }
