@@ -99,7 +99,7 @@
    ],
    [
     "Saya lupa kata sandi.",
-    "Di halaman masuk pilih Lupa kata sandi, lalu masukkan nama pengguna dan kode pemulihan yang diberikan saat mendaftar. Kode baru dibuat tiap dipakai. Tidak ada email, jadi simpan kodenya."
+    "Di halaman masuk pilih Lupa kata sandi, masukkan nama pengguna atau email, lalu isi kode 6 angka yang dikirim ke emailmu. Kode berlaku 10 menit dan hanya bisa dipakai sekali."
    ],
    [
     "Bagaimana membagikan post atau akun?",
@@ -205,7 +205,7 @@
    ],
    [
     "I forgot my password.",
-    "On the sign-in page choose Forgot password, then enter your username and the recovery code given at sign-up. A new code is issued each time. There is no email, so keep the code safe."
+    "On the sign-in page choose Forgot password, enter your username or email, then enter the 6-digit code sent to your email. The code is valid for 10 minutes and works once."
    ],
    [
     "How do I share a post or profile?",

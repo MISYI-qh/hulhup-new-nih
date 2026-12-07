@@ -110,7 +110,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     var reg by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }; var user by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }
     var gTok by remember { mutableStateOf<String?>(null) }
-    suspend fun fin(rj: JSONObject) { if (rj.optString("recovery").isNotEmpty()) showRecoveryCode(rj.optString("recovery")); Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}") }
+    suspend fun fin(@Suppress("UNUSED_PARAMETER") rj: JSONObject) { Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}") }
     fun goG() {
         busy = true
         sc.launch {
@@ -130,8 +130,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
         sc.launch {
             try {
                 if (reg) {
-                    val rj = s.auth("/register", JSONObject().put("name", name).put("username", user).put("password", pw).put("birth", age).put("email", email.trim()))
-                    showRecoveryCode(rj.optString("recovery"))
+                    s.auth("/register", JSONObject().put("name", name).put("username", user).put("password", pw).put("birth", age).put("email", email.trim()))
                 } else s.auth("/login", JSONObject().put("username", user).put("password", pw))
                 Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}")
             } catch (e: Exception) { toast(s.err(e), true); busy = false }
@@ -178,14 +177,12 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
 // ───────── lupa kata sandi ─────────
 @Composable fun RecoverPage() {
     val s = Store; val sc = rememberCoroutineScope()
-    var mode by remember { mutableIntStateOf(0) }; var step by remember { mutableIntStateOf(0) }
+    var step by remember { mutableIntStateOf(0) }
     var user by remember { mutableStateOf("") }; var code by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("recover_title"))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 8.dp, 24.dp, 40.dp)) {
-            Seg(listOf(0 to "Email", 1 to s.t("recovery_code")), mode) { mode = it }
-            Spacer(Modifier.height(16.dp))
-            if (mode == 0) {
+            run {
                 Field(s.t("forgot_id"), user, { user = it }, max = 120)
                 if (step == 1) {
                     Spacer(Modifier.height(16.dp)); Field(s.t("forgot_code"), code, { code = it }, max = 6)
@@ -206,58 +203,9 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                         sc.launch { try { Api.req("POST", "/password/forgot", JSONObject().put("id", user)); toast(s.t("forgot_sent")) } catch (e: Exception) { toast(s.err(e), true) } }
                     }, ghost = true)
                 }
-            } else {
-                HText(s.t("recover_hint"), 15f, color = sub(), lh = 21.7f)
-                Spacer(Modifier.height(20.dp)); Field(s.t("username"), user, { user = it }, max = 20)
-                Spacer(Modifier.height(16.dp)); Field(s.t("recovery_code"), code, { code = it }, max = 14)
-                Spacer(Modifier.height(16.dp)); Field(s.t("new_password"), pw, { pw = it }, secret = true)
-                Spacer(Modifier.height(28.dp))
-                PBtn(s.t("recover_do"), {
-                    busy = true
-                    sc.launch {
-                        try {
-                            val j = Api.req("POST", "/recover", JSONObject().put("username", user).put("code", code).put("password", pw))
-                            showRecoveryCode(j.optString("recovery"), fresh = true); Nav.back(); toast(s.t("recover_ok"))
-                        } catch (e: Exception) { toast(s.err(e), true); busy = false }
-                    }
-                }, loading = busy)
             }
         }
     }
-}
-
-/** Tampilkan kode pemulihan (hanya sekali) dengan tombol salin. */
-suspend fun showRecoveryCode(code: String, fresh: Boolean = false) {
-    val s = Store
-    sheet<Unit> { done ->
-        Column {
-            HText(s.t(if (fresh) "rec_new" else "rec_show_title"), 18f, FontWeight.ExtraBold)
-            Spacer(Modifier.height(8.dp)); HText(s.t("rec_show_note"), 15f, color = sub(), lh = 21f)
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                androidx.compose.foundation.text.selection.SelectionContainer { HText(code, 24f, FontWeight.ExtraBold, ls = 2f) }
-            }
-            Spacer(Modifier.height(14.dp))
-            PBtn(s.t("rec_copy"), { Plat.copy(code); toast(s.t("link_copied")) }, ghost = true, icon = Icons.Rounded.ContentCopy)
-            Spacer(Modifier.height(10.dp))
-            PBtn(s.t("rec_saved"), { done(null) }, icon = Icons.Rounded.Check)
-        }
-    }
-}
-
-/** Buat kode pemulihan baru (kode lama hangus) setelah memasukkan kata sandi. */
-suspend fun newRecovery() {
-    val s = Store
-    val pw = sheet<String> { done ->
-        var p by remember { mutableStateOf("") }
-        Column {
-            HText(s.t("rec_new"), 18f, FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
-            HText(s.t("rec_new_note"), 15f, color = sub(), lh = 21f); Spacer(Modifier.height(14.dp))
-            Field(s.t("password"), p, { p = it }, secret = true); Spacer(Modifier.height(16.dp))
-            PBtn(s.t("rec_new"), { done(p) })
-        }
-    } ?: return
-    try { val j = Api.req("POST", "/me/recovery", JSONObject().put("password", pw)); showRecoveryCode(j.optString("recovery"), fresh = true) } catch (e: Exception) { toast(s.err(e), true) }
 }
 
 // ───────── FAQ ─────────

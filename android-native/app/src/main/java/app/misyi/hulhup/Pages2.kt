@@ -514,7 +514,6 @@ fun sidecar(b: ByteArray): ByteArray {
             if (section == null || section == "appearance") { label(s.t("appearance")); Seg(listOf(0 to s.t("system"), 1 to s.t("light"), 2 to s.t("dark")), s.mode) { s.setMode(it) } }
             if (me != null && (section == null || section == "security")) {
                 label("")
-                row(Icons.Rounded.Key, s.t("rec_new")) { sc.launch { newRecovery() } }
                 row(Icons.Rounded.DevicesOther, s.t("logout_others")) { go("/settings/sessions") }
                 row(Icons.Rounded.Logout, s.t("logout"), Heart) { sc.launch { if (confirm(s.t("logout_q"), s.t("logout_b"), s.t("logout"), danger = true)) { s.logout(); Nav.reset(Screen("/") { HomePage(0) }) } } }
                 row(Icons.Outlined.DeleteOutline, s.t("delete_acc"), Heart) {

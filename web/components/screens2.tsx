@@ -9,7 +9,7 @@ import { AiTag, Avatar, MentionText, badgeColor } from './rich';
 import { Pick, askLabel, audIcon, chooseSheet, profileAud, relKinds, reportSheet, withLabels } from './aud';
 import { PostCard } from './post';
 import LogoRefresh from './LogoRefresh';
-import { BirthField, StreakChip, UserTile, newRecovery } from './screens1';
+import { BirthField, StreakChip, UserTile } from './screens1';
 import { A, Api, U, arr, store, useStore } from '@/lib/store';
 
 const useTick = () => { const [, set] = useState(0); return () => set((x) => x + 1); };
@@ -277,7 +277,6 @@ export function SettingsScreen({ section }: { section?: string }) {
     {!section || section === 'language' ? <>{label(s.t('language'))}<Seg<string> items={[['id', 'Indonesia'], ['en', 'English']]} value={s.lang} on={(v) => s.setLang(v as 'id' | 'en')} /></> : null}
     {!section || section === 'appearance' ? <>{label(s.t('appearance'))}<Seg<number> items={[[0, s.t('system')], [1, s.t('light')], [2, s.t('dark')]]} value={s.mode} on={(v) => s.setMode(v as 0 | 1 | 2)} /></> : null}
     {s.me && (!section || section === 'security') ? <>{label('')}
-      {row('key_rounded', s.t('rec_new'), () => newRecovery())}
       {row('devices_other_rounded', s.t('logout_others'), () => n.push('/settings/sessions'))}
       {row('logout_rounded', s.t('logout'), async () => { if (!(await confirmDlg(s.t('logout_q'), s.t('logout_q_body'), s.t('logout'), true))) return; await s.logout(); n.replace('/'); }, 'var(--heart)')}
       {row('delete_outline_rounded', s.t('delete_acc'), async () => { if (!(await confirmDlg(s.t('delete_acc'), s.t('delete_acc_q'), s.t('delete'), true))) return; try { await s.deleteAccount(); n.replace('/'); } catch (e) { toast(s.err(e), { bad: true }); } }, 'var(--heart)')}</> : null}

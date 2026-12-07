@@ -105,7 +105,6 @@ pub async fn login(c: &Client, req: &LoginReq) -> Result<LoginOk, AuthErr> {
 
 // ---------- daftar ----------
 pub const MIN_AGE: i32 = 13;
-const REC_CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
 
 #[derive(Debug, Deserialize)]
 pub struct RegisterReq {
@@ -120,7 +119,7 @@ pub struct RegisterReq {
 }
 
 #[derive(Debug, Serialize, PartialEq)]
-pub struct RegisterOk { pub user_id: i64, pub token: String, pub recovery: String }
+pub struct RegisterOk { pub user_id: i64, pub token: String }
 
 pub fn ok_username(s: &str) -> bool { (3..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') }
 
@@ -163,12 +162,6 @@ pub fn age_at(birth: (i32, u32, u32), today: (i32, u32, u32)) -> i32 {
     a.max(0)
 }
 
-fn recovery_code() -> String {
-    let mut rng = rand::thread_rng();
-    let raw: Vec<u8> = (0..12).map(|_| REC_CHARS[(rng.next_u32() as usize) % REC_CHARS.len()]).collect();
-    raw.chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join("-")
-}
-
 pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, AuthErr> {
     hit(c, &format!("reg:{}", req.ip), 5, 3600).await?;
     let name = req.name.trim();
@@ -188,15 +181,12 @@ pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, A
         return Err(e("email_taken", 409));
     }
     let (salt, hash) = hash_pw(pw);
-    let code = recovery_code();
-    let raw: String = code.replace('-', "");
-    let (rsalt, rhash) = hash_pw(&raw);
     let slot = req.slot.as_ref().map(|x| x.chars().take(10).collect::<String>());
     let t = now_ms();
     let tx = c.transaction().await?;
     let row = match tx.query_one(
-        "insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email, rec_hash, rec_salt) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id",
-        &[&username, &name, &birth, &hash, &salt, &t, &slot, &email, &rhash, &rsalt]).await {
+        "insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id",
+        &[&username, &name, &birth, &hash, &salt, &t, &slot, &email]).await {
         Ok(r) => r,
         Err(err) => { if err.code().map(|c| c.code()) == Some("23505") { return Err(e("username_taken", 409)); } return Err(e("server_error", 500)); }
     };
@@ -204,7 +194,7 @@ pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, A
     let token = new_token();
     tx.execute("insert into sessions(token_hash, user_id, created, expires, device, last_seen) values ($1,$2,$3,$4,$5,$3)", &[&sha_hex(&token), &uid, &t, &(t + SESSION_MS), &clean_device(&req.device)]).await?;
     tx.commit().await?;
-    Ok(RegisterOk { user_id: uid, token, recovery: code })
+    Ok(RegisterOk { user_id: uid, token })
 }
 
 // ---------- lupa sandi (kode 6 angka lewat email) ----------
@@ -292,9 +282,6 @@ mod tests {
         assert_eq!(civil_from_ms(1_796_614_080_000), (2026, 12, 7));
         assert_eq!(age_at((2000, 6, 15), (2026, 6, 14)), 25);
         assert_eq!(age_at((2000, 6, 15), (2026, 6, 15)), 26);
-        let c = recovery_code();
-        assert_eq!(c.len(), 14);
-        assert_eq!(c.matches('-').count(), 2);
     }
     #[test]
     fn hash_kode_pemulihan_cocok_node() {

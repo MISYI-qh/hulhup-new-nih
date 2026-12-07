@@ -5,7 +5,6 @@ import { now, sha, token, hashPw, checkPw, okBirth, ageOf, MIN_AGE, okEmail } fr
 import { randomInt } from 'node:crypto';
 
 const UN = /^[a-z0-9_]{3,20}$/;
-const REC = 'abcdefghjkmnpqrstuvwxyz23456789';
 class E extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
 async function hit(key, limit, win) {
   const w = Math.floor(Date.now() / 1000 / win);
@@ -35,12 +34,10 @@ async function register(b) {
   if (!okEmail(email)) throw new E('bad_email', 400);
   if (await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [email])) throw new E('email_taken', 409);
   const { salt, hash } = await hashPw(pw);
-  const raw = Array.from({ length: 12 }, () => REC[randomInt(REC.length)]).join('');
-  const rp = await hashPw(raw);
   let u;
-  try { u = await one('insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email, rec_hash, rec_salt) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id', [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null, email, rp.hash, rp.salt]); }
+  try { u = await one('insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id', [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null, email]); }
   catch (e) { if (e.code === '23505') throw new E('username_taken', 409); throw e; }
-  return { user_id: u.id, token: await session(u.id, b.device), recovery: raw.replace(/(.{4})(?=.)/g, '$1-') };
+  return { user_id: u.id, token: await session(u.id, b.device) };
 }
 
 const FIND = "select id, coalesce(nullif(email, ''), (select email from google_accounts g where g.user_id=users.id limit 1)) as email, name from users where status='active' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1";

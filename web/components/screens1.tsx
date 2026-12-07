@@ -52,32 +52,13 @@ export function BirthField({ label, value, onChange }: { label: string; value: s
       <Icon n="unfold_more_rounded" color="var(--sub)" /></button></div>;
 }
 
-// ---------- kode pemulihan ----------
-export const showRecoveryCode = (code: string, fresh = false) => sheet<void>((close) => {
-  const s = store;
-  return <div><div className="sh-t">{s.t(fresh ? 'rec_new' : 'rec_show_title')}</div><div style={{ color: 'var(--sub)', lineHeight: 1.4, margin: '8px 0 16px' }}>{s.t('rec_show_note')}</div>
-    <div className="soft" style={{ padding: '18px 0', textAlign: 'center', fontSize: 24, fontWeight: 800, letterSpacing: 2, userSelect: 'all', borderRadius: 22 }}>{code}</div><div style={{ height: 14 }} />
-    <PBtn ghost icon="content_copy_rounded" onClick={() => { navigator.clipboard?.writeText(code); toast(s.t('link_copied')); }}>{s.t('rec_copy')}</PBtn><div style={{ height: 10 }} />
-    <PBtn icon="check_rounded" onClick={() => close()}>{s.t('rec_saved')}</PBtn></div>;
-});
-function NewRecoverySheet({ close }: { close: (v?: string) => void }) {
-  const s = useStore(); const [pw, setPw] = useState('');
-  return <div><div className="sh-t">{s.t('rec_new')}</div><div style={{ color: 'var(--sub)', lineHeight: 1.4, margin: '8px 0 14px' }}>{s.t('rec_new_note')}</div>
-    <Field label={s.t('password')} value={pw} onChange={setPw} secret /><div style={{ height: 16 }} /><PBtn onClick={() => close(pw)}>{s.t('rec_new')}</PBtn></div>;
-}
-export async function newRecovery() {
-  const pw = await sheet<string>((close) => <NewRecoverySheet close={close as any} />);
-  if (pw == null) return;
-  try { const j = await Api.req('POST', '/me/recovery', { password: pw }); await showRecoveryCode(`${j.recovery}`, true); } catch (e) { toast(store.err(e), { bad: true }); }
-}
-
 // ---------- masuk / daftar ----------
 export function AuthScreen() {
   const s = useStore(); const n = useNav();
   const [reg, setReg] = useState(false), [busy, setBusy] = useState(false);
   const [name, setName] = useState(''), [user, setUser] = useState(''), [pw, setPw] = useState(''), [age, setAge] = useState(''), [email, setEmail] = useState('');
   const [gTok, setGTok] = useState<string | null>(null);
-  const finish = async (rj: any) => { if (rj?.recovery) await showRecoveryCode(`${rj.recovery}`); toast(`${s.t('welcome')}, ${s.me!.name}`); n.back(); };
+  const finish = async (_rj?: any) => { toast(`${s.t('welcome')}, ${s.me!.name}`); n.back(); };
   const afterG = async (tk: string) => {
     const j = await s.authG({ token: tk });
     if (j.need_signup) { setGTok(tk); setName(j.name || ''); setBusy(false); return; }
@@ -100,7 +81,7 @@ export function AuthScreen() {
   const go = async () => {
     setBusy(true);
     try {
-      if (reg) { const rj = await s.auth('/register', { name, username: user, password: pw, birth: age, email }); await showRecoveryCode(`${rj.recovery}`); }
+      if (reg) await s.auth('/register', { name, username: user, password: pw, birth: age, email });
       else await s.auth('/login', { username: user, password: pw });
       toast(`${s.t('welcome')}, ${s.me!.name}`); n.back();
     } catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
@@ -135,28 +116,15 @@ export function AuthScreen() {
 
 export function RecoverScreen() {
   const s = useStore(); const n = useNav();
-  const [mode, setMode] = useState<'email' | 'code'>('email'), [step, setStep] = useState(0);
+  const [step, setStep] = useState(0);
   const [user, setUser] = useState(''), [code, setCode] = useState(''), [pw, setPw] = useState(''), [busy, setBusy] = useState(false);
-  const go = async () => {
-    setBusy(true);
-    try { const j = await Api.req('POST', '/recover', { username: user, code, password: pw }); await showRecoveryCode(`${j.recovery}`, true); toast(s.t('recover_ok')); n.back(); }
-    catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
-  };
   const send = async () => { setBusy(true); try { await Api.req('POST', '/password/forgot', { id: user }); toast(s.t('forgot_sent')); setStep(1); } catch (e) { toast(s.err(e), { bad: true }); } setBusy(false); };
   const reset = async () => { setBusy(true); try { await Api.req('POST', '/password/reset', { id: user, code, new: pw }); toast(s.t('forgot_done')); n.back(); } catch (e) { toast(s.err(e), { bad: true }); setBusy(false); } };
   return <Screen title={s.t('recover_title')}><div className="pad stack" style={{ gap: 16, paddingTop: 8, paddingBottom: 40 }}>
-    <Seg<string> items={[['email', 'Email'], ['code', s.t('recovery_code')]]} value={mode} on={(v) => setMode(v as 'email' | 'code')} />
-    {mode === 'email' ? <>
-      <Field label={s.t('forgot_id')} value={user} onChange={setUser} max={120} />
+    <Field label={s.t('forgot_id')} value={user} onChange={setUser} max={120} />
       {step === 1 ? <><Field label={s.t('forgot_code')} value={code} onChange={setCode} max={6} /><Field label={s.t('forgot_new')} value={pw} onChange={setPw} secret /><div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--sub)' }}>{s.t('pw_not_email')}</div></> : null}
       <div style={{ height: 8 }} />{step === 0 ? <PBtn loading={busy} onClick={send}>{s.t('forgot_send')}</PBtn> : <><PBtn loading={busy} onClick={reset}>{s.t('forgot_reset')}</PBtn><PBtn ghost loading={busy} onClick={send}>{s.t('forgot_send')}</PBtn></>}
-    </> : <>
-      <div style={{ color: 'var(--sub)', lineHeight: 1.45 }}>{s.t('recover_hint')}</div>
-      <Field label={s.t('username')} value={user} onChange={setUser} max={20} />
-      <Field label={s.t('recovery_code')} value={code} onChange={setCode} max={14} />
-      <Field label={s.t('new_password')} value={pw} onChange={setPw} secret />
-      <div style={{ height: 12 }} /><PBtn loading={busy} onClick={go}>{s.t('recover_do')}</PBtn>
-    </>}</div></Screen>;
+    </div></Screen>;
 }
 
 // ---------- baris audio ----------

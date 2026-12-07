@@ -281,17 +281,10 @@ test('notifikasi bisa dihapus semua atau dipilih; terkirim; lupa sandi', async (
   assert.deepEqual(sent.people.map((x) => [x.username, x.n]), [['notib', 1]]);
   assert.equal((await call('GET', '/me/sent?to=notib', { token: a })).audios.length, 1);
   assert.equal((await call('GET', '/hups?f=me', { token: b })).items.length, 1);
-  // lupa sandi lewat kode pemulihan
+  // kode pemulihan 12 huruf sudah dihapus: daftar tidak memberi kode, rute lama tidak ada
   const rg = await call('POST', '/register', { body: { name: 'lupa', username: 'lupaa', password: 'secret1', birth: '2000-01-01', email: 'lupa@mail.test' }, ip: '7.7.7.7' });
-  assert.match(rg.recovery, /^[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}$/);
-  assert.equal((await call('POST', '/recover', { body: { username: 'lupaa', code: 'salah-salah-sala', password: 'baru123' } })).error, 'bad_recovery');
-  const ok = await call('POST', '/recover', { body: { username: 'lupaa', code: rg.recovery.toUpperCase(), password: 'baru123' } });
-  assert.equal(ok.ok, true);
-  assert.notEqual(ok.recovery, rg.recovery);
-  assert.equal((await call('POST', '/login', { body: { username: 'lupaa', password: 'secret1' } })).error, 'bad_credentials');
-  assert.ok((await call('POST', '/login', { body: { username: 'lupaa', password: 'baru123' } })).token);
-  assert.equal((await call('GET', '/me', { token: rg.token })).error, 'unauthorized'); // sesi lama dicabut
-  assert.equal((await call('POST', '/recover', { body: { username: 'lupaa', code: rg.recovery, password: 'baru1234' } })).error, 'bad_recovery'); // kode lama hangus
+  assert.ok(rg.token); assert.equal(rg.recovery, undefined);
+  assert.equal((await call('POST', '/recover', { body: { username: 'lupaa', code: 'x', password: 'baru123' } })).ok, false);
 });
 
 test('Deks v2: contoh penanda alat asli (ditandai) dan contoh biasa (tidak ditandai)', async () => {
@@ -596,7 +589,7 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   const n = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } });
   assert.equal(n.need_signup, true); assert.equal(n.email, 'budi@gmail.com');
   const s = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com'), username: 'budig', birth: '2000-01-01' } });
-  assert.ok(s.token); assert.ok(s.recovery);
+  assert.ok(s.token); assert.equal(s.recovery, undefined);
   // masuk lagi, juga lewat token Firebase (web) untuk akun Google yang sama
   assert.ok((await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } })).token);
   assert.ok((await call('POST', '/auth/google', { body: { token: ft('111', 'budi@gmail.com') } })).token);

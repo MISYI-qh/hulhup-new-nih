@@ -292,16 +292,6 @@ function todayOf(req) {
 }
 const okBirthLike = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z'));
 
-// ---------- pemulihan sandi (kode pemulihan, tanpa email) ----------
-const REC_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
-const recNorm = (x) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
-async function issueRecovery(userId) {
-  const raw = Array.from({ length: 12 }, () => REC_CHARS[randomInt(REC_CHARS.length)]).join('');
-  const { salt, hash } = await hashPw(raw);
-  await q('update users set rec_hash=$2, rec_salt=$3 where id=$1', [userId, hash, salt]);
-  return raw.replace(/(.{4})(?=.)/g, '$1-');
-}
-
 const DUMMY = { salt: '00'.repeat(16), hash: '00'.repeat(64) };
 
 // ---------- penangan ----------
@@ -330,7 +320,7 @@ route('POST', /^\/register$/, async (c) => {
   const b = c.body;
   const j = await rustAuth('/register', c, { name: String(b.name ?? ''), username: String(b.username ?? ''), password: String(b.password ?? ''), birth: String(b.birth ?? ''), email: String(b.email ?? ''), slot: b.slot ? String(b.slot).slice(0, 10) : null });
   const u = await one('select * from users where id=$1', [j.user_id]);
-  return { token: j.token, user: await uv(u, u, c.today), recovery: j.recovery };
+  return { token: j.token, user: await uv(u, u, c.today) };
 });
 
 route('POST', /^\/login$/, async (c) => {
@@ -409,7 +399,7 @@ route('POST', /^\/auth\/google$/, async (c) => {
     if (e.code === '23505') throw new ApiErr('username_taken', 409);
     throw e;
   }
-  return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today), recovery: await issueRecovery(u.id) };
+  return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today) };
 });
 
 route('GET', /^\/me\/google$/, async (c) => { const u = c.need(); const i = await gInfo(u.id); return { linked: !!i, email: i?.email || null, signup: !!i?.signup }; });
@@ -434,31 +424,6 @@ route('DELETE', /^\/me\/google$/, async (c) => {
   return { linked: false };
 });
 
-route('POST', /^\/recover$/, async (c) => {
-  const username = String(c.body.username ?? '').trim().toLowerCase();
-  await hit(`rec:${c.ip}`, 10, 3600);
-  await hit(`recu:${username}`, 5, 3600);
-  const pw = String(c.body.password ?? '').trim();
-  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
-  const u = await one('select * from users where username=$1', [username]);
-  const code = recNorm(c.body.code);
-  const okRec = u && u.rec_hash && code.length === 12 ? await checkPw(code, u.rec_salt, u.rec_hash) : (await checkPw(code || 'x', DUMMY.salt, DUMMY.hash), false); // waktu sama walau akun/kode tidak ada
-  if (!u || !okRec) throw new ApiErr('bad_recovery', 401);
-  if (u.status !== 'active') throw new ApiErr('banned', 403);
-  const { salt, hash } = await hashPw(pw);
-  await tx(async (t) => {
-    await t.query('update users set pass_hash=$2, pass_salt=$3 where id=$1', [u.id, hash, salt]);
-    await t.query('delete from sessions where user_id=$1', [u.id]);
-  });
-  return { ok: true, recovery: await issueRecovery(u.id) }; // kode lama hangus, kode baru diberikan
-});
-
-route('POST', /^\/me\/recovery$/, async (c) => {
-  const u = c.need();
-  await hit(`recg:${u.id}`, 5, 3600);
-  if (!(await checkPw(String(c.body.password ?? '').trim(), u.pass_salt, u.pass_hash))) throw new ApiErr('bad_credentials', 401);
-  return { recovery: await issueRecovery(u.id) };
-});
 
 route('POST', /^\/logout$/, async (c) => {
   const h = c.req.headers.authorization || '';
