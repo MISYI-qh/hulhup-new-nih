@@ -43,6 +43,33 @@ async function register(b) {
   return { user_id: u.id, token: await session(u.id, b.device), recovery: raw.replace(/(.{4})(?=.)/g, '$1-') };
 }
 
+const FIND = "select id, coalesce(nullif(email, ''), (select email from google_accounts g where g.user_id=users.id limit 1)) as email, name from users where status='active' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1";
+const cid = (x) => String(x ?? '').trim().toLowerCase().replace(/^@/, '');
+async function forgot(b) {
+  const id = cid(b.id);
+  if (!id || id.length > 120) throw new E('bad_request', 400);
+  await hit(`pwf:${b.ip}`, 10, 3600); await hit(`pwfu:${id}`, 5, 3600);
+  const u = await one(FIND, [id]);
+  if (!u || !u.email || !okEmail(u.email)) return { mail: null };
+  const code = String(randomInt(0, 1000000)).padStart(6, '0');
+  await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 10 * 60 * 1000]);
+  return { mail: { to: u.email, name: u.name, code } };
+}
+async function reset(b) {
+  const id = cid(b.id), code = String(b.code ?? '').trim(), pw = String(b.new ?? '').trim();
+  await hit(`pwr:${b.ip}`, 20, 3600);
+  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new E('bad_password', 400);
+  const u = await one(FIND, [id]);
+  const r = u ? await one('select * from pw_reset where user_id=$1', [u.id]) : null;
+  if (!r || Number(r.expires) < now() || r.tries >= 5) throw new E('bad_code', 400);
+  if (sha(code + ':' + u.id) !== r.code_hash) { await q('update pw_reset set tries=tries+1 where user_id=$1', [u.id]); throw new E('bad_code', 400); }
+  const { salt, hash } = await hashPw(pw);
+  await q('update users set pass_hash=$2, pass_salt=$3 where id=$1', [u.id, hash, salt]);
+  await q('delete from sessions where user_id=$1', [u.id]);
+  await q('delete from pw_reset where user_id=$1', [u.id]);
+  return { ok: true };
+}
+
 export function installRustStub() {
   process.env.AUTH_RS_URL = 'http://rust.test/v1';
   process.env.AUTH_RS_SECRET = 'stub-secret-stub-secret';
@@ -53,7 +80,8 @@ export function installRustStub() {
     const send = (status, o) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
     if (init.headers?.['x-auth-secret'] !== process.env.AUTH_RS_SECRET) return send(401, { error: 'unauthorized' });
     const b = JSON.parse(init.body || '{}');
-    try { return send(200, u.pathname === '/v1/register' ? await register(b) : await login(b)); }
+    const fn = { '/v1/register': register, '/v1/password/forgot': forgot, '/v1/password/reset': reset }[u.pathname] || login;
+    try { return send(200, await fn(b)); }
     catch (e) { if (e instanceof E) return send(e.status, { error: e.code }); throw e; }
   };
 }

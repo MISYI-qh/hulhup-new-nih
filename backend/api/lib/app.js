@@ -341,35 +341,16 @@ route('POST', /^\/login$/, async (c) => {
 
 // ---------- lupa kata sandi: kode 6 angka lewat email (Resend) ----------
 route('POST', /^\/password\/forgot$/, async (c) => {
-  const id = String(c.body.id ?? '').trim().toLowerCase().replace(/^@/, '');
-  if (!id || id.length > 120) throw new ApiErr('bad_request');
-  await hit(`pwf:${c.ip}`, 10, 3600);
-  await hit(`pwfu:${id}`, 5, 3600);
-  const u = await one('select id, coalesce(nullif(email, \'\'), (select email from google_accounts g where g.user_id=users.id limit 1)) as email, name from users where status=\'active\' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [id]);
-  if (u && u.email && okEmail(u.email)) {
-    const code = String(randomInt(0, 1000000)).padStart(6, '0');
-    await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 10 * 60 * 1000]);
-    try { await sendMail({ to: u.email, subject: `Kode pemulihan Hulhup: ${code}`, text: `Halo ${u.name},\n\nKode untuk mengatur ulang kata sandi Hulhup kamu: ${code}\nBerlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.\n\nPENTING: kata sandi Hulhup bukan kata sandi email kamu.` }); }
+  const j = await rustAuth('/password/forgot', c, { id: String(c.body.id ?? '') });
+  if (j.mail) { // Rust yang membuat dan menyimpan kode; email dikirim dari sini (kunci Resend hanya ada di backend ini)
+    const { to, name, code } = j.mail;
+    try { await sendMail({ to, subject: `Kode pemulihan Hulhup: ${code}`, text: `Halo ${name},\n\nKode untuk mengatur ulang kata sandi Hulhup kamu: ${code}\nBerlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.\n\nPENTING: kata sandi Hulhup bukan kata sandi email kamu.` }); }
     catch (e) { console.error('mail_fail', e.message); throw new ApiErr('mail_failed', 502); }
   }
   return { ok: true }; // selalu ok agar akun tidak bisa ditebak
 });
 route('POST', /^\/password\/reset$/, async (c) => {
-  const id = String(c.body.id ?? '').trim().toLowerCase().replace(/^@/, '');
-  const code = String(c.body.code ?? '').trim();
-  const pw = String(c.body.new ?? '').trim();
-  await hit(`pwr:${c.ip}`, 20, 3600);
-  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
-  const u = await one('select id from users where status=\'active\' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [id]);
-  const r = u ? await one('select * from pw_reset where user_id=$1', [u.id]) : null;
-  if (!r || Number(r.expires) < now() || r.tries >= 5) throw new ApiErr('bad_code', 400);
-  if (sha(code + ':' + u.id) !== r.code_hash) { await q('update pw_reset set tries=tries+1 where user_id=$1', [u.id]); throw new ApiErr('bad_code', 400); }
-  const { salt, hash } = await hashPw(pw);
-  await tx(async (t) => {
-    await t.query('update users set pass_hash=$2, pass_salt=$3 where id=$1', [u.id, hash, salt]);
-    await t.query('delete from sessions where user_id=$1', [u.id]);
-    await t.query('delete from pw_reset where user_id=$1', [u.id]);
-  });
+  await rustAuth('/password/reset', c, { id: String(c.body.id ?? ''), code: String(c.body.code ?? ''), new: String(c.body.new ?? '') });
   return { ok: true };
 });
 

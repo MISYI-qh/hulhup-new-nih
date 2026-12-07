@@ -2,6 +2,8 @@
   "regions": ["sin1"],
   "rewrites": [
     { "source": "/v1/login", "destination": "/api/auth" },
-    { "source": "/v1/register", "destination": "/api/auth?op=register" }
+    { "source": "/v1/register", "destination": "/api/auth?op=register" },
+    { "source": "/v1/password/forgot", "destination": "/api/auth?op=forgot" },
+    { "source": "/v1/password/reset", "destination": "/api/auth?op=reset" }
   ]
 }

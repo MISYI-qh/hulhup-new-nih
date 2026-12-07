@@ -207,6 +207,61 @@ pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, A
     Ok(RegisterOk { user_id: uid, token, recovery: code })
 }
 
+// ---------- lupa sandi (kode 6 angka lewat email) ----------
+const FIND_USER: &str = "select id, coalesce(nullif(email, ''), (select email from google_accounts g where g.user_id=users.id limit 1)) as email, name from users where status='active' and (username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1)) order by (username=$1) desc, (lower(email)=$1) desc limit 1";
+
+fn clean_id(s: &str) -> String { s.trim().to_lowercase().trim_start_matches('@').to_string() }
+fn code_hash(code: &str, uid: i64) -> String { sha_hex(&format!("{}:{}", code, uid)) }
+
+#[derive(Debug, Deserialize)]
+pub struct ForgotReq { #[serde(default)] pub id: String, #[serde(default)] pub ip: String }
+
+/// Email yang harus dikirim backend (kunci Resend tetap hanya di backend Node). None bila akun tidak ada: jawaban luar tetap sama.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct MailJob { pub to: String, pub name: String, pub code: String }
+
+pub async fn forgot(c: &Client, req: &ForgotReq) -> Result<Option<MailJob>, AuthErr> {
+    let id = clean_id(&req.id);
+    if id.is_empty() || id.chars().count() > 120 { return Err(e("bad_request", 400)); }
+    hit(c, &format!("pwf:{}", req.ip), 10, 3600).await?;
+    hit(c, &format!("pwfu:{}", id), 5, 3600).await?;
+    let Some(r) = c.query_opt(FIND_USER, &[&id]).await? else { return Ok(None) };
+    let (uid, email, name): (i64, Option<String>, String) = (r.get(0), r.get(1), r.get(2));
+    let Some(email) = email.filter(|m| ok_email(m)) else { return Ok(None) };
+    let code = format!("{:06}", rand::thread_rng().next_u32() % 1_000_000);
+    c.execute("insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0", &[&uid, &code_hash(&code, uid), &(now_ms() + 10 * 60 * 1000)]).await?;
+    Ok(Some(MailJob { to: email, name, code }))
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ResetReq { #[serde(default)] pub id: String, #[serde(default)] pub code: String, #[serde(default, rename = "new")] pub new_pw: String, #[serde(default)] pub ip: String }
+
+pub async fn reset(c: &mut Client, req: &ResetReq) -> Result<(), AuthErr> {
+    let id = clean_id(&req.id);
+    let code = req.code.trim();
+    let pw = req.new_pw.trim();
+    hit(c, &format!("pwr:{}", req.ip), 20, 3600).await?;
+    if pw.chars().count() < 6 || pw.chars().count() > 100 || pw.chars().any(|ch| ch.is_whitespace()) { return Err(e("bad_password", 400)); }
+    let user = c.query_opt(FIND_USER, &[&id]).await?;
+    let Some(user) = user else { return Err(e("bad_code", 400)) };
+    let uid: i64 = user.get(0);
+    let Some(r) = c.query_opt("select code_hash, expires, tries from pw_reset where user_id=$1", &[&uid]).await? else { return Err(e("bad_code", 400)) };
+    let (hash_db, expires, tries): (String, i64, i32) = (r.get(0), r.get(1), r.get(2));
+    if expires < now_ms() || tries >= 5 { return Err(e("bad_code", 400)); }
+    let want = code_hash(code, uid);
+    if !bool::from(want.as_bytes().ct_eq(hash_db.as_bytes())) {
+        c.execute("update pw_reset set tries=tries+1 where user_id=$1", &[&uid]).await?;
+        return Err(e("bad_code", 400));
+    }
+    let (salt, hash) = hash_pw(pw);
+    let tx = c.transaction().await?;
+    tx.execute("update users set pass_hash=$2, pass_salt=$3 where id=$1", &[&uid, &hash, &salt]).await?;
+    tx.execute("delete from sessions where user_id=$1", &[&uid]).await?;
+    tx.execute("delete from pw_reset where user_id=$1", &[&uid]).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -240,6 +295,12 @@ mod tests {
         let c = recovery_code();
         assert_eq!(c.len(), 14);
         assert_eq!(c.matches('-').count(), 2);
+    }
+    #[test]
+    fn hash_kode_pemulihan_cocok_node() {
+        // Node: sha(code + ':' + uid)
+        assert_eq!(code_hash("123456", 7), sha_hex("123456:7"));
+        assert_eq!(clean_id("  @AbC "), "abc");
     }
     #[test]
     fn perangkat_dibersihkan() { assert_eq!(clean_device("  Pixel <7>  "), "Pixel 7"); }
