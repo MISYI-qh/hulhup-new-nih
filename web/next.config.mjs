@@ -2,12 +2,12 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'https://hulhup-api.vercel.app';
 // CSP: skrip hanya dari situs sendiri (inline dibutuhkan Next untuk hidrasi); gambar lewat proxy API; media tautan boleh https.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com/gsi/client",
-  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style",
+  "script-src 'self' 'unsafe-inline' https://apis.google.com",
+  "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https:`,
   "media-src 'self' blob: data: https:",
   "font-src 'self' data:",
-  `connect-src 'self' ${API} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://accounts.google.com/gsi/`,
+  `connect-src 'self' ${API} https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com`,
   "frame-src 'self' https://hulhup.firebaseapp.com https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com",
   "object-src 'none'",
   "base-uri 'self'",
