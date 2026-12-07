@@ -300,6 +300,26 @@ pub async fn reset(c: &mut Client, req: &ResetReq) -> Result<(), AuthErr> {
     Ok(())
 }
 
+#[derive(Debug, Deserialize)]
+pub struct ChPwReq { #[serde(default)] pub user_id: i64, #[serde(default)] pub old: String, #[serde(default, rename = "new")] pub new_pw: String, #[serde(default)] pub cur: String }
+
+/// Ganti sandi akun yang sedang masuk. Sesi lain (selain [cur] = sha256 token saat ini) dihanguskan.
+pub async fn change_pw(c: &mut Client, req: &ChPwReq) -> Result<(), AuthErr> {
+    if req.user_id <= 0 || req.cur.len() != 64 { return Err(e("bad_request", 400)); }
+    hit(c, &format!("pw:{}", req.user_id), 8, 600).await?;
+    let Some(r) = c.query_opt("select pass_salt, pass_hash from users where id=$1 and status='active'", &[&req.user_id]).await? else { return Err(e("bad_credentials", 401)) };
+    let (salt, hash): (String, String) = (r.get(0), r.get(1));
+    if !check_pw(req.old.trim(), &salt, &hash) { return Err(e("bad_credentials", 401)); }
+    let pw = req.new_pw.trim();
+    if pw.chars().count() < 6 || pw.chars().count() > 100 || pw.chars().any(|ch| ch.is_whitespace()) { return Err(e("bad_password", 400)); }
+    let (ns, nh) = hash_pw(pw);
+    let tx = c.transaction().await?;
+    tx.execute("update users set pass_hash=$2, pass_salt=$3 where id=$1", &[&req.user_id, &nh, &ns]).await?;
+    tx.execute("delete from sessions where user_id=$1 and token_hash<>$2", &[&req.user_id, &req.cur]).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

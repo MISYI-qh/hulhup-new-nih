@@ -618,16 +618,8 @@ route('PATCH', /^\/me$/, async (c) => {
 
 route('POST', /^\/me\/password$/, async (c) => {
   const u = c.need();
-  await hit(`pw:${u.id}`, 8, 600);
-  if (!(await checkPw(String(c.body.old ?? '').trim(), u.pass_salt, u.pass_hash))) throw new ApiErr('bad_credentials', 401);
-  const pw = String(c.body.new ?? '').trim();
-  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
-  const { salt, hash } = await hashPw(pw);
   const cur = sha((c.req.headers.authorization || '').slice(7));
-  await tx(async (t) => {
-    await t.query('update users set pass_hash=$2, pass_salt=$3 where id=$1', [u.id, hash, salt]);
-    await t.query('delete from sessions where user_id=$1 and token_hash<>$2', [u.id, cur]); // sesi lain hangus
-  });
+  await rustAuth('/password/change', c, { user_id: Number(u.id), old: String(c.body.old ?? ''), new: String(c.body.new ?? ''), cur });
   return { ok: true };
 });
 

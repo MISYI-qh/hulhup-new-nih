@@ -84,6 +84,18 @@ async function reset(b) {
   return { ok: true };
 }
 
+async function chpw(b) {
+  await hit(`pw:${b.user_id}`, 8, 600);
+  const u = await one("select * from users where id=$1 and status='active'", [b.user_id]);
+  if (!u || !(await checkPw(String(b.old).trim(), u.pass_salt, u.pass_hash))) throw new E('bad_credentials', 401);
+  const pw = String(b.new).trim();
+  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new E('bad_password', 400);
+  const { salt, hash } = await hashPw(pw);
+  await q('update users set pass_hash=$2, pass_salt=$3 where id=$1', [u.id, hash, salt]);
+  await q('delete from sessions where user_id=$1 and token_hash<>$2', [u.id, b.cur]);
+  return { ok: true };
+}
+
 export function installRustStub() {
   process.env.AUTH_RS_URL = 'http://rust.test/v1';
   process.env.AUTH_RS_SECRET = 'stub-secret-stub-secret';
@@ -94,7 +106,7 @@ export function installRustStub() {
     const send = (status, o) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
     if (init.headers?.['x-auth-secret'] !== process.env.AUTH_RS_SECRET) return send(401, { error: 'unauthorized' });
     const b = JSON.parse(init.body || '{}');
-    const fn = { '/v1/register': register, '/v1/register/code': emailCode, '/v1/password/forgot': forgot, '/v1/password/reset': reset }[u.pathname] || login;
+    const fn = { '/v1/register': register, '/v1/register/code': emailCode, '/v1/password/forgot': forgot, '/v1/password/reset': reset, '/v1/password/change': chpw }[u.pathname] || login;
     try { return send(200, await fn(b)); }
     catch (e) { if (e instanceof E) return send(e.status, { error: e.code }); throw e; }
   };
