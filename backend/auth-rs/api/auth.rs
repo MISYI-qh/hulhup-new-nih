@@ -30,8 +30,8 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     let body: LoginReq = match serde_json::from_slice(&bytes) { Ok(b) => b, Err(_) => return json(400, r#"{"error":"bad_request"}"#.into()) };
     let client = connect().await?;
     match login(&client, &body).await {
-        Ok(ok) => json(200, serde_json::to_string(&ok)?),
-        Err(e) => json(e.status, format!(r#"{{"error":"{}"}}"#, e.code)),
+        Ok(ok) => { eprintln!("auth-rs login ok uid={}", ok.user_id); json(200, serde_json::to_string(&ok)?) }
+        Err(e) => { eprintln!("auth-rs login gagal code={} status={}", e.code, e.status); json(e.status, format!(r#"{{"error":"{}"}}"#, e.code)) }
     }
 }
 
