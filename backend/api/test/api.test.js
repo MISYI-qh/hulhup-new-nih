@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.PGLITE = '1';
+(await import('./rust-stub.js')).installRustStub();
 const { handle } = await import('../lib/app.js');
 const { ApiErr } = await import('../lib/util.js');
 import { Readable } from 'node:stream';

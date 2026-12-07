@@ -1,5 +1,5 @@
 use http_body_util::BodyExt;
-use hulhup_auth::{login, LoginReq};
+use hulhup_auth::{login, register, LoginReq, RegisterReq};
 use subtle::ConstantTimeEq;
 use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
@@ -30,6 +30,7 @@ async fn connect() -> Result<tokio_postgres::Client, Error> {
 }
 
 async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
+    let req_is_register = req.uri().query().map_or(false, |q| q.split('&').any(|p| p == "op=register"));
     if req.method() != "POST" { return json(405, r#"{"error":"method"}"#.into()); }
     // Hanya backend Node yang boleh memanggil: rahasia bersama, dibandingkan waktu-tetap.
     let want = std::env::var("AUTH_RS_SECRET").unwrap_or_default();
@@ -39,14 +40,25 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     }
     let bytes = req.into_body().collect().await?.to_bytes();
     if bytes.len() > 4096 { return json(413, r#"{"error":"too_large"}"#.into()); }
-    let body: LoginReq = match serde_json::from_slice(&bytes) { Ok(b) => b, Err(_) => return json(400, r#"{"error":"bad_request"}"#.into()) };
-    let client = match connect().await {
+    let reg = req_is_register;
+    let mut client = match connect().await {
         Ok(c) => c,
         Err(e) => { let m: String = e.to_string().chars().filter(|c| c.is_ascii_alphanumeric() || " :_.<-".contains(*c)).take(300).collect(); eprintln!("auth-rs connect gagal {m}"); return json(500, format!(r#"{{"error":"db_connect {}"}}"#, m)); }
     };
-    match login(&client, &body).await {
-        Ok(ok) => { eprintln!("auth-rs login ok uid={}", ok.user_id); json(200, serde_json::to_string(&ok)?) }
-        Err(e) => { eprintln!("auth-rs login gagal code={} status={}", e.code, e.status); json(e.status, format!(r#"{{"error":"{}"}}"#, e.code)) }
+    let res: Result<String, hulhup_auth::AuthErr> = if reg {
+        match serde_json::from_slice::<RegisterReq>(&bytes) {
+            Ok(b) => register(&mut client, &b).await.map(|o| serde_json::to_string(&o).unwrap_or_default()),
+            Err(_) => return json(400, r#"{"error":"bad_request"}"#.into()),
+        }
+    } else {
+        match serde_json::from_slice::<LoginReq>(&bytes) {
+            Ok(b) => login(&client, &b).await.map(|o| serde_json::to_string(&o).unwrap_or_default()),
+            Err(_) => return json(400, r#"{"error":"bad_request"}"#.into()),
+        }
+    };
+    match res {
+        Ok(body) => json(200, body),
+        Err(e) => { eprintln!("auth-rs gagal code={} status={}", e.code, e.status); json(e.status, format!(r#"{{"error":"{}"}}"#, e.code)) }
     }
 }
 

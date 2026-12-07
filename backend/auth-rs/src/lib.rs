@@ -103,6 +103,110 @@ pub async fn login(c: &Client, req: &LoginReq) -> Result<LoginOk, AuthErr> {
     Ok(LoginOk { user_id: uid, token })
 }
 
+// ---------- daftar ----------
+pub const MIN_AGE: i32 = 13;
+const REC_CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
+
+#[derive(Debug, Deserialize)]
+pub struct RegisterReq {
+    #[serde(default)] pub name: String,
+    #[serde(default)] pub username: String,
+    #[serde(default)] pub password: String,
+    #[serde(default)] pub birth: String,
+    #[serde(default)] pub email: String,
+    #[serde(default)] pub slot: Option<String>,
+    #[serde(default)] pub ip: String,
+    #[serde(default)] pub device: String,
+}
+
+#[derive(Debug, Serialize, PartialEq)]
+pub struct RegisterOk { pub user_id: i64, pub token: String, pub recovery: String }
+
+pub fn ok_username(s: &str) -> bool { (3..=20).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') }
+
+pub fn ok_email(s: &str) -> bool {
+    if s.len() > 254 || s.chars().any(|c| c.is_whitespace()) { return false; }
+    let Some((local, domain)) = s.split_once('@') else { return false };
+    if local.is_empty() || local.len() > 64 || domain.contains('@') { return false; }
+    let parts: Vec<&str> = domain.split('.').collect();
+    parts.len() >= 2 && parts.iter().all(|p| !p.is_empty())
+}
+
+/// (tahun, bulan, hari) dari YYYY-MM-DD yang benar-benar ada di kalender.
+pub fn parse_date(s: &str) -> Option<(i32, u32, u32)> {
+    let b = s.as_bytes();
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' { return None; }
+    let (y, m, d) = (s[0..4].parse::<i32>().ok()?, s[5..7].parse::<u32>().ok()?, s[8..10].parse::<u32>().ok()?);
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let dim = match m { 1 | 3 | 5 | 7 | 8 | 10 | 12 => 31, 4 | 6 | 9 | 11 => 30, 2 => if leap { 29 } else { 28 }, _ => return None };
+    if d == 0 || d > dim || y < 1900 { return None; }
+    Some((y, m, d))
+}
+
+/// Tanggal sipil UTC dari milidetik epoch.
+pub fn civil_from_ms(ms: i64) -> (i32, u32, u32) {
+    let z = ms.div_euclid(86_400_000) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
+    ((y + if m <= 2 { 1 } else { 0 }) as i32, m, d)
+}
+
+pub fn age_at(birth: (i32, u32, u32), today: (i32, u32, u32)) -> i32 {
+    let mut a = today.0 - birth.0;
+    if (today.1, today.2) < (birth.1, birth.2) { a -= 1; }
+    a.max(0)
+}
+
+fn recovery_code() -> String {
+    let mut rng = rand::thread_rng();
+    let raw: Vec<u8> = (0..12).map(|_| REC_CHARS[(rng.next_u32() as usize) % REC_CHARS.len()]).collect();
+    raw.chunks(4).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join("-")
+}
+
+pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, AuthErr> {
+    hit(c, &format!("reg:{}", req.ip), 5, 3600).await?;
+    let name = req.name.trim();
+    let username = req.username.trim().to_lowercase();
+    let pw = req.password.trim();
+    let birth = req.birth.trim();
+    let email = req.email.trim().to_lowercase();
+    if name.is_empty() || name.chars().count() > 40 { return Err(e("bad_name", 400)); }
+    if !ok_username(&username) { return Err(e("bad_username", 400)); }
+    if pw.chars().count() < 6 || pw.chars().count() > 100 || pw.chars().any(|ch| ch.is_whitespace()) { return Err(e("bad_password", 400)); }
+    let bd = parse_date(birth).ok_or(e("bad_age", 400))?;
+    let today = civil_from_ms(now_ms());
+    if (bd.0, bd.1, bd.2) > today { return Err(e("bad_age", 400)); }
+    if age_at(bd, today) < MIN_AGE { return Err(e("too_young", 400)); }
+    if !ok_email(&email) { return Err(e("bad_email", 400)); }
+    if c.query_opt("select 1 from users where lower(email)=$1 union select 1 from google_accounts where lower(email)=$1 limit 1", &[&email]).await?.is_some() {
+        return Err(e("email_taken", 409));
+    }
+    let (salt, hash) = hash_pw(pw);
+    let code = recovery_code();
+    let raw: String = code.replace('-', "");
+    let (rsalt, rhash) = hash_pw(&raw);
+    let slot = req.slot.as_ref().map(|x| x.chars().take(10).collect::<String>());
+    let t = now_ms();
+    let tx = c.transaction().await?;
+    let row = match tx.query_one(
+        "insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email, rec_hash, rec_salt) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id",
+        &[&username, &name, &birth, &hash, &salt, &t, &slot, &email, &rhash, &rsalt]).await {
+        Ok(r) => r,
+        Err(err) => { if err.code().map(|c| c.code()) == Some("23505") { return Err(e("username_taken", 409)); } return Err(e("server_error", 500)); }
+    };
+    let uid: i64 = row.get(0);
+    let token = new_token();
+    tx.execute("insert into sessions(token_hash, user_id, created, expires, device, last_seen) values ($1,$2,$3,$4,$5,$3)", &[&sha_hex(&token), &uid, &t, &(t + SESSION_MS), &clean_device(&req.device)]).await?;
+    tx.commit().await?;
+    Ok(RegisterOk { user_id: uid, token, recovery: code })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,6 +224,22 @@ mod tests {
         let (a, b) = (new_token(), new_token());
         assert_ne!(a, b); assert_eq!(a.len(), 43);
         assert_eq!(sha_hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+    #[test]
+    fn validasi_daftar() {
+        assert!(ok_username("abc_12") && !ok_username("ab") && !ok_username("Abc") && !ok_username("a b c"));
+        assert!(ok_email("a@mail.test") && !ok_email("bukan-email") && !ok_email("a@b") && !ok_email("a b@c.d") && !ok_email("a@@c.d"));
+        assert_eq!(parse_date("2000-02-29"), Some((2000, 2, 29)));
+        assert_eq!(parse_date("2001-02-29"), None);
+        assert_eq!(parse_date("1899-01-01"), None);
+        assert_eq!(parse_date("2000-1-01"), None);
+        assert_eq!(civil_from_ms(0), (1970, 1, 1));
+        assert_eq!(civil_from_ms(1_796_614_080_000), (2026, 12, 7));
+        assert_eq!(age_at((2000, 6, 15), (2026, 6, 14)), 25);
+        assert_eq!(age_at((2000, 6, 15), (2026, 6, 15)), 26);
+        let c = recovery_code();
+        assert_eq!(c.len(), 14);
+        assert_eq!(c.matches('-').count(), 2);
     }
     #[test]
     fn perangkat_dibersihkan() { assert_eq!(clean_device("  Pixel <7>  "), "Pixel 7"); }

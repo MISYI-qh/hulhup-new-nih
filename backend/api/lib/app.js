@@ -308,61 +308,35 @@ const DUMMY = { salt: '00'.repeat(16), hash: '00'.repeat(64) };
 const routes = [];
 const route = (method, re, fn) => routes.push([method, re, fn]);
 
-route('POST', /^\/register$/, async (c) => {
-  await hit(`reg:${c.ip}`, 5, 3600);
-  const b = c.body;
-  const name = String(b.name ?? '').trim(), username = String(b.username ?? '').trim().toLowerCase(), pw = String(b.password ?? '').trim(), birth = String(b.birth ?? '').trim();
-  if (!name || name.length > 40) throw new ApiErr('bad_name');
-  if (!UN.test(username)) throw new ApiErr('bad_username');
-  if (pw.length < 6 || pw.length > 100 || /\s/.test(pw)) throw new ApiErr('bad_password');
-  if (!okBirth(birth)) throw new ApiErr('bad_age');
-  if (ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
-  const email = String(b.email ?? '').trim().toLowerCase();
-  if (!okEmail(email)) throw new ApiErr('bad_email');
-  if (await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [email])) throw new ApiErr('email_taken', 409);
-  const { salt, hash } = await hashPw(pw);
-  let u;
+// Masuk dan daftar dikerjakan layanan Rust (AUTH_RS_URL = alamat dasar, mis. https://hulhup-auth.vercel.app/v1).
+async function rustAuth(path, c, body) {
+  const base = process.env.AUTH_RS_URL, secret = process.env.AUTH_RS_SECRET;
+  if (!base || !secret) throw new ApiErr('auth_unavailable', 503);
+  let r, j;
   try {
-    u = await one(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
-      [username, name, birth, hash, salt, now(), c.body.slot ? String(c.body.slot).slice(0, 10) : null, email]);
-  } catch (e) {
-    if (e.code === '23505') throw new ApiErr('username_taken', 409);
-    throw e;
+    r = await fetch(base.replace(/\/+$/, '') + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-auth-secret': secret }, signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ ...body, ip: c.ip, device: deviceOf(c.req) }) });
+    j = await r.json().catch(() => null);
+  } catch (e) { console.error('auth_rs_down', e.message); throw new ApiErr('auth_unavailable', 503); }
+  if (!j) { console.error('auth_rs_bad_body', r.status); throw new ApiErr('auth_unavailable', 503); }
+  if (!r.ok) {
+    if (r.status >= 500 || r.status === 401 && j.error === 'unauthorized') { console.error('auth_rs_fail', r.status, String(j.error || '').slice(0, 160)); throw new ApiErr('auth_unavailable', 503); }
+    throw new ApiErr(j.error || 'server_error', r.status);
   }
-  const code = await issueRecovery(u.id);
-  return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today), recovery: code };
-});
-
-// Login lewat layanan Rust (AUTH_RS_URL). Hanya jika layanan mati/error, jatuh ke jalur Node di bawah.
-async function rustLogin(c) {
-  const url = process.env.AUTH_RS_URL, secret = process.env.AUTH_RS_SECRET;
-  if (!url || !secret) return null;
-  try {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-auth-secret': secret }, signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({ username: String(c.body.username ?? ''), password: String(c.body.password ?? ''), ip: c.ip, device: deviceOf(c.req) }) });
-    if (r.status >= 500 || r.status === 401 && (await r.clone().json().catch(() => ({}))).error === 'unauthorized') { console.error('auth_rs_fail status', r.status, (await r.text().catch(() => '')).slice(0, 160)); return null; }
-    const j = await r.json().catch(() => null);
-    if (!j) { console.error('auth_rs_fail body'); return null; }
-    console.error('auth_rs_via status', r.status);
-    if (!r.ok) throw new ApiErr(j.error || 'server_error', r.status);
-    return j;
-  } catch (e) { if (e instanceof ApiErr) throw e; console.error('auth_rs_fail', e.message); return null; }
+  return j;
 }
 
+route('POST', /^\/register$/, async (c) => {
+  const b = c.body;
+  const j = await rustAuth('/register', c, { name: String(b.name ?? ''), username: String(b.username ?? ''), password: String(b.password ?? ''), birth: String(b.birth ?? ''), email: String(b.email ?? ''), slot: b.slot ? String(b.slot).slice(0, 10) : null });
+  const u = await one('select * from users where id=$1', [j.user_id]);
+  return { token: j.token, user: await uv(u, u, c.today), recovery: j.recovery };
+});
+
 route('POST', /^\/login$/, async (c) => {
-  const viaRust = await rustLogin(c);
-  if (viaRust) {
-    const ru = await one('select * from users where id=$1', [viaRust.user_id]);
-    if (ru) return { token: viaRust.token, user: await uv(ru, ru, c.today) };
-  }
-  const username = String(c.body.username ?? '').trim().toLowerCase();
-  await hit(`login:${c.ip}`, 20, 600);
-  await hit(`loginu:${username}`, 8, 600);
-  const u = await one('select * from users where username=$1 or lower(email)=$1 or id in (select user_id from google_accounts where lower(email)=$1) order by (username=$1) desc, (lower(email)=$1) desc limit 1', [username]);
-  const okPw = u ? await checkPw(String(c.body.password ?? '').trim(), u.pass_salt, u.pass_hash) : (await checkPw(String(c.body.password ?? '').trim(), DUMMY.salt, DUMMY.hash), false); // waktu sama walau akun tidak ada
-  if (!u || !okPw) throw new ApiErr('bad_credentials', 401);
-  if (u.status !== 'active') throw new ApiErr('banned', 403);
-  return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today) };
+  const j = await rustAuth('/login', c, { username: String(c.body.username ?? ''), password: String(c.body.password ?? '') });
+  const u = await one('select * from users where id=$1', [j.user_id]);
+  return { token: j.token, user: await uv(u, u, c.today) };
 });
 
 // ---------- lupa kata sandi: kode 6 angka lewat email (Resend) ----------
