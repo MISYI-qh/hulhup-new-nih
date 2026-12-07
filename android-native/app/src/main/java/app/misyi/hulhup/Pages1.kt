@@ -110,6 +110,11 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     var reg by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }; var user by remember { mutableStateOf("") }; var pw by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }; var email by remember { mutableStateOf("") }
     var gTok by remember { mutableStateOf<String?>(null) }
+    var codeStep by remember { mutableStateOf(false) }; var ecode by remember { mutableStateOf("") }
+    fun sendCode() {
+        busy = true
+        sc.launch { try { Api.req("POST", "/register/code", JSONObject().put("email", email.trim())); toast(s.t("reg_code_sent")); codeStep = true } catch (e: Exception) { toast(s.err(e), true) }; busy = false }
+    }
     suspend fun fin(@Suppress("UNUSED_PARAMETER") rj: JSONObject) { Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}") }
     fun goG() {
         busy = true
@@ -126,11 +131,12 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
         sc.launch { try { fin(s.authG(JSONObject().put("token", gTok).put("name", name).put("username", user).put("birth", age))) } catch (e: Exception) { toast(s.err(e), true); busy = false } }
     }
     fun go() {
+        if (reg && !codeStep) { sendCode(); return }
         busy = true
         sc.launch {
             try {
                 if (reg) {
-                    s.auth("/register", JSONObject().put("name", name).put("username", user).put("password", pw).put("birth", age).put("email", email.trim()))
+                    s.auth("/register", JSONObject().put("name", name).put("username", user).put("password", pw).put("birth", age).put("email", email.trim()).put("email_code", ecode.trim()))
                 } else s.auth("/login", JSONObject().put("username", user).put("password", pw))
                 Nav.back(); toast("${s.t("welcome")}, ${s.me!!.name}")
             } catch (e: Exception) { toast(s.err(e), true); busy = false }
@@ -154,10 +160,12 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                 Spacer(Modifier.height(16.dp))
                 Field(s.t("password"), pw, { pw = it }, secret = true)
                 if (reg) HText(s.t("pw_not_email"), 12.5f, FontWeight.ExtraBold, Heart, modifier = Modifier.padding(top = 6.dp))
-                if (reg) { Spacer(Modifier.height(16.dp)); Field(s.t("email"), email, { email = it }, max = 120); Spacer(Modifier.height(16.dp)); BirthField(s.t("age"), age) { age = it } }
+                if (reg) { Spacer(Modifier.height(16.dp)); Field(s.t("email"), email, { email = it; codeStep = false; ecode = "" }, max = 120); Spacer(Modifier.height(16.dp)); BirthField(s.t("age"), age) { age = it } }
+                if (reg && codeStep) { Spacer(Modifier.height(16.dp)); Field(s.t("reg_code"), ecode, { ecode = it }, max = 6); HText(s.t("reg_code_hint"), 12.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(top = 6.dp)) }
             }
             Spacer(Modifier.height(28.dp))
-            PBtn(if (reg) s.t("register") else s.t("login"), { go() }, loading = busy)
+            PBtn(if (reg) s.t(if (codeStep) "register" else "reg_send_code") else s.t("login"), { go() }, loading = busy)
+            if (reg && codeStep) { Spacer(Modifier.height(10.dp)); PBtn(s.t("forgot_send"), { sendCode() }, ghost = true) }
             if (!reg) Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
                 Tap(onTap = { go("/recover") }) { HText(s.t("forgot"), 15f, FontWeight.Bold, acc(), Modifier.padding(8.dp)) }
             }

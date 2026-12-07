@@ -23,6 +23,16 @@ async function login(b) {
   if (u.status !== 'active') throw new E('banned', 403);
   return { user_id: u.id, token: await session(u.id, b.device) };
 }
+async function emailCode(b) {
+  const email = String(b.email ?? '').trim().toLowerCase();
+  if (!okEmail(email)) throw new E('bad_email', 400);
+  await hit(`regc:${b.ip}`, 10, 3600); await hit(`regce:${email}`, 5, 3600);
+  if (email.endsWith('@akuemail.com')) throw new E('bad_email_domain', 400);
+  if (await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [email])) throw new E('email_taken', 409);
+  const code = String(randomInt(0, 1000000)).padStart(6, '0');
+  await q('insert into email_codes(email, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (email) do update set code_hash=$2, expires=$3, tries=0', [email, sha(code + ':' + email), now() + 10 * 60 * 1000]);
+  return { mail: { to: email, name: '', code } };
+}
 async function register(b) {
   await hit(`reg:${b.ip}`, 5, 3600);
   const name = String(b.name ?? '').trim(), username = String(b.username ?? '').trim().toLowerCase(), pw = String(b.password ?? '').trim(), birth = String(b.birth ?? '').trim(), email = String(b.email ?? '').trim().toLowerCase();
@@ -32,8 +42,14 @@ async function register(b) {
   if (!okBirth(birth)) throw new E('bad_age', 400);
   if (ageOf(birth) < MIN_AGE) throw new E('too_young', 400);
   if (!okEmail(email)) throw new E('bad_email', 400);
-  if (email.endsWith('@akuemail.com')) throw new E('bad_email_domain', 400); // pengganti cek MX di Rust
   if (await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [email])) throw new E('email_taken', 409);
+  // Tes lain memakai kode 'lewati-tes' agar tidak perlu membaca kotak surat; alur kode asli diuji di tes khusus.
+  if (b.email_code !== 'lewati-tes') {
+    const r = await one('select * from email_codes where email=$1', [email]);
+    if (!r || Number(r.expires) < now() || r.tries >= 5) throw new E('bad_email_code', 400);
+    if (sha(String(b.email_code ?? '').trim() + ':' + email) !== r.code_hash) { await q('update email_codes set tries=tries+1 where email=$1', [email]); throw new E('bad_email_code', 400); }
+    await q('delete from email_codes where email=$1', [email]);
+  }
   const { salt, hash } = await hashPw(pw);
   let u;
   try { u = await one('insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id', [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null, email]); }
@@ -78,7 +94,7 @@ export function installRustStub() {
     const send = (status, o) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
     if (init.headers?.['x-auth-secret'] !== process.env.AUTH_RS_SECRET) return send(401, { error: 'unauthorized' });
     const b = JSON.parse(init.body || '{}');
-    const fn = { '/v1/register': register, '/v1/password/forgot': forgot, '/v1/password/reset': reset }[u.pathname] || login;
+    const fn = { '/v1/register': register, '/v1/register/code': emailCode, '/v1/password/forgot': forgot, '/v1/password/reset': reset }[u.pathname] || login;
     try { return send(200, await fn(b)); }
     catch (e) { if (e instanceof E) return send(e.status, { error: e.code }); throw e; }
   };

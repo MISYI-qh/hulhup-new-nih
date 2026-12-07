@@ -120,6 +120,27 @@ pub async fn email_domain_ok(domain: &str) -> bool {
     }
 }
 
+// ---------- kode verifikasi email saat daftar ----------
+#[derive(Debug, Deserialize)]
+pub struct EmailCodeReq { #[serde(default)] pub email: String, #[serde(default)] pub ip: String }
+
+fn email_code_hash(code: &str, email: &str) -> String { sha_hex(&format!("{}:{}", code, email)) }
+
+/// Kirim kode 6 angka ke email calon pendaftar. Email harus benar, domainnya bisa menerima email, dan belum dipakai akun lain.
+pub async fn email_code(c: &Client, req: &EmailCodeReq) -> Result<MailJob, AuthErr> {
+    let email = req.email.trim().to_lowercase();
+    if !ok_email(&email) { return Err(e("bad_email", 400)); }
+    hit(c, &format!("regc:{}", req.ip), 10, 3600).await?;
+    hit(c, &format!("regce:{}", email), 5, 3600).await?;
+    if !email_domain_ok(email.rsplit('@').next().unwrap_or("")).await { return Err(e("bad_email_domain", 400)); }
+    if c.query_opt("select 1 from users where lower(email)=$1 union select 1 from google_accounts where lower(email)=$1 limit 1", &[&email]).await?.is_some() {
+        return Err(e("email_taken", 409));
+    }
+    let code = format!("{:06}", rand::thread_rng().next_u32() % 1_000_000);
+    c.execute("insert into email_codes(email, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (email) do update set code_hash=$2, expires=$3, tries=0", &[&email, &email_code_hash(&code, &email), &(now_ms() + 10 * 60 * 1000)]).await?;
+    Ok(MailJob { to: email, name: String::new(), code })
+}
+
 // ---------- daftar ----------
 pub const MIN_AGE: i32 = 13;
 
@@ -131,6 +152,7 @@ pub struct RegisterReq {
     #[serde(default)] pub birth: String,
     #[serde(default)] pub email: String,
     #[serde(default)] pub slot: Option<String>,
+    #[serde(default)] pub email_code: String,
     #[serde(default)] pub ip: String,
     #[serde(default)] pub device: String,
 }
@@ -194,9 +216,16 @@ pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, A
     if (bd.0, bd.1, bd.2) > today { return Err(e("bad_age", 400)); }
     if age_at(bd, today) < MIN_AGE { return Err(e("too_young", 400)); }
     if !ok_email(&email) { return Err(e("bad_email", 400)); }
-    if !email_domain_ok(email.rsplit('@').next().unwrap_or("")).await { return Err(e("bad_email_domain", 400)); }
     if c.query_opt("select 1 from users where lower(email)=$1 union select 1 from google_accounts where lower(email)=$1 limit 1", &[&email]).await?.is_some() {
         return Err(e("email_taken", 409));
+    }
+    // Bukti email milik pendaftar: kode 6 angka yang dikirim ke email itu (10 menit, maks 5 salah, sekali pakai).
+    let Some(cr) = c.query_opt("select code_hash, expires, tries from email_codes where email=$1", &[&email]).await? else { return Err(e("bad_email_code", 400)) };
+    let (ch, cexp, ctries): (String, i64, i32) = (cr.get(0), cr.get(1), cr.get(2));
+    if cexp < now_ms() || ctries >= 5 { return Err(e("bad_email_code", 400)); }
+    if !bool::from(email_code_hash(req.email_code.trim(), &email).as_bytes().ct_eq(ch.as_bytes())) {
+        c.execute("update email_codes set tries=tries+1 where email=$1", &[&email]).await?;
+        return Err(e("bad_email_code", 400));
     }
     let (salt, hash) = hash_pw(pw);
     let slot = req.slot.as_ref().map(|x| x.chars().take(10).collect::<String>());
@@ -211,6 +240,7 @@ pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, A
     let uid: i64 = row.get(0);
     let token = new_token();
     tx.execute("insert into sessions(token_hash, user_id, created, expires, device, last_seen) values ($1,$2,$3,$4,$5,$3)", &[&sha_hex(&token), &uid, &t, &(t + SESSION_MS), &clean_device(&req.device)]).await?;
+    tx.execute("delete from email_codes where email=$1", &[&email]).await?;
     tx.commit().await?;
     Ok(RegisterOk { user_id: uid, token })
 }

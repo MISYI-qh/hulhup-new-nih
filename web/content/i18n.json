@@ -2312,8 +2312,8 @@
 "Send code"
 ],
 "forgot_sent": [
-"Jika akunmu punya email, kode 6 angka sudah dikirim.",
-"If your account has an email, a 6-digit code was sent."
+"Kode 6 angka sudah dikirim ke emailmu.",
+"A 6-digit code was sent to your email."
 ],
 "forgot_code": [
 "Kode 6 angka",
@@ -2386,6 +2386,26 @@
 "e_bad_email_domain": [
 "Alamat email ini tidak bisa menerima email. Pakai email yang benar-benar ada.",
 "This email address cannot receive mail. Use a real email address."
+],
+"reg_send_code": [
+"Kirim kode ke email",
+"Send code to email"
+],
+"reg_code": [
+"Kode verifikasi email",
+"Email verification code"
+],
+"reg_code_sent": [
+"Kode 6 angka sudah dikirim ke emailmu.",
+"A 6-digit code was sent to your email."
+],
+"reg_code_hint": [
+"Isi kode dari emailmu, lalu tekan Daftar. Kode berlaku 10 menit.",
+"Enter the code from your email, then tap Register. It is valid for 10 minutes."
+],
+"e_bad_email_code": [
+"Kode verifikasi email salah atau kedaluwarsa.",
+"The email verification code is wrong or expired."
 ],
 "e_email_taken": [
 "Email ini sudah dipakai akun lain. Masuk saja atau pakai email lain.",

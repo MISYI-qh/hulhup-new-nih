@@ -78,10 +78,13 @@ export function AuthScreen() {
     try { const j = await s.authG({ token: gTok, name, username: user, birth: age }); await finish(j); }
     catch (e: any) { setBusy(false); toast(s.err(e), { bad: true }); }
   };
+  const [codeStep, setCodeStep] = useState(false), [ecode, setEcode] = useState('');
+  const sendCode = async () => { setBusy(true); try { await Api.req('POST', '/register/code', { email: email.trim() }); toast(s.t('reg_code_sent')); setCodeStep(true); } catch (e) { toast(s.err(e), { bad: true }); } setBusy(false); };
   const go = async () => {
+    if (reg && !codeStep) { await sendCode(); return; }
     setBusy(true);
     try {
-      if (reg) await s.auth('/register', { name, username: user, password: pw, birth: age, email });
+      if (reg) await s.auth('/register', { name, username: user, password: pw, birth: age, email: email.trim(), email_code: ecode.trim() });
       else await s.auth('/login', { username: user, password: pw });
       toast(`${s.t('welcome')}, ${s.me!.name}`); n.back();
     } catch (e) { toast(s.err(e), { bad: true }); setBusy(false); }
@@ -104,10 +107,12 @@ export function AuthScreen() {
         <Field label={reg ? s.t('username') : s.t('user_or_email')} value={user} onChange={setUser} max={reg ? 20 : 254} auto="username" />
         <Field label={s.t('password')} value={pw} onChange={setPw} secret auto={reg ? 'new-password' : 'current-password'} />
         {reg ? <div style={{ fontWeight: 800, fontSize: 12.5, color: 'var(--bad, #d33)', marginTop: -8, letterSpacing: .2 }}>{s.t('pw_not_email')}</div> : null}
-        {reg ? <Field label={s.t('email')} value={email} onChange={setEmail} max={254} auto="email" type="email" /> : null}
+        {reg ? <Field label={s.t('email')} value={email} onChange={(v) => { setEmail(v); setCodeStep(false); setEcode(''); }} max={254} auto="email" type="email" /> : null}
         {reg ? <BirthField label={s.t('age')} value={age} onChange={setAge} /> : null}
+        {reg && codeStep ? <Field label={s.t('reg_code')} value={ecode} onChange={setEcode} max={6} auto="one-time-code" /> : null}
+        {reg && codeStep ? <div style={{ fontWeight: 700, fontSize: 12.5, color: 'var(--sub)', marginTop: -8 }}>{s.t('reg_code_hint')}</div> : null}
       </div>
-      <div style={{ height: 28 }} /><PBtn loading={busy} onClick={go}>{reg ? s.t('register') : s.t('login')}</PBtn>
+      <div style={{ height: 28 }} /><PBtn loading={busy} onClick={go}>{reg ? s.t(codeStep ? 'register' : 'reg_send_code') : s.t('login')}</PBtn>{reg && codeStep ? <div style={{ marginTop: 10 }}><PBtn ghost loading={busy} onClick={sendCode}>{s.t('forgot_send')}</PBtn></div> : null}
       {!reg ? <div style={{ textAlign: 'center', paddingTop: 14 }}><Link href="/recover" style={{ color: 'var(--acc)', fontWeight: 700, padding: 8, display: 'inline-block' }}>{s.t('forgot')}</Link></div> : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '22px 0 14px', color: 'var(--sub)', fontSize: 13 }}><div style={{ flex: 1, height: 1, background: 'currentColor', opacity: .2 }} />{s.t('or')}<div style={{ flex: 1, height: 1, background: 'currentColor', opacity: .2 }} /></div>
       <button className="tap" disabled={busy} onClick={goG} style={{ width: '100%', height: 52, borderRadius: 26, border: '1.5px solid color-mix(in srgb, var(--ink) 18%, transparent)', background: 'var(--bg)', color: 'var(--ink)', fontWeight: 700, fontSize: 15, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}><svg width="20" height="20" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>{s.t('google_continue')}</button>

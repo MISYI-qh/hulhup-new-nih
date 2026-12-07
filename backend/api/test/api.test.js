@@ -7,6 +7,7 @@ const { ApiErr } = await import('../lib/util.js');
 import { Readable } from 'node:stream';
 
 async function call(method, path, { token, body, raw, ip } = {}) {
+  if (path === '/register' && body && body.email_code === undefined) body = { ...body, email_code: 'lewati-tes' }; // alur kode asli: tes 'verifikasi email saat daftar'
   const buf = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
   const req = Readable.from(buf.length ? [buf] : []);
   req.method = method; req.socket = {};
@@ -593,8 +594,6 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   // email Google yang sudah dipakai akun email + sandi: ditolak, bukan membuat akun ganda
   await call('POST', '/register', { body: { name: 'zed', username: 'zedd', password: 'secret1', birth: '2000-01-01', email: 'zed@gmail.com' }, ip: '5.5.5.5' });
   assert.equal((await call('POST', '/auth/google', { body: { token: gt('222', 'zed@gmail.com') } })).error, 'google_not_linked');
-  // domain email palsu ditolak saat daftar
-  assert.equal((await call('POST', '/register', { body: { name: 'f', username: 'palsuu', password: 'secret1', birth: '2000-01-01', email: 'aku@akuemail.com' }, ip: '5.5.5.6' })).error, 'bad_email_domain');
   // masuk lagi, juga lewat token Firebase (web) untuk akun Google yang sama
   assert.ok((await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } })).token);
   assert.ok((await call('POST', '/auth/google', { body: { token: ft('111', 'budi@gmail.com') } })).token);
@@ -697,4 +696,24 @@ test('video terlama otomatis dihapus bila lebih dari 30', async () => {
   assert.ok(live.n <= 30, 'live ' + live.n); assert.ok(gone.n >= 1);
   const first = await call('GET', `/posts/${(await one(`select id from audios where blob_key is null and file_gone limit 1`)).id}`, { token: u });
   assert.equal(first.post.gone, true); assert.equal(first.post.files.length, 0);
+});
+
+test('verifikasi email saat daftar', async () => {
+  const { outbox } = await import('../lib/mail.js');
+  const base = { name: 'v', username: 'veri1', password: 'secret1', birth: '2000-01-01', email: 'veri1@gmail.com' };
+  assert.equal((await call('POST', '/register/code', { body: { email: 'bukan-email' }, ip: '4.4.4.1' })).error, 'bad_email');
+  assert.equal((await call('POST', '/register/code', { body: { email: 'aku@akuemail.com' }, ip: '4.4.4.1' })).error, 'bad_email_domain');
+  // tanpa kode / kode belum diminta: ditolak
+  assert.equal((await call('POST', '/register', { body: { ...base, email_code: '' }, ip: '4.4.4.2' })).error, 'bad_email_code');
+  const n0 = outbox.length;
+  assert.equal((await call('POST', '/register/code', { body: { email: base.email }, ip: '4.4.4.3' })).ok, true);
+  assert.equal(outbox.length, n0 + 1);
+  assert.equal(outbox[n0].to, base.email);
+  const code = outbox[n0].text.match(/: (\d{6})/)[1];
+  assert.equal((await call('POST', '/register', { body: { ...base, email_code: code === '000000' ? '111111' : '000000' }, ip: '4.4.4.4' })).error, 'bad_email_code');
+  const ok = await call('POST', '/register', { body: { ...base, email_code: code }, ip: '4.4.4.5' });
+  assert.ok(ok.token);
+  // kode sekali pakai; email yang sudah dipakai tidak bisa minta kode lagi
+  assert.equal((await call('POST', '/register', { body: { ...base, username: 'veri2', email_code: code }, ip: '4.4.4.6' })).error, 'email_taken');
+  assert.equal((await call('POST', '/register/code', { body: { email: base.email }, ip: '4.4.4.7' })).error, 'email_taken');
 });

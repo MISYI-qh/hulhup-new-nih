@@ -1,5 +1,5 @@
 use http_body_util::BodyExt;
-use hulhup_auth::{forgot, login, register, reset, ForgotReq, LoginReq, RegisterReq, ResetReq};
+use hulhup_auth::{email_code, forgot, login, register, reset, EmailCodeReq, ForgotReq, LoginReq, RegisterReq, ResetReq};
 use subtle::ConstantTimeEq;
 use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
@@ -47,6 +47,7 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     macro_rules! parse { ($t:ty) => { match serde_json::from_slice::<$t>(&bytes) { Ok(b) => b, Err(_) => return json(400, r#"{"error":"bad_request"}"#.into()) } }; }
     let res: Result<String, hulhup_auth::AuthErr> = match op.as_str() {
         "register" => { let b = parse!(RegisterReq); register(&mut client, &b).await.map(|o| serde_json::to_string(&o).unwrap_or_default()) }
+        "emailcode" => { let b = parse!(EmailCodeReq); email_code(&client, &b).await.map(|m| serde_json::json!({ "mail": m }).to_string()) }
         "forgot" => { let b = parse!(ForgotReq); forgot(&client, &b).await.map(|m| serde_json::json!({ "mail": m }).to_string()) }
         "reset" => { let b = parse!(ResetReq); reset(&mut client, &b).await.map(|_| r#"{"ok":true}"#.to_string()) }
         _ => { let b = parse!(LoginReq); login(&client, &b).await.map(|o| serde_json::to_string(&o).unwrap_or_default()) }

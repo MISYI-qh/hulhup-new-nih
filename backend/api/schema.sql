@@ -475,3 +475,6 @@ CREATE INDEX IF NOT EXISTS photo_log_user ON photo_log(user_id, at);
 
 -- video terlama dihapus otomatis bila lebih dari 60; post tetap ada dengan keterangan
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS file_gone BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- kode verifikasi email saat daftar (10 menit, maks 5 salah)
+CREATE TABLE IF NOT EXISTS email_codes (email TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires BIGINT NOT NULL, tries INT NOT NULL DEFAULT 0);

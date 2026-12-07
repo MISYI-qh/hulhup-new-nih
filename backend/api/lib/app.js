@@ -316,9 +316,21 @@ async function rustAuth(path, c, body) {
   return j;
 }
 
+const escHtml = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const codeMail = (name, code, intro, note) => `<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#1b1b1f"><img src="https://hulhup.my.id/icons/Icon-192.png" width="56" height="56" alt="Hulhup" style="border-radius:14px;display:block;margin-bottom:16px"><p>Halo${name ? ' ' + escHtml(name) : ''},</p><p>${escHtml(intro)}</p><p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:12px 0">${escHtml(code)}</p><p>Berlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.</p>${note ? `<p style="color:#6b6b73;font-size:13px">${escHtml(note)}</p>` : ''}</div>`;
+
+// Kode verifikasi email untuk pendaftaran (Rust membuat/menyimpan kode, email dikirim dari sini).
+route('POST', /^\/register\/code$/, async (c) => {
+  const j = await rustAuth('/register/code', c, { email: String(c.body.email ?? '') });
+  const { to, code } = j.mail;
+  try { await sendMail({ to, subject: `Kode verifikasi email Hulhup: ${code}`, html: codeMail('', code, 'Kode untuk memverifikasi email saat mendaftar di Hulhup:', ''), text: `Halo,\n\nKode untuk memverifikasi email saat mendaftar di Hulhup: ${code}\nBerlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.` }); }
+  catch (e) { console.error('mail_fail', e.message); throw new ApiErr('mail_failed', 502); }
+  return { ok: true };
+});
+
 route('POST', /^\/register$/, async (c) => {
   const b = c.body;
-  const j = await rustAuth('/register', c, { name: String(b.name ?? ''), username: String(b.username ?? ''), password: String(b.password ?? ''), birth: String(b.birth ?? ''), email: String(b.email ?? ''), slot: b.slot ? String(b.slot).slice(0, 10) : null });
+  const j = await rustAuth('/register', c, { name: String(b.name ?? ''), username: String(b.username ?? ''), password: String(b.password ?? ''), birth: String(b.birth ?? ''), email: String(b.email ?? ''), email_code: String(b.email_code ?? ''), slot: b.slot ? String(b.slot).slice(0, 10) : null });
   const u = await one('select * from users where id=$1', [j.user_id]);
   return { token: j.token, user: await uv(u, u, c.today) };
 });
@@ -334,8 +346,7 @@ route('POST', /^\/password\/forgot$/, async (c) => {
   const j = await rustAuth('/password/forgot', c, { id: String(c.body.id ?? '') });
   if (j.mail) { // Rust yang membuat dan menyimpan kode; email dikirim dari sini (kunci Resend hanya ada di backend ini)
     const { to, name, code } = j.mail;
-    const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-    const html = `<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#1b1b1f"><img src="https://hulhup.my.id/icons/Icon-192.png" width="56" height="56" alt="Hulhup" style="border-radius:14px;display:block;margin-bottom:16px"><p>Halo ${esc(name)},</p><p>Kode untuk mengatur ulang kata sandi Hulhup kamu:</p><p style="font-size:32px;letter-spacing:6px;font-weight:bold;margin:12px 0">${esc(code)}</p><p>Berlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.</p><p style="color:#6b6b73;font-size:13px">PENTING: kata sandi Hulhup bukan kata sandi email kamu.</p></div>`;
+    const html = codeMail(name, code, 'Kode untuk mengatur ulang kata sandi Hulhup kamu:', 'PENTING: kata sandi Hulhup bukan kata sandi email kamu.');
     try { await sendMail({ to, subject: `Kode pemulihan Hulhup: ${code}`, html, text: `Halo ${name},\n\nKode untuk mengatur ulang kata sandi Hulhup kamu: ${code}\nBerlaku 10 menit dan hanya bisa dipakai sekali. Jika bukan kamu yang meminta, abaikan email ini.\n\nPENTING: kata sandi Hulhup bukan kata sandi email kamu.` }); }
     catch (e) { console.error('mail_fail', e.message); throw new ApiErr('mail_failed', 502); }
   }
