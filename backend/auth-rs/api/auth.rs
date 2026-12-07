@@ -28,7 +28,10 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     let bytes = req.into_body().collect().await?.to_bytes();
     if bytes.len() > 4096 { return json(413, r#"{"error":"too_large"}"#.into()); }
     let body: LoginReq = match serde_json::from_slice(&bytes) { Ok(b) => b, Err(_) => return json(400, r#"{"error":"bad_request"}"#.into()) };
-    let client = connect().await?;
+    let client = match connect().await {
+        Ok(c) => c,
+        Err(e) => { let m: String = e.to_string().chars().filter(|c| c.is_ascii_alphanumeric() || " :_.-".contains(*c)).take(120).collect(); eprintln!("auth-rs connect gagal {m}"); return json(500, format!(r#"{{"error":"db_connect {}"}}"#, m)); }
+    };
     match login(&client, &body).await {
         Ok(ok) => { eprintln!("auth-rs login ok uid={}", ok.user_id); json(200, serde_json::to_string(&ok)?) }
         Err(e) => { eprintln!("auth-rs login gagal code={} status={}", e.code, e.status); json(e.status, format!(r#"{{"error":"{}"}}"#, e.code)) }

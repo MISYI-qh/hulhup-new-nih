@@ -340,7 +340,7 @@ async function rustLogin(c) {
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-auth-secret': secret }, signal: AbortSignal.timeout(8000),
       body: JSON.stringify({ username: String(c.body.username ?? ''), password: String(c.body.password ?? ''), ip: c.ip, device: deviceOf(c.req) }) });
-    if (r.status >= 500 || r.status === 401 && (await r.clone().json().catch(() => ({}))).error === 'unauthorized') { console.error('auth_rs_fail status', r.status); return null; }
+    if (r.status >= 500 || r.status === 401 && (await r.clone().json().catch(() => ({}))).error === 'unauthorized') { console.error('auth_rs_fail status', r.status, (await r.text().catch(() => '')).slice(0, 160)); return null; }
     const j = await r.json().catch(() => null);
     if (!j) { console.error('auth_rs_fail body'); return null; }
     console.error('auth_rs_via status', r.status);
