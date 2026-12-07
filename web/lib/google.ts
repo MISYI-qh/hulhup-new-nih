@@ -22,8 +22,11 @@ export async function googleToken(intent: 'login' | 'link' = 'login', redirectOn
   } catch (e: any) {
     const c = e?.code || '';
     if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') throw new Error('cancel');
-    // Tanpa pengalihan halaman: di HP penyimpanan antar-domain terpisah sehingga hasilnya hilang ("status awal hilang").
-    if (c === 'auth/operation-not-supported-in-this-environment' || c === 'auth/web-storage-unsupported') throw new Error('auth/popup-blocked');
+    if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment' || c === 'auth/web-storage-unsupported') {
+      try { sessionStorage.setItem(PEND, intent); } catch {}
+      await auth.signInWithRedirect(fa, p);
+      throw new Error('redirect');
+    }
     throw new Error(c || 'google');
   }
 }
