@@ -19,6 +19,7 @@ subtle = "2"
 base64 = "0.22"
 hex = "0.4"
 http-body-util = "0.1"
+hickory-resolver = "0.24"
 
 [lib]
 name = "hulhup_auth"

@@ -2375,6 +2375,18 @@
 "Email akun",
 "Account email"
 ],
+"e_google_not_linked": [
+"Email ini tidak terhubung ke Google. Masuk dengan email dan kata sandi, lalu hubungkan Google di Pengaturan.",
+"This email is not linked to Google. Sign in with your email and password, then link Google in Settings."
+],
+"e_account_not_found": [
+"Akun dengan nama pengguna atau email itu tidak ditemukan.",
+"No account was found with that username or email."
+],
+"e_bad_email_domain": [
+"Alamat email ini tidak bisa menerima email. Pakai email yang benar-benar ada.",
+"This email address cannot receive mail. Use a real email address."
+],
 "e_email_taken": [
 "Email ini sudah dipakai akun lain. Masuk saja atau pakai email lain.",
 "This email is already used by another account. Sign in or use another email."

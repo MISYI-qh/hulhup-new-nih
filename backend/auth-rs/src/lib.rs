@@ -103,6 +103,23 @@ pub async fn login(c: &Client, req: &LoginReq) -> Result<LoginOk, AuthErr> {
     Ok(LoginOk { user_id: uid, token })
 }
 
+// ---------- cek domain email ----------
+/// Domain harus punya catatan MX (bisa menerima email). Domain tidak ada / tanpa MX ditolak.
+/// Bila DNS sendiri gagal (timeout, galat sementara), tidak menolak supaya pendaftar asli tidak terhalang.
+pub async fn email_domain_ok(domain: &str) -> bool {
+    use hickory_resolver::config::{ResolverConfig, ResolverOpts};
+    use hickory_resolver::error::ResolveErrorKind;
+    use hickory_resolver::TokioAsyncResolver;
+    let mut opts = ResolverOpts::default();
+    opts.timeout = std::time::Duration::from_secs(3);
+    opts.attempts = 2;
+    let r = TokioAsyncResolver::tokio(ResolverConfig::cloudflare(), opts);
+    match r.mx_lookup(format!("{}.", domain.trim_end_matches('.'))).await {
+        Ok(l) => l.iter().any(|m| { let h = m.exchange().to_utf8(); h != "." && !h.is_empty() }),
+        Err(e) => !matches!(e.kind(), ResolveErrorKind::NoRecordsFound { .. }),
+    }
+}
+
 // ---------- daftar ----------
 pub const MIN_AGE: i32 = 13;
 
@@ -177,6 +194,7 @@ pub async fn register(c: &mut Client, req: &RegisterReq) -> Result<RegisterOk, A
     if (bd.0, bd.1, bd.2) > today { return Err(e("bad_age", 400)); }
     if age_at(bd, today) < MIN_AGE { return Err(e("too_young", 400)); }
     if !ok_email(&email) { return Err(e("bad_email", 400)); }
+    if !email_domain_ok(email.rsplit('@').next().unwrap_or("")).await { return Err(e("bad_email_domain", 400)); }
     if c.query_opt("select 1 from users where lower(email)=$1 union select 1 from google_accounts where lower(email)=$1 limit 1", &[&email]).await?.is_some() {
         return Err(e("email_taken", 409));
     }
@@ -206,7 +224,7 @@ fn code_hash(code: &str, uid: i64) -> String { sha_hex(&format!("{}:{}", code, u
 #[derive(Debug, Deserialize)]
 pub struct ForgotReq { #[serde(default)] pub id: String, #[serde(default)] pub ip: String }
 
-/// Email yang harus dikirim backend (kunci Resend tetap hanya di backend Node). None bila akun tidak ada: jawaban luar tetap sama.
+/// Email yang harus dikirim backend (kunci Resend tetap hanya di backend Node). Akun/email tidak ada ditolak dengan account_not_found.
 #[derive(Debug, Serialize, PartialEq)]
 pub struct MailJob { pub to: String, pub name: String, pub code: String }
 
@@ -215,9 +233,9 @@ pub async fn forgot(c: &Client, req: &ForgotReq) -> Result<Option<MailJob>, Auth
     if id.is_empty() || id.chars().count() > 120 { return Err(e("bad_request", 400)); }
     hit(c, &format!("pwf:{}", req.ip), 10, 3600).await?;
     hit(c, &format!("pwfu:{}", id), 5, 3600).await?;
-    let Some(r) = c.query_opt(FIND_USER, &[&id]).await? else { return Ok(None) };
+    let Some(r) = c.query_opt(FIND_USER, &[&id]).await? else { return Err(e("account_not_found", 404)) };
     let (uid, email, name): (i64, Option<String>, String) = (r.get(0), r.get(1), r.get(2));
-    let Some(email) = email.filter(|m| ok_email(m)) else { return Ok(None) };
+    let Some(email) = email.filter(|m| ok_email(m)) else { return Err(e("account_not_found", 404)) };
     let code = format!("{:06}", rand::thread_rng().next_u32() % 1_000_000);
     c.execute("insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0", &[&uid, &code_hash(&code, uid), &(now_ms() + 10 * 60 * 1000)]).await?;
     Ok(Some(MailJob { to: email, name, code }))

@@ -590,6 +590,11 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   assert.equal(n.need_signup, true); assert.equal(n.email, 'budi@gmail.com');
   const s = await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com'), username: 'budig', birth: '2000-01-01' } });
   assert.ok(s.token); assert.equal(s.recovery, undefined);
+  // email Google yang sudah dipakai akun email + sandi: ditolak, bukan membuat akun ganda
+  await call('POST', '/register', { body: { name: 'zed', username: 'zedd', password: 'secret1', birth: '2000-01-01', email: 'zed@gmail.com' }, ip: '5.5.5.5' });
+  assert.equal((await call('POST', '/auth/google', { body: { token: gt('222', 'zed@gmail.com') } })).error, 'google_not_linked');
+  // domain email palsu ditolak saat daftar
+  assert.equal((await call('POST', '/register', { body: { name: 'f', username: 'palsuu', password: 'secret1', birth: '2000-01-01', email: 'aku@akuemail.com' }, ip: '5.5.5.6' })).error, 'bad_email_domain');
   // masuk lagi, juga lewat token Firebase (web) untuk akun Google yang sama
   assert.ok((await call('POST', '/auth/google', { body: { token: gt('111', 'budi@gmail.com') } })).token);
   assert.ok((await call('POST', '/auth/google', { body: { token: ft('111', 'budi@gmail.com') } })).token);
@@ -650,7 +655,7 @@ test('usia minimal, email, edit post 10 menit', async () => {
 test('lupa sandi, edit penuh, notifikasi admin', async () => {
   const { outbox } = await import('../lib/mail.js');
   const u = await reg('forgy');
-  assert.equal((await call('POST', '/password/forgot', { body: { id: 'nobody-xx' } })).ok, true);
+  assert.equal((await call('POST', '/password/forgot', { body: { id: 'nobody-xx' } })).error, 'account_not_found');
   assert.equal(outbox.length, 0);
   assert.equal((await call('POST', '/password/forgot', { body: { id: 'forgy@mail.test' } })).ok, true);
   assert.equal(outbox.length, 1);

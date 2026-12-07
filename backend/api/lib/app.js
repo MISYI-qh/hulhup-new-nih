@@ -379,6 +379,9 @@ route('POST', /^\/auth\/google$/, async (c) => {
     if (ex.status !== 'active') throw new ApiErr('banned', 403);
     return { token: await newSession(ex.id, c.req), user: await uv(ex, ex, c.today) };
   }
+  // Email Google ini sudah dipakai akun yang masuk dengan email + sandi: jangan buat akun ganda, arahkan masuk lewat email.
+  const gem = String(g.email || '').toLowerCase();
+  if (gem && await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [gem])) throw new ApiErr('google_not_linked', 409);
   const b = c.body;
   if (b.username === undefined) return { need_signup: true, email: g.email, name: g.name }; // akun Google belum terhubung: minta username
   await hit(`reg:${c.ip}`, 5, 3600);

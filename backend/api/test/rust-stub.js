@@ -32,6 +32,7 @@ async function register(b) {
   if (!okBirth(birth)) throw new E('bad_age', 400);
   if (ageOf(birth) < MIN_AGE) throw new E('too_young', 400);
   if (!okEmail(email)) throw new E('bad_email', 400);
+  if (email.endsWith('@akuemail.com')) throw new E('bad_email_domain', 400); // pengganti cek MX di Rust
   if (await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [email])) throw new E('email_taken', 409);
   const { salt, hash } = await hashPw(pw);
   let u;
@@ -47,7 +48,7 @@ async function forgot(b) {
   if (!id || id.length > 120) throw new E('bad_request', 400);
   await hit(`pwf:${b.ip}`, 10, 3600); await hit(`pwfu:${id}`, 5, 3600);
   const u = await one(FIND, [id]);
-  if (!u || !u.email || !okEmail(u.email)) return { mail: null };
+  if (!u || !u.email || !okEmail(u.email)) throw new E('account_not_found', 404);
   const code = String(randomInt(0, 1000000)).padStart(6, '0');
   await q('insert into pw_reset(user_id, code_hash, expires, tries) values ($1,$2,$3,0) on conflict (user_id) do update set code_hash=$2, expires=$3, tries=0', [u.id, sha(code + ':' + u.id), now() + 10 * 60 * 1000]);
   return { mail: { to: u.email, name: u.name, code } };
