@@ -25,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -566,8 +568,13 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
     val has = a.media.isNotEmpty() || a.files.isNotEmpty() || a.url.isNotEmpty() || a.poll != null || a.hidden.isNotEmpty() || a.kind == "image" || a.kind == "video" || Regex("https?://|www\\.", RegexOption.IGNORE_CASE).containsMatchIn(text)
     if (!has) return
     Tap(Modifier.padding(top = 10.dp, end = 8.dp), .98f, onTap = { go("/login") }) {
-        Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .18f), RoundedCornerShape(20.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(ink().copy(alpha = .08f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(22.dp), tint = ink()) }
+        val dash = ink().copy(alpha = .22f)
+        Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).drawBehind {
+            val w = 1.dp.toPx()
+            drawRoundRect(dash, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(width = w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+        }.padding(14.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Logo Hulhup keabu-abuan (sama dengan web); gembok hanya untuk bagian terjadwal.
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(app.misyi.hulhup.R.drawable.hulhup_large), null, Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).alpha(.8f), colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }))
             Spacer(Modifier.width(12.dp))
             Column { HText(Store.t("guest_title"), 14.5f, FontWeight.ExtraBold); HText(Store.t("guest_sub"), 13f, color = sub()) }
         }

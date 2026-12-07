@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -22,8 +23,9 @@ val DdouqGrad = Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF8B5CF6)
 
 /** Tag @ddouq khusus (ala Meta AI di Threads): logo bulat kecil + teks "ddouq" bergradasi. */
 @Composable fun DdouqChip(fs: Float) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        DdouqLogo((fs * 1.15f).dp); Spacer(Modifier.width(4.dp))
+    // Lencana bulat seperti di web: latar tipis, logo 18dp, teks bergradasi.
+    Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(ink().copy(alpha = .06f)).padding(start = 4.dp, end = 9.dp, top = 1.dp, bottom = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        DdouqLogo(18.dp); Spacer(Modifier.width(4.dp))
         androidx.compose.material3.Text("ddouq", style = TextStyle(brush = DdouqGrad, fontSize = fs.sp, fontWeight = FontWeight.ExtraBold, fontFamily = Outfit))
     }
 }

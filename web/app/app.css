@@ -249,7 +249,7 @@ button:has(.avatar),button:has(.avatar):focus,button:has(.avatar):focus-visible,
 .lbx{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:grid;place-items:center}
 .lbx img{max-width:100vw;max-height:100vh;object-fit:contain;touch-action:pinch-zoom}
 .lbx-x{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center}
-.vpre.np{width:100%;aspect-ratio:16/9}
+.vpre.np{width:100%}
 .vp{container-type:inline-size}
 @container (max-width:320px){.vp-t.end{display:none}.vpc{gap:2px}.vp-sp{padding:0 6px;min-width:30px}}
 
