@@ -8,6 +8,8 @@ export async function sendMail({ to, subject, text, html }) {
     method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({ from: FROM, to: [to], subject, text, html }), signal: AbortSignal.timeout(10000),
   });
-  if (!r.ok) throw new Error('mail_failed_' + r.status);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error('mail_failed_' + r.status + ' ' + String(j.message || j.name || '').slice(0, 120));
+  console.error('mail_sent', r.status, j.id || ''); // id bisa dicari di dasbor Resend
   return true;
 }
