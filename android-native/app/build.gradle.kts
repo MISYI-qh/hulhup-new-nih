@@ -19,6 +19,7 @@ android {
         targetSdk = 35
         versionCode = 100000 + build
         versionName = "2.0.$build"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") } // HP saja; pustaka emulator (x86) membuat APK membengkak
         buildConfigField("String", "API_URL", "\"https://hulhup-api.vercel.app\"")
         buildConfigField("int", "BUILD", "$build")
         buildConfigField("String", "DL_KEY", "\"$dlKey\"")
