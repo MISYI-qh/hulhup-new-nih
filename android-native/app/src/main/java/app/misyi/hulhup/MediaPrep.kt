@@ -44,7 +44,7 @@ fun packMeta(meta: ByteArray, stored: ByteArray): ByteArray {
 }
 class MediaClip(val kind: String, val bytes: ByteArray, val ext: String, val secs: Int, val bmp: Bitmap? = null, val orig: ByteArray? = null)
 
-/** Utama: FFmpeg Kit (Kompres.kt). Cadangan: foto (maks sisi 1280px, JPEG ~q72, target <500KB) dan video (maks 10 dtk, ~640p H.264 700kbps + AAC 64kbps, target <3MB). */
+/** Foto: FFmpeg Kit (Kompres.kt), cadangan maks sisi 1280px JPEG ~q72. Video (maks 10 dtk, ~640p H.264 700kbps + AAC 64kbps, target <3MB). */
 object MediaPrep {
     suspend fun image(ctx: Context, uri: Uri): MediaClip? = withContext(Dispatchers.IO) {
         try {
@@ -83,9 +83,6 @@ object MediaPrep {
             r.release()
         } catch (_: Throwable) { return null }
         if (durMs <= 0) return null
-        // FFmpeg dulu (H.265). Gagal atau hasilnya melebihi batas server: pakai Media3 (H.264) seperti sebelumnya.
-        val durS = Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1)
-        Kompres.video(ctx, uri, durS)?.takeIf { it.size <= 4_000_000 }?.let { return MediaClip("video", it, "mp4", durS) }
         val out = File(ctx.cacheDir, "up_${System.nanoTime()}.mp4")
         val done = CompletableDeferred<Boolean>()
         withContext(Dispatchers.Main) {

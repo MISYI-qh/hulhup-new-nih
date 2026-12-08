@@ -784,3 +784,10 @@ test('audio terkompres boleh membawa berkas asli (paket DKS1)', async () => {
   const head = Buffer.alloc(9); head.write('DKS1', 0); head[4] = 1; head.writeUInt32BE(meta.length, 5);
   assert.equal((await call('POST', `/posts/${r.id}/audio?secs=3`, { token: t, raw: Buffer.concat([head, meta, stored]) })).ok, true);
 });
+
+test('check-in streak: sekali sehari, bertambah bila berurutan', async () => {
+  const t = await reg('runtun');
+  const a = await call('POST', '/me/checkin', { token: t }), b = await call('POST', '/me/checkin', { token: t });
+  assert.deepEqual([a.streak, a.days, a.new], [1, 1, true]);
+  assert.deepEqual([b.streak, b.days, b.new], [1, 1, false]);
+});

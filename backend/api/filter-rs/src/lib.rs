@@ -3,6 +3,7 @@
 
 pub mod acak;
 pub mod kunci;
+pub mod streak;
 
 /// Filter yang dikenal, urutannya dipakai API.
 pub const FILTERS: [&str; 10] = ["public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me"];
@@ -298,7 +299,22 @@ static mut OUT: Vec<u8> = Vec::new();
 pub unsafe extern "C" fn call(op: u32, ptr: *mut u8, len: usize) -> u64 {
     let input = Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len));
     let out = &mut *core::ptr::addr_of_mut!(OUT);
-    *out = dispatch(op, &String::from_utf8_lossy(&input)).into_bytes();
+    let teks = String::from_utf8_lossy(&input);
+    // op 14 = tampilan streak, 15 = check-in. Input: last, today, streak, days dipisah \u{1}.
+    *out = if op == 14 || op == 15 {
+        let v: Vec<&str> = teks.split('\u{1}').collect();
+        let t = |i: usize| v.get(i).copied().unwrap_or("");
+        let n = |i: usize| t(i).parse::<i64>().unwrap_or(0);
+        if op == 14 {
+            streak::tampil(t(0), t(1), n(2)).to_string()
+        } else {
+            let (baru, s, d, lewat) = streak::checkin(t(0), t(1), n(2), n(3));
+            format!("{},{s},{d},{lewat}", u8::from(baru))
+        }
+        .into_bytes()
+    } else {
+        dispatch(op, &teks).into_bytes()
+    };
     ((out.as_ptr() as u64) << 32) | out.len() as u64
 }
 

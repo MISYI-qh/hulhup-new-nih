@@ -65,3 +65,10 @@ export const buka = (seed, konteks, data) => sandi(true, seed, konteks, data);
 export const terkunci = (data) => data.length > 4 && data[0] === 0xff && data.toString('latin1', 1, 4) === 'HH1';
 /** Isi tertutup (audiens terbatas / digembok) saja yang dienkripsi. */
 export const perluKunci = (rand, unlockAt) => run(13, [clean(rand || ''), Number(unlockAt) > Date.now() ? '1' : '0'].join(SEP)) === '1';
+
+const hari = (op, u, today) => run(op, [u.last_day || '', today, u.streak || 0, u.days || 0].map(clean).join(SEP));
+export const streakOf = (u, today) => Number(hari(14, u, today));
+export function checkinStreak(u, today) {
+  const [baru, streak, days, missed] = hari(15, u, today).split(',').map(Number);
+  return { isNew: baru === 1, streak, days, missed };
+}

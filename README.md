@@ -12,7 +12,7 @@ Kata sandi di-hash scrypt dan semua pekerjaan beratnya ada di Rust. Pembatasan l
 Masih di Node: validasi sesi tiap permintaan, daftar perangkat/keluar, dan masuk Google.
 
 ## Filter
-Semua aturan filter (Acak, Hups, profil, cari, sematan, audiens, akses ddouq) ditulis di Rust: `backend/api/filter-rs/src/lib.rs`, dipakai API sebagai WebAssembly (`lib/filter.wasm`). Setelah mengubahnya jalankan `backend/api/filter-rs/build.sh` dan commit `filter.wasm` yang baru.
+Semua aturan filter (Acak, Hups, profil, cari, sematan, audiens, akses ddouq) ditulis di Rust: `backend/api/filter-rs/src/lib.rs` (streak di `src/streak.rs`), dipakai API sebagai WebAssembly (`lib/filter.wasm`). Setelah mengubahnya jalankan `backend/api/filter-rs/build.sh` dan commit `filter.wasm` yang baru.
 
 Aturan sorot, jadwal tayang, gembok waktu, jadwal hapus, batas voting, dan lama sematan, serta hitungan dilihat/diputar/sorot/komentar/voting ditulis di Go: `backend/api/waktu-go/`, dipakai API sebagai WebAssembly (`lib/waktu.wasm`). Setelah mengubahnya jalankan `backend/api/waktu-go/build.sh` dan commit `waktu.wasm` yang baru.
 

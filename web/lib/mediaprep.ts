@@ -1,7 +1,7 @@
 /** Kompres foto/video di perangkat sebelum diunggah (server maks 4 MB). */
 export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> {
   const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' } as any);
-  const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+  const k = Math.min(1, 1080 / bmp.width); // lebar maks 1080px, sama dengan aplikasi
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
   // WebP bila didukung (lebih kecil di kualitas sama), jika tidak JPEG. Hasil dijaga jauh di bawah batas 1 MB.

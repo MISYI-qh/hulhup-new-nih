@@ -180,9 +180,9 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
   const start = async () => {
     if (rec) return stop();
     try {
-      const st = await navigator.mediaDevices.getUserMedia({ audio: true }); stream.current = st;
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } }); stream.current = st;
       const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4']; const mt = types.find((t) => (window as any).MediaRecorder?.isTypeSupported?.(t));
-      const r = new MediaRecorder(st, mt ? { mimeType: mt } : undefined); mr.current = r; chunks.current = [];
+      const r = new MediaRecorder(st, { ...(mt ? { mimeType: mt } : {}), audioBitsPerSecond: 32000 }); mr.current = r; chunks.current = [];
       r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       r.onstop = () => { st.getTracks().forEach((t) => t.stop()); const type = r.mimeType || mt || 'audio/webm'; setExt(type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm'); setBlob(new Blob(chunks.current, { type })); setRec(false); };
       au.current?.pause(); setPrev(false); setBlob(null); setMs(0); r.start(); setRec(true); t0.current = Date.now();

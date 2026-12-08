@@ -12,7 +12,7 @@ import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
-import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok, perluKunci } from './filter.js';
+import { streakOf, checkinStreak, parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok, perluKunci } from './filter.js';
 import { jadwalBaru, jadwalUbah, lockedOf, masaAktif, tayangSekarang, sematanSampai, aturanSorot, SAPU, HITUNG, putarDihitung, aturanPilih } from './waktu.js';
 import { runSelfTest } from './deks/selftest.js';
 
@@ -106,12 +106,6 @@ async function labelId(t, uid, name) {
 // ---------- tampilan ----------
 const avUrl = (u) => (u.av_ver > 0 ? `/users/${u.username}/avatar?v=${u.av_ver}` : null);
 const cvUrl = (u) => (u.cv_ver > 0 ? `/users/${u.username}/cover?v=${u.cv_ver}` : null);
-
-function streakOf(u, today) {
-  if (!u.last_day) return 0;
-  const y = dayStr(new Date(new Date(today + 'T00:00:00Z').getTime() - 86400000));
-  return u.last_day === today || u.last_day === y ? u.streak : 0;
-}
 
 async function uv(u, me, today) {
   const mine = !!me && me.id === u.id;
@@ -420,14 +414,8 @@ route('PATCH', /^\/me\/settings$/, async (c) => {
 
 route('POST', /^\/me\/checkin$/, async (c) => {
   const u = c.need(), today = c.today;
-  let isNew = false, streak = u.streak, days = u.days, last = u.last_day;
-  if (last !== today) {
-    isNew = true;
-    const y = dayStr(new Date(new Date(today + 'T00:00:00Z').getTime() - 86400000));
-    let missed = 0;
-    if (last && last === y) streak = u.streak + 1;
-    else { if (last) missed = Math.max(0, Math.round((new Date(today) - new Date(last)) / 86400000) - 1); streak = 1; }
-    days = u.days + 1;
+  const { isNew, streak, days, missed } = checkinStreak(u, today); // aturan streak di Rust
+  if (isNew) {
     await tx(async (t) => {
       await t.query('update users set streak=$2, days=$3, last_day=$4 where id=$1', [u.id, streak, days, today]);
       await t.query('insert into logins(user_id, day) values ($1,$2) on conflict do nothing', [u.id, today]);
