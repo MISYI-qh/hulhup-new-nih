@@ -1,6 +1,6 @@
 // Alat (tools) ddouq. Semua dijalankan di server Hulhup sendiri: pencarian memakai database Hulhup langsung
 // (hanya data PUBLIK yang bisa dilihat user publik), sehingga ke mesin bahasa hanya terkirim cuplikan yang relevan untuk satu jawaban.
-import { place, isPub, aiCanRead } from './filter.js';
+import { place, isPub, aiCanRead, aiProfileOpen } from './filter.js';
 import https from 'node:https';
 import http from 'node:http';
 import net from 'node:net';
@@ -85,7 +85,7 @@ export async function searchHulhup({ q = '', kind = 'post', sort = 'baru' } = {}
   if (kind === 'akun') {
     if (!terms.length) return { hasil: [] };
     const where = terms.map((_, i) => `(lower(username) like $${i + 1} or lower(name) like $${i + 1} or lower(bio) like $${i + 1})`).join(' and ');
-    const rows = await many(`select username, name, bio from users where status='active' and pvis='public' and ${where} order by (lower(username)=$${terms.length + 1}) desc, id asc limit 8`, [...terms.map(like), terms[0]]);
+    const rows = await many(`select username, name, bio from users where ${place('akun_publik')} and ${where} order by (lower(username)=$${terms.length + 1}) desc, id asc limit 8`, [...terms.map(like), terms[0]]);
     return { hasil: rows.map((u) => ({ akun: `@${u.username}`, nama: u.name, bio: clip(u.bio, 140) })) };
   }
   const where = terms.map((_, i) => `(lower(a.descr) like $${i + 1} or lower(coalesce(a.body,'')) like $${i + 1} or lower(u.username) like $${i + 1} or lower(u.name) like $${i + 1})`).join(' and ');
@@ -98,11 +98,11 @@ export async function searchHulhup({ q = '', kind = 'post', sort = 'baru' } = {}
 export async function pantau(jenis) {
   const j = String(jenis || '');
   if (j === 'pengikut_terbanyak') {
-    const rows = await many(`select u.username, u.name, count(f.src)::int n from users u left join follows f on f.dst=u.id where u.status='active' and u.pvis='public' group by u.id order by n desc, u.id asc limit 8`);
+    const rows = await many(`select u.username, u.name, count(f.src)::int n from users u left join follows f on f.dst=u.id where ${place('akun_publik_u')} group by u.id order by n desc, u.id asc limit 8`);
     return { hasil: rows.map((r) => ({ akun: `@${r.username}`, nama: r.name, pengikut: r.n })) };
   }
   if (j === 'akun_baru') {
-    const rows = await many(`select username, name, bio from users where status='active' and pvis='public' order by id desc limit 8`);
+    const rows = await many(`select username, name, bio from users where ${place('akun_publik')} order by id desc limit 8`);
     return { hasil: rows.map((r) => ({ akun: `@${r.username}`, nama: r.name, bio: clip(r.bio, 100) })) };
   }
   if (j === 'komentar_baru') {
@@ -123,7 +123,7 @@ export async function getPost(ref, allowId = 0) {
   const r = await one(`${POSTQ} where a.id=$1`, [id]);
   const ok = aiCanRead(r, !!r && Number(r.id) === Number(allowId));
   if (!ok) return { error: 'post privat atau tidak ada: kamu tidak boleh membaca atau membahasnya' };
-  const cm = await many(`select c.body, u.username from comments c join users u on u.id=c.owner where c.post_id=$1 and not c.pending and c.ph_state='' and u.status='active' order by c.id asc limit 12`, [id]);
+  const cm = await many(`select c.body, u.username from comments c join users u on u.id=c.owner where c.post_id=$1 and ${place('komentar_ai')} order by c.id asc limit 12`, [id]);
   return { post: await card(r, true), komentar: cm.map((c) => `@${c.username}: ${clip(c.body, 160)}`) };
 }
 
@@ -131,7 +131,7 @@ export async function getAccount(username) {
   const un = String(username || '').toLowerCase().replace(/^@/, '').replace(/[^a-z0-9_]/g, '').slice(0, 20);
   const u = await one(`select id, username, name, bio, pvis, status, verified, badge from users where username=$1`, [un]);
   if (!u || u.status !== 'active') return { error: 'akun tidak ada' };
-  if (u.pvis !== 'public') return { error: 'akun privat: kamu tidak boleh membahas isinya' };
+  if (!aiProfileOpen(u.pvis)) return { error: 'akun privat: kamu tidak boleh membahas isinya' };
   const fo = await one(`select (select count(*)::int from follows where dst=$1) pengikut, (select count(*)::int from follows where src=$1) mengikuti`, [u.id]).catch(() => null);
   const rows = await many(`${POSTQ} where ${PUB} and a.owner=$1 order by a.id desc limit 6`, [u.id]);
   return { akun: `@${u.username}`, nama: u.name, bio: clip(u.bio, 240), centang: u.badge ? { warna: { purple: 'ungu', blue: 'biru', orange: 'oranye' }[u.badge] || u.badge } : !!u.verified, ...(fo || {}), post_publik_terbaru: await Promise.all(rows.map((r) => card(r))) };
@@ -260,7 +260,7 @@ export async function viewAvatar(username, askerId = 0) {
   const u = await one(`select id, username, pvis, status, av_ver from users where username=$1`, [un]);
   if (!u || u.status !== 'active') return { info: { error: 'akun tidak ada' }, parts: [] };
   const official = ['ddouq', 'ddouq', 'misyi', 'hulhup'].includes(u.username);
-  if (u.pvis !== 'public' && !official && Number(u.id) !== Number(askerId)) return { info: { error: 'akun privat: kamu tidak boleh melihat isinya' }, parts: [] };
+  if (!aiProfileOpen(u.pvis) && !official && Number(u.id) !== Number(askerId)) return { info: { error: 'akun privat: kamu tidak boleh melihat isinya' }, parts: [] };
   const r = await one(`select mime, data from photos where user_id=$1 and kind='avatar'`, [u.id]);
   if (!r || !(Number(u.av_ver) > 0)) return { info: { ok: true, catatan: `@${u.username} belum punya foto profil` }, parts: [] };
   return { info: { ok: true, catatan: `foto profil @${u.username} dilampirkan, lihat` }, parts: [{ mimeType: r.mime || 'image/png', data: Buffer.from(r.data).toString('base64') }] };

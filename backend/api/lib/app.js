@@ -12,7 +12,7 @@ import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
-import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate } from './filter.js';
+import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore } from './filter.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -392,13 +392,11 @@ route('GET', /^\/search$/, async (c) => {
   const terms = [...new Set(s.replace(/^[@#]/, '').split(/\s+/).map((x) => x.replace(/^[@#]/, '')).filter(Boolean))].slice(0, 5);
   const users = [];
   {
-    const where = terms.map((_, i) => `(lower(username) like $${i + 1} or lower(name) like $${i + 1} or lower(bio) like $${i + 1})`).join(' and ');
-    users.push(...await many(`select * from users where status='active' and ${where} order by (lower(username) like $${terms.length + 1}) desc, username limit 30`, [...terms.map((x) => '%' + esc(x) + '%'), esc(terms[0]) + '%']));
+    users.push(...await many(`select * from users where ${place('cari_akun', terms.length)} order by (lower(username) like $${terms.length + 1}) desc, username limit 30`, [...terms.map((x) => '%' + esc(x) + '%'), esc(terms[0]) + '%']));
   }
   if (c.query.m === '1' && !(c.me && await PH.accessOf(c.me.id))) { for (let i = users.length - 1; i >= 0; i--) if (users[i].username === PH.PH_USER) users.splice(i, 1); }
   const vid = c.me ? Number(c.me.id) : 0;
-  const pc = terms.map((_, i) => `(lower(a.descr) like $${i + 2} or lower(coalesce(a.body,'')) like $${i + 2} or lower(u.username) like $${i + 2} or lower(u.name) like $${i + 2} or lower(a.mentions) like $${i + 2} or exists(select 1 from comments cm where cm.post_id=a.id and not cm.pending and lower(cm.body) like $${i + 2}))`).join(' and ');
-  const rows = await many(`${AUD_SQL} where ${place('cari', now())} and ${pc} order by a.id desc limit 120`, [vid, ...terms.map((x) => '%' + esc(x) + '%')]);
+  const rows = await many(`${AUD_SQL} where ${place('cari', now())} and ${place('cari_post', terms.length)} order by a.id desc limit 120`, [vid, ...terms.map((x) => '%' + esc(x) + '%')]);
   const audios = [];
   for (const a of rows) {
     if (await canOpen({ id: a.id, owner: a.owner, rand: a.rand, hidden: false, pending: false, ostatus: 'active', pvis: a.opvis }, vid)) audios.push(av(a));
@@ -563,7 +561,7 @@ route('DELETE', /^\/me$/, async (c) => {
 route('GET', /^\/me\/liked$/, async (c) => {
   const u = c.need();
   const rows = await many(`${AUD_SQL} where ${place('disorot')} and exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) order by a.id desc limit 200`, [u.id]);
-  return { audios: await addTo(rows.map(av), c.me) };
+  return { audios: await addTo((await openable(rows, Number(u.id))).map(av), c.me) };
 });
 
 route('GET', /^\/notifications$/, async (c) => {
@@ -571,6 +569,9 @@ route('GET', /^\/notifications$/, async (c) => {
   const rows = await many(
     `select n.id, n.type, n.created, n.seen, n.n, n.extra, n.actor, n.audio, n.cmt, a.username, a.name, a.av_ver, au.descr from notifs n
      left join users a on a.id=n.actor left join audios au on au.id=n.audio where n.to_user=$1 order by n.created desc, n.id desc limit 60`, [u.id]);
+  const ids = [...new Set(rows.filter((r) => r.audio).map((r) => Number(r.audio)))];
+  const seeable = new Set((await openable(ids.map((id) => ({ id })), Number(u.id))).map((r) => r.id));
+  for (const r of rows) if (r.audio && !seeable.has(Number(r.audio))) r.descr = '';
   const t0 = now(); const live = (r) => { if (r.type !== 'admin') return true; try { const e = JSON.parse(r.extra || '{}').exp; return !e || e > t0; } catch { return true; } };
   const items = rows.filter((r) => live(r) && (r.actor === null || r.username)).map((r) => (r.actor === null
     ? { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, n: r.n, username: '', name: 'Hulhup', avatar: null, desc: '', extra: r.type === 'admin' ? r.extra : undefined }
@@ -592,7 +593,8 @@ route('POST', /^\/admin\/notify\/media$/, async (c) => {
 route('GET', /^\/pub\/nm\/([\w-]+)\.(?:jpg|png|webp|gif|mp4)$/, async (c, m) => {
   let b; try { b = await getAudio('mongo', m[1]); } catch { b = null; }
   if (!b) throw new ApiErr('not_found', 404);
-  const mime = imageMime(b) || videoMime(b) || 'application/octet-stream';
+  const mime = imageMime(b) || videoMime(b);
+  if (!mime) throw new ApiErr('not_found', 404);
   return { binary: b, mime, cache: 'public, max-age=86400' };
 });
 
@@ -762,6 +764,7 @@ for (const [kind, table, col] of [['play', 'post_plays', 'plays'], ['view', 'pos
     await hit(`${kind}:${u.id}`, 600, 60);
     const a = await one('select id, hidden, bgm, n_audio from audios where id=$1', [m[1]]);
     if (!a || a.hidden) throw new ApiErr('not_found', 404);
+    await openPost(a.id, c); // di luar audiens: tidak bisa menambah hitungan atau mengintip angkanya
     if (kind === 'play' && (a.bgm || !(a.n_audio > 0))) return { plays: 0, views: 0, counted: false }; // teks saja dan backsound tidak punya hitungan putar
     return tx(async (t) => {
       const r = await t.query(`insert into ${table}(post_id, user_id) values ($1,$2) on conflict do nothing`, [a.id, u.id]);
@@ -777,6 +780,8 @@ route('POST', /^\/audios\/(\d+)\/like$/, async (c, m) => {
   await hit(`like:${u.id}`, 120, 60);
   const a = await one(`select a.id, a.owner, a.rand, a.hidden from audios a where a.id=$1`, [m[1]]);
   if (!a || a.hidden) throw new ApiErr('not_found', 404);
+  // Menyorot baru hanya boleh bila post-nya bisa dibuka; mencabut sorot selalu boleh.
+  if (!(await one('select 1 from likes where user_id=$1 and audio_id=$2', [u.id, a.id]))) await openPost(a.id, c);
   return tx(async (t) => {
     const d = await t.query('delete from likes where user_id=$1 and audio_id=$2', [u.id, a.id]);
     let liked;
@@ -1066,7 +1071,7 @@ route('GET', /^\/users\/([a-z0-9_]+)\/follows$/, async (c, m) => {
   if (!o) throw new ApiErr('not_found', 404);
   const followers = c.query.kind !== 'following';
   const rows = await many(
-    `select u.* from follows f join users u on u.id = ${followers ? 'f.src' : 'f.dst'} where ${followers ? 'f.dst' : 'f.src'}=$1 and u.status='active' order by u.username limit 500`, [o.id]);
+    `select u.* from follows f join users u on u.id = ${followers ? 'f.src' : 'f.dst'} where ${followers ? 'f.dst' : 'f.src'}=$1 and ${place('akun_aktif')} order by u.username limit 500`, [o.id]);
   return { users: rows.map(mini) };
 });
 
@@ -1105,15 +1110,23 @@ async function blobsOf(postWhere, commentWhere, params) {
 async function accessRow(id) {
   return one(`select a.id, a.owner, a.rand, a.hidden, a.pending, a.expires_at, a.in_hups, a.in_rand, a.store, a.blob_key, a.mime, a.kind, a.unlock_at, a.lock_parts, u.pvis, u.status ostatus from audios a join users u on u.id=a.owner where a.id=$1`, [id]);
 }
-/** Boleh membuka post: pemilik, atau pemirsa yang masuk audiens post / profil pemilik, atau yang sudah menyorot/menyimpan. */
+/** Boleh membuka post: pemilik, atau pemirsa yang masuk audiens post. */
 async function canOpen(a, vid) {
   const g = openGate(!!a.expires_at && Number(a.expires_at) <= now(), !!vid && vid === Number(a.owner), a.hidden, a.pending, a.ostatus === 'active');
   if (g !== 'check') return g === 'allow';
   let ok = false;
   if (hasToken(a.rand, 'accounts')) ok = !!vid && !!(await one('select 1 from audio_to where audio_id=$1 and user_id=$2', [a.id, vid]));
   if (!ok) ok = await canSee(a.rand, Number(a.owner), vid, false);
-  if (!ok && vid) ok = !!(await one('select 1 from likes where audio_id=$1 and user_id=$2 union select 1 from saves where post_id=$1 and user_id=$2', [a.id, vid]));
   return ok;
+}
+/** Dari daftar post, sisakan yang masih boleh dibuka pemirsa. */
+async function openable(rows, vid) {
+  const out = [];
+  for (const r of rows) {
+    const a = await accessRow(r.id);
+    if (a && (await canOpen(a, vid))) out.push(r);
+  }
+  return out;
 }
 async function openPost(id, c) {
   const a = await accessRow(id);
@@ -1383,23 +1396,7 @@ route('GET', /^\/hups$/, async (c) => {
   // Tidak ada normalisasi terhadap post terbaik, jadi satu post viral tidak menenggelamkan yang lain.
   const gk = !vid ? `${f}|${seed}|${off}` : '', gh = gk && HUPS_CACHE.get(gk);
   if (gh && gh.t > Date.now()) return gh.v;
-  const T1 = 3600000;
-  const score = `((2.0 * ln(1 + 3 * (select count(*) from comments c where c.post_id=a.id and c.created - a.created < ${T1}) + (select count(*) from saves sv where sv.post_id=a.id and sv.created - a.created < ${T1}))
-    + 2.5 * ln(1 + 2 * (select count(*) from comments c where c.post_id=a.id and exists(select 1 from comments d where d.parent=c.id)))
-    + 0.8 * least(a.plays::float / greatest(a.views, 1), 1)
-    + 0.4 * ln(1 + a.likes)
-    + (case when exists(select 1 from follows fw where fw.src=$1 and fw.dst=a.owner) then 1.5 else 0 end)
-    + (case when a.owner <> $1 then 1.0 * ln(1 + (select count(*) from likes l join audios z on z.id=l.audio_id where l.user_id=$1 and z.owner=a.owner)
-        + 2 * (select count(*) from comments cm join audios z on z.id=cm.post_id where cm.owner=$1 and z.owner=a.owner)
-        + 2 * (select count(*) from saves s2 join audios z on z.id=s2.post_id where s2.user_id=$1 and z.owner=a.owner)) else 0 end)
-    + 0.25 * least(3, (select count(*) from unnest($2::text[]) k where position(k in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,''))) > 0))
-    + (case when exists(select 1 from (select sq from search_log where user_id=$1 order by id desc limit 20) z where position(z.sq in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,'') || ' ' || u.username || ' ' || coalesce(u.name,''))) > 0) then 0.8 else 0 end)
-    + 2.5 * exp(-((${now()} - a.created) / ${T1}.0) / 12.0))
-    * (case when jsonb_array_length(coalesce(a.media, '[]'::jsonb)) > 0 then 0.75 else 1 end)
-    * (case when a.owner <> $1 and exists(select 1 from post_views pv where pv.post_id=a.id and pv.user_id=$1) then 0.4 else 1 end)
-    * ${seed ? `(0.7 + 0.6 * (abs(hashtext(a.id::text || '${seed}' || $1::text)) % 1000) / 1000.0)` : '1'}
-    * (case when (select count(*) from audios z where z.owner=a.owner and z.created > ${now() - T1}) > 2 then 0.6 else 1 end)
-    * power(0.8, row_number() over (partition by a.owner order by a.created desc) - 1))`;
+  const score = hupsScore(now(), seed);
   // Minat akun: kata yang sering muncul di post yang ia sorot, komentari, atau simpan.
   let kws = [];
   if (vid) {
@@ -1466,7 +1463,7 @@ route('GET', /^\/me\/sent$/, async (c) => {
 route('GET', /^\/me\/saved$/, async (c) => {
   const u = c.need();
   const rows = await many(`${AUD_SQL} join saves sv on sv.post_id=a.id and sv.user_id=$1 where ${place('disimpan')} order by sv.created desc limit 200`, [u.id]);
-  return { audios: await addTo(rows.map(av), c.me) };
+  return { audios: await addTo((await openable(rows, Number(u.id))).map(av), c.me) };
 });
 
 // ----- tag (@nama) -----
@@ -1503,7 +1500,7 @@ const CMT_SQL = `select c.id, c.parent, c.owner, c.body, c.body_key, c.likes, c.
 
 route('GET', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
   await openPost(m[1], c);
-  const rows = await many(`${CMT_SQL} where c.post_id=$1 and not c.pending and u.status='active' and not (c.ph_state<>'' and c.created < $3) order by c.id asc limit 500`, [m[1], c.me ? c.me.id : 0, now() - 150000]);
+  const rows = await many(`${CMT_SQL} where c.post_id=$1 and ${place('komentar', now() - 150000)} order by c.id asc limit 500`, [m[1], c.me ? c.me.id : 0]);
   const fl = await many(`select ca.comment_id, ca.idx, ca.secs from comment_audios ca join comments c on c.id=ca.comment_id where c.post_id=$1 order by ca.comment_id, ca.idx`, [m[1]]);
   const by = new Map();
   for (const f of fl) { const k = Number(f.comment_id); if (!by.has(k)) by.set(k, []); by.get(k).push({ url: `/comments/${k}/file?i=${f.idx}`, secs: f.secs }); }

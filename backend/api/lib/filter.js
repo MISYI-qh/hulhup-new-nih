@@ -39,3 +39,5 @@ export const isPub = (rand) => hasToken(rand, 'public');
 /** 'deny' | 'allow' | 'check' */
 export const openGate = (expired, owner, hidden, pending, active) => ['deny', 'allow', 'check'][Number(run(8, bits(expired, owner, hidden, pending, active)))];
 export const aiCanRead = (r, tagged) => !!r && run(9, [bits(r.hidden, r.pending, r.status === 'active', r.ai_view, tagged), r.rand || '', r.pvis || ''].map(clean).join(SEP)) === '1';
+export const hupsScore = (now, seed) => run(10, [now, seed].map(clean).join(SEP));
+export const aiProfileOpen = (pvis) => run(11, clean(pvis || '')) === '1';

@@ -717,3 +717,29 @@ test('verifikasi email saat daftar', async () => {
   assert.equal((await call('POST', '/register', { body: { ...base, username: 'veri2', email_code: code }, ip: '4.4.4.6' })).error, 'email_taken');
   assert.equal((await call('POST', '/register/code', { body: { email: base.email }, ip: '4.4.4.7' })).error, 'email_taken');
 });
+
+test('url post: tamu dan akun di luar audiens ditolak, termasuk yang pernah menyorot/menyimpan', async () => {
+  const { q } = await import('../lib/db.js');
+  const own = await reg('urlown'), out = await reg('urlout');
+  const id = (await mkpost(own, 'rahasia kucing')).id;
+  const paths = [`/posts/${id}`, `/posts/${id}/comments`, `/audios/${id}/file`];
+  assert.equal((await call('GET', paths[0])).ok, true);
+  assert.equal((await call('POST', `/audios/${id}/like`, { token: out })).liked, true);
+  assert.equal((await call('POST', `/audios/${id}/save`, { token: out })).saved, true);
+  await q("update audios set rand='followers' where id=$1", [id]);
+  for (const p of paths) {
+    assert.equal((await call('GET', p)).status, 404, 'tamu ' + p);
+    assert.equal((await call('GET', p, { token: out })).status, 404, 'luar ' + p);
+    assert.equal((await call('GET', p, { token: own })).ok, true, 'pemilik ' + p);
+  }
+  assert.deepEqual((await call('GET', '/me/liked', { token: out })).audios, []);
+  assert.deepEqual((await call('GET', '/me/saved', { token: out })).audios, []);
+  for (const n of (await call('GET', '/notifications', { token: out })).items) if (n.post === Number(id)) assert.equal(n.desc, '');
+  const other = await reg('urloth');
+  assert.equal((await call('POST', `/audios/${id}/like`, { token: other })).status, 404);
+  assert.equal((await call('POST', `/audios/${id}/save`, { token: other })).status, 404);
+  for (const k of ['play', 'view']) assert.equal((await call('POST', `/audios/${id}/${k}`, { token: other })).status, 404, k);
+  await call('POST', '/users/urlown/follow', { token: out });
+  assert.equal((await call('GET', paths[0], { token: out })).ok, true);
+  assert.equal((await call('GET', '/me/saved', { token: out })).audios.length, 1);
+});

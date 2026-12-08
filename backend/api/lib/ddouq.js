@@ -1,6 +1,6 @@
 // ddouq: AI Hulhup. Mesin di belakangnya dirahasiakan penuh; pengguna hanya melihat "ddouq".
 // Seluruh data (memori, pencarian, log) ada di database Hulhup sendiri; ke mesin hanya dikirim cuplikan yang dibutuhkan satu jawaban.
-import { place, aiCanRead } from './filter.js';
+import { place, aiCanRead, aiProfileOpen } from './filter.js';
 import { altcall } from './phalt.js';
 import { randomInt } from 'node:crypto';
 import { q, one, many } from './db.js';
@@ -531,8 +531,8 @@ export async function buildContext(text, thread = null) {
   for (const nm of names) {
     const u = await one(`select id, username, name, bio, pvis, status from users where username=$1`, [nm]);
     if (!u || u.status !== 'active') continue;
-    if (u.pvis !== 'public') { out.push(`[akun privat @${nm}: kamu tidak boleh membahas isinya]`); continue; }
-    const rows = await many(`${POST_Q} where a.owner=$1 and not a.hidden and not a.pending and coalesce(a.unlock_at,0) <= (extract(epoch from now())*1000)::bigint order by a.id desc limit 12`, [u.id]);
+    if (!aiProfileOpen(u.pvis)) { out.push(`[akun privat @${nm}: kamu tidak boleh membahas isinya]`); continue; }
+    const rows = await many(`${POST_Q} where a.owner=$1 and ${place('ai_waktu')} order by a.id desc limit 12`, [u.id]);
     const pub = []; for (const r of rows) { if (T.isPub(r.rand) && r.ai_view && pub.length < 3) pub.push(T.clip(await T.bodyOf(r), 200)); }
     out.push(`[akun publik @${nm}] nama: ${u.name}; bio: ${T.clip(u.bio, 200)}${pub.length ? '; post publik terbaru: ' + pub.map((x) => `"${x}"`).join(' | ') : ''}`);
   }

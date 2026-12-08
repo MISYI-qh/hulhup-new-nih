@@ -145,6 +145,15 @@ pub fn place(name: &str, arg: &str) -> String {
         "cari" => format!("{} and not (coalesce(a.unlock_at,0) > {now} and a.lock_parts like '%text%')", listed()),
         "disorot" => shown("a"),
         "disimpan" => listed(),
+        "cari_akun" => search_users(arg.parse().unwrap_or(0).min(8)),
+        "cari_post" => search_posts(arg.parse().unwrap_or(0).min(8)),
+        // Komentar yang tampil; `arg` = batas waktu balasan AI yang macet.
+        "komentar" => format!("not c.pending and u.status='active' and not (c.ph_state<>'' and c.created < {now})"),
+        "komentar_ai" => "not c.pending and c.ph_state='' and u.status='active'".into(),
+        "akun_aktif" => "u.status='active'".into(),
+        "akun_publik" => "status='active' and pvis='public'".into(),
+        "akun_publik_u" => "u.status='active' and u.pvis='public'".into(),
+        "ai_waktu" => format!("{} and {AI_TIME}", shown("a")),
         "ai_post" => format!("{PUB_RE} and {} and {AI_TIME} and u.status='active' and u.pvis='public'", shown("a")),
         "ai_komentar" => format!("{PUB_RE} and {} and {AI_TIME} and pu.status='active' and pu.pvis='public' and cu.status='active' and cu.pvis='public' and not c.pending and c.ph_state=''", shown("a")),
         _ => "false".into(),
@@ -170,6 +179,54 @@ pub fn gate(expired: bool, owner: bool, hidden: bool, pending: bool, active: boo
 #[allow(clippy::too_many_arguments)]
 pub fn ai_can_read(hidden: bool, pending: bool, active: bool, rand: &str, pvis: &str, ai_view: bool, tagged: bool) -> bool {
     !hidden && !pending && active && ((has_token(rand, "public") && pvis == "public" && ai_view) || tagged)
+}
+
+// ---------- peringkat Hups ----------
+const T1: u64 = 3_600_000;
+
+/// Skor urutan Hups. `now` = ms; `seed` hanya huruf/angka (maks 16) supaya aman masuk SQL.
+pub fn hups_score(now: u64, seed: &str) -> String {
+    let seed: String = seed.chars().filter(char::is_ascii_alphanumeric).take(16).collect();
+    let jitter = if seed.is_empty() { "1".to_string() } else { format!("(0.7 + 0.6 * (abs(hashtext(a.id::text || '{seed}' || $1::text)) % 1000) / 1000.0)") };
+    let since = now.saturating_sub(T1);
+    format!(r#"((2.0 * ln(1 + 3 * (select count(*) from comments c where c.post_id=a.id and c.created - a.created < {T1}) + (select count(*) from saves sv where sv.post_id=a.id and sv.created - a.created < {T1}))
+    + 2.5 * ln(1 + 2 * (select count(*) from comments c where c.post_id=a.id and exists(select 1 from comments d where d.parent=c.id)))
+    + 0.8 * least(a.plays::float / greatest(a.views, 1), 1)
+    + 0.4 * ln(1 + a.likes)
+    + (case when exists(select 1 from follows fw where fw.src=$1 and fw.dst=a.owner) then 1.5 else 0 end)
+    + (case when a.owner <> $1 then 1.0 * ln(1 + (select count(*) from likes l join audios z on z.id=l.audio_id where l.user_id=$1 and z.owner=a.owner)
+        + 2 * (select count(*) from comments cm join audios z on z.id=cm.post_id where cm.owner=$1 and z.owner=a.owner)
+        + 2 * (select count(*) from saves s2 join audios z on z.id=s2.post_id where s2.user_id=$1 and z.owner=a.owner)) else 0 end)
+    + 0.25 * least(3, (select count(*) from unnest($2::text[]) k where position(k in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,''))) > 0))
+    + (case when exists(select 1 from (select sq from search_log where user_id=$1 order by id desc limit 20) z where position(z.sq in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,'') || ' ' || u.username || ' ' || coalesce(u.name,''))) > 0) then 0.8 else 0 end)
+    + 2.5 * exp(-(({now} - a.created) / {T1}.0) / 12.0))
+    * (case when jsonb_array_length(coalesce(a.media, '[]'::jsonb)) > 0 then 0.75 else 1 end)
+    * (case when a.owner <> $1 and exists(select 1 from post_views pv where pv.post_id=a.id and pv.user_id=$1) then 0.4 else 1 end)
+    * {jitter}
+    * (case when (select count(*) from audios z where z.owner=a.owner and z.created > {since}) > 2 then 0.6 else 1 end)
+    * power(0.8, row_number() over (partition by a.owner order by a.created desc) - 1))"#)
+}
+
+// ---------- pencarian ----------
+fn all_terms(n: usize, one: impl Fn(usize) -> String) -> String {
+    if n == 0 { return "false".into(); }
+    (0..n).map(one).collect::<Vec<_>>().join(" and ")
+}
+
+/// Cari akun: setiap kata cocok di nama pengguna, nama, atau bio. Parameter mulai $1.
+pub fn search_users(n: usize) -> String {
+    let w = all_terms(n, |i| { let p = i + 1; format!("(lower(username) like ${p} or lower(name) like ${p} or lower(bio) like ${p})") });
+    format!("status='active' and {w}")
+}
+
+/// Cari post: setiap kata cocok di isi, penulis, tag, atau komentar. Parameter mulai $2.
+pub fn search_posts(n: usize) -> String {
+    all_terms(n, |i| { let p = i + 2; format!("(lower(a.descr) like ${p} or lower(coalesce(a.body,'')) like ${p} or lower(u.username) like ${p} or lower(u.name) like ${p} or lower(a.mentions) like ${p} or exists(select 1 from comments cm where cm.post_id=a.id and not cm.pending and lower(cm.body) like ${p}))") })
+}
+
+/// Profil boleh dibahas ddouq hanya bila publik.
+pub fn ai_profile_open(pvis: &str) -> bool {
+    pvis == "public"
 }
 
 // ---------- jembatan WebAssembly: teks UTF-8 masuk, teks UTF-8 keluar ----------
@@ -201,6 +258,8 @@ fn dispatch(op: u32, input: &str) -> String {
             let on = |i: usize| flags.as_bytes().get(i) == Some(&b'1');
             u8::from(ai_can_read(on(0), on(1), on(2), rand, pvis, on(3), on(4))).to_string()
         }
+        10 => { let (n, s) = (next(), next()); hups_score(n.parse().unwrap_or(0), s) }
+        11 => u8::from(ai_profile_open(next())).to_string(),
         _ => String::new(),
     }
 }
@@ -261,6 +320,13 @@ mod tests {
         assert_eq!(gate(false, false, true, false, true), Gate::Deny);
         assert!(!ai_can_read(false, false, true, "followers", "public", true, false));
         assert!(ai_can_read(false, false, true, "followers", "public", true, true));
+    }
+
+    #[test]
+    fn peringkat_dan_pencarian() {
+        assert!(!hups_score(10_000_000, "a');--").contains("');--"));
+        assert!(search_posts(2).contains("$3"));
+        assert_eq!(search_users(0), "status='active' and false");
     }
 
     #[test]
