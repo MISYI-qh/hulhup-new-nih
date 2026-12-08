@@ -2,6 +2,7 @@
 // Semua izin ditegakkan di sini. Tidak ada endpoint admin: moderasi hanya lewat database.
 import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
+import { redisIncr } from './redis.js';
 import { sendMail } from './mail.js';
 import { ApiErr, now, sha, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
@@ -47,6 +48,8 @@ function memHit(key, limit, windowSec) {
 async function hit(key, limit, windowSec) {
   if (!process.env.PGLITE && (key.startsWith('ip:') || key.startsWith('hups:'))) return memHit(key, limit, windowSec);
   const win = Math.floor(now() / 1000 / windowSec);
+  const cepat = await redisIncr(`rl:${key}:${windowSec}:${win}`, windowSec * 2); // Redis bila ada
+  if (cepat !== null) { if (cepat > limit) throw new ApiErr('rate_limited', 429); return; }
   const r = await one(
     `insert into rate_hits(k, win, n) values ($1, $2, 1) on conflict (k, win) do update set n = rate_hits.n + 1 returning n`,
     [key, win]);
