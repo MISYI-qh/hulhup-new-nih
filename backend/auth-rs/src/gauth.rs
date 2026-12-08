@@ -194,3 +194,41 @@ pub async fn session_delete(c: &Client, r: &UidReq) -> Result<Value, AuthErr> {
     if n == 0 { return Err(e("not_found", 404)); }
     Ok(json!({ "ok": true }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn fx() -> (Value, Jwk) {
+        let v: Value = serde_json::from_str(include_str!("../testdata/google.json")).unwrap();
+        let k = parse_jwks(&json!({ "keys": [v["jwk"].clone()] })).remove(0);
+        (v, k)
+    }
+    fn run(v: &Value, name: &str, k: &Jwk, now: i64) -> Result<GUser, ()> { let p = parse(v[name].as_str().unwrap())?; finish(&p, k, now) }
+    #[test]
+    fn token_google_dan_firebase_sah() {
+        let (v, k) = fx();
+        let g = run(&v, "google", &k, 1_800_000_000).unwrap();
+        assert_eq!((g.sub.as_str(), g.email.as_str(), g.name.as_str()), ("111", "budi@gmail.com", "Budi G"));
+        let f = run(&v, "firebase", &k, 1_800_000_000).unwrap();
+        assert_eq!((f.sub.as_str(), f.email.as_str()), ("111", "budi@gmail.com"));
+    }
+    #[test]
+    fn token_buruk_ditolak() {
+        let (v, k) = fx();
+        assert!(run(&v, "wrongaud", &k, 1_800_000_000).is_err());
+        assert!(run(&v, "expired", &k, 1_800_000_000).is_err());
+        assert!(run(&v, "unverified", &k, 1_800_000_000).is_err());
+        let t = v["google"].as_str().unwrap();
+        assert!(parse(&format!("{t}x")).and_then(|p| finish(&p, &k, 1_800_000_000)).is_err()); // tanda tangan rusak
+        let mut kk = k.clone(); kk.n[10] ^= 1;
+        assert!(run(&v, "google", &kk, 1_800_000_000).is_err()); // kunci lain
+        assert!(parse("x.y.z").is_err());
+        assert!(parse(&"a".repeat(4001)).is_err());
+    }
+    #[test]
+    fn algoritma_none_ditolak() {
+        let h = URL_SAFE_NO_PAD.encode(r#"{"alg":"none","kid":"k1"}"#);
+        let b = URL_SAFE_NO_PAD.encode(r#"{"iss":"https://accounts.google.com","aud":"x"}"#);
+        assert!(parse(&format!("{h}.{b}.")).is_err());
+    }
+}

@@ -562,7 +562,7 @@ test('post wajib pilih Acak atau Hups; default mati', async () => {
 
 test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   const { generateKeyPairSync, createSign } = await import('node:crypto');
-  const G = await import('../lib/google.js');
+  const G = await import('./google-verify.js');
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256', use: 'sig' };
   G.setFetcher(async () => ({ keys: [jwk] }));

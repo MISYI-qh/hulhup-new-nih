@@ -5,7 +5,7 @@ import { q, one, many, tx } from './db.js';
 import { sendMail } from './mail.js';
 import { ApiErr, now, sha, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
-import { timingSafeEqual, createHash } from 'node:crypto';
+import { randomInt, timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
