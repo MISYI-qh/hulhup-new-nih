@@ -58,7 +58,11 @@ fn cond1(f: &str) -> String {
         "public" => has("public"),
         "followers" => format!("{} and {}", has(f), follow("$1", "a.owner")),
         "following" => format!("{} and {}", has(f), follow("a.owner", "$1")),
-        "both" => format!("{} and ({} or {})", has(f), follow("$1", "a.owner"), follow("a.owner", "$1")),
+        // "Pengikut dan mengikuti" juga menampilkan post khusus pengikut atau khusus mengikuti; syarat tiap jenis tetap berlaku.
+        "both" => format!(
+            "(({} and ({} or {})) or ({}) or ({}))",
+            has(f), follow("$1", "a.owner"), follow("a.owner", "$1"), cond1("followers"), cond1("following")
+        ),
         "friend" | "best" | "partner" | "family" => format!("{} and {}", has(f), rel(Some(f))),
         "relations" => format!("{} and {}", has(f), rel(None)),
         // "me": post "pilih akun" yang memasukkan pemirsa.

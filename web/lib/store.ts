@@ -159,13 +159,9 @@ export class Store {
     this.lang = (ls.get('lang') as any) === 'en' ? 'en' : 'id';
     this.mode = Math.min(2, Math.max(0, Number(ls.get('mode') ?? 0))) as any;
     this.remind = ls.get('remind') !== '0';
-    this.filter = ls.get('filter') || 'public';
-    this.hupsFilter = ls.get('hups_filter') || this.filter; ls.set('hups_filter', this.hupsFilter); // pertama kali: ikut pilihan lama
     this.rate = Math.min(2, Math.max(.5, Number(ls.get('rate') ?? 1) || 1));
     this.bgmMuted = ls.get('bgm_muted') === '1';
-    const F = ['public', 'followers', 'following', 'both', 'friend', 'best', 'partner', 'family', 'relations', 'me'];
-    if (this.filter.split(',').some((e) => !F.includes(e) && !/^L\d+$/.test(e))) this.filter = 'public';
-    if (this.hupsFilter.split(',').some((e) => !F.includes(e) && !/^L\d+$/.test(e))) this.hupsFilter = 'public';
+    this.loadFilters();
     this.searches = ls.json<string[]>('search_hist', []);
     try { this.offline = ls.json<any[]>('offline', []).map((j) => new A(j)); } catch {}
     this.pend = new Set(ls.json<string[]>('pend_count', []));
@@ -184,7 +180,7 @@ export class Store {
     try {
       if (Api.hasSession) {
         const j = await Api.req('GET', '/me');
-        this.me = new U(j.user); this.cleanFilter(); this.flushCounts();
+        this.me = new U(j.user); this.loadFilters(); this.cleanFilter(); this.flushCounts();
         ls.set('me_cache', JSON.stringify(j.user));
         this.unread = j.unread ?? 0; this.unreadSocial = j.unread_social ?? 0;
       }
@@ -193,7 +189,7 @@ export class Store {
     } catch (e) {
       if (e instanceof ApiErr && e.code === 'unauthorized') this.clear();
       else { // tanpa internet: pakai data terakhir
-        if (!this.me && Api.hasSession) { const c = ls.get('me_cache'); if (c) try { this.me = new U(JSON.parse(c)); } catch {} }
+        if (!this.me && Api.hasSession) { const c = ls.get('me_cache'); if (c) try { this.me = new U(JSON.parse(c)); this.loadFilters(); } catch {} }
         if (!Object.keys(this.tapf).length) this.tapf = ls.json('tapf_cache', {});
       }
     }
@@ -220,9 +216,9 @@ export class Store {
     if (!this.me || this.starting) return;
     try { await this.refresh(); if (this.unreadSocial > this.pushed) this.banner?.(this.t('push_unread').replace('{n}', `${this.unreadSocial}`)); this.pushed = this.unreadSocial; } catch {}
   }
-  private clear() { Api.setSession(null); this.me = null; this.unread = 0; this.unreadSocial = 0; this.pushed = 0; }
-  async auth(path: string, body: any) { const j = await Api.req('POST', path, body); this.me = new U(j.user); this.notify(); this.start(); return j; }
-  async authG(body: any) { const j = await Api.req('POST', '/auth/google', body); if (j?.user) { this.me = new U(j.user); this.notify(); this.start(); } return j; }
+  private clear() { Api.setSession(null); this.me = null; this.loadFilters(); this.unread = 0; this.unreadSocial = 0; this.pushed = 0; }
+  async auth(path: string, body: any) { const j = await Api.req('POST', path, body); this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); return j; }
+  async authG(body: any) { const j = await Api.req('POST', '/auth/google', body); if (j?.user) { this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); } return j; }
   async logout() { try { await Api.req('POST', '/logout'); } catch {} this.clear(); await this.refresh(); }
   async deleteAccount() { await Api.req('DELETE', '/me'); this.clear(); await this.refresh(); }
   setLang(l: 'id' | 'en') { this.lang = l; ls.set('lang', l); document.documentElement.lang = l; this.notify(); }
@@ -247,14 +243,21 @@ export class Store {
     const ok = f.split(',').filter((e) => e && (!/^L\d+$/.test(e) || this.me?.labels[Number(e.slice(1))] !== undefined));
     return ok.length ? ok.join(',') : 'public';
   }
+  // Pilihan filter disimpan per akun, supaya ganti akun tidak membawa filter akun lain.
+  private fkey(k: string) { return `${k}:${this.me?.username ?? ''}`; }
+  private loadFilters() {
+    const F = ['public', 'followers', 'following', 'both', 'friend', 'best', 'partner', 'family', 'relations', 'me'];
+    const read = (k: string) => { const v = (this.me && ls.get(this.fkey(k))) || 'public'; return v.split(',').every((e) => F.includes(e) || /^L\d+$/.test(e)) ? v : 'public'; };
+    this.filter = read('filter'); this.hupsFilter = read('hups_filter');
+  }
   private cleanFilter() {
     const a = this.cleaned(this.filter);
-    if (a !== this.filter) { this.filter = a; ls.set('filter', a); }
+    if (a !== this.filter) { this.filter = a; ls.set(this.fkey('filter'), a); }
     const h = this.cleaned(this.hupsFilter);
-    if (h !== this.hupsFilter) { this.hupsFilter = h; ls.set('hups_filter', h); }
+    if (h !== this.hupsFilter) { this.hupsFilter = h; ls.set(this.fkey('hups_filter'), h); }
   }
-  setHupsFilter(v: string) { this.hupsFilter = v; ls.set('hups_filter', v); this.notify(); }
-  setFilter(v: string) { this.filter = v; ls.set('filter', v); this.notify(); }
+  setHupsFilter(v: string) { this.hupsFilter = v; ls.set(this.fkey('hups_filter'), v); this.notify(); }
+  setFilter(v: string) { this.filter = v; ls.set(this.fkey('filter'), v); this.notify(); }
   async setRvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { rvis: v }); this.me = new U(j.user); this.notify(); }
   async setPvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { pvis: v }); this.me = new U(j.user); this.notify(); }
 

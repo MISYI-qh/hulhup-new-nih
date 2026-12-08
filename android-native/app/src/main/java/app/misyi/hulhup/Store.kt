@@ -82,13 +82,9 @@ object Store {
         lang = sp.getString("lang", "id") ?: "id"
         mode = sp.getInt("mode", 0).coerceIn(0, 2)
         remind = sp.getBoolean("remind", true)
-        filter = sp.getString("filter", "public") ?: "public"
-        hupsFilter = sp.getString("hups_filter", null) ?: filter.also { sp.edit().putString("hups_filter", it).apply() } // pertama kali: ikut pilihan lama
         rate = sp.getFloat("rate", 1f).coerceIn(0.5f, 2f)
         bgmMuted = sp.getBoolean("bgm_muted", false)
-        val known = listOf("public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me")
-        if (filter.split(",").any { it !in known && !Regex("^L\\d+$").matches(it) }) filter = "public"
-        if (hupsFilter.split(",").any { it !in known && !Regex("^L\\d+$").matches(it) }) hupsFilter = "public"
+        loadFilters()
         pushed = sp.getInt("pushed", 0)
         searches = (sp.getString("search_hist", null)?.let { s -> try { JSONArray(s).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (_: Exception) { null } } ?: emptyList()).toMutableList()
         try { JSONArray(sp.getString("offline", "[]")).objects().forEach { offline.add(A(it)) } } catch (_: Exception) {}
@@ -144,7 +140,7 @@ object Store {
             if (Api.hasSession) {
                 val j = Api.req("GET", "/me")
                 me = U(j.getJSONObject("user"))
-                cleanFilter(); flushCounts()
+                loadFilters(); cleanFilter(); flushCounts()
                 try { sp.edit().putString("me_cache", j.getJSONObject("user").toString()).apply() } catch (_: Exception) {}
                 unread = j.int("unread"); unreadSocial = j.int("unread_social")
                 if (unreadSocial < pushed) { pushed = unreadSocial; sp.edit().putInt("pushed", pushed).apply() }
@@ -165,7 +161,7 @@ object Store {
     private fun fallbackCache() {
         // Tanpa internet: pakai data terakhir yang tersimpan supaya aplikasi tetap bisa dibuka.
         try {
-            if (me == null && Api.hasSession) sp.getString("me_cache", null)?.let { me = U(JSONObject(it)) }
+            if (me == null && Api.hasSession) sp.getString("me_cache", null)?.let { me = U(JSONObject(it)); loadFilters() }
             if (tapf.isEmpty()) sp.getString("tapf_cache", null)?.let { s -> val o = JSONObject(s); tapf = o.keys().asSequence().associateWith { o.optInt(it) } }
         } catch (_: Exception) {}
     }
@@ -238,17 +234,17 @@ object Store {
         }
     }
 
-    private fun clear() { HupsCache.m.clear(); Api.setSession(null); me = null; unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
+    private fun clear() { HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
 
     suspend fun auth(path: String, body: JSONObject): JSONObject {
         val j = Api.req("POST", path, body)
-        me = U(j.getJSONObject("user")); poke()
+        me = U(j.getJSONObject("user")); loadFilters(); poke()
         scope.launch { start() }
         return j
     }
     suspend fun authG(body: JSONObject): JSONObject {
         val j = Api.req("POST", "/auth/google", body)
-        if (j.has("user")) { me = U(j.getJSONObject("user")); poke(); scope.launch { start() } }
+        if (j.has("user")) { me = U(j.getJSONObject("user")); loadFilters(); poke(); scope.launch { start() } }
         return j
     }
     suspend fun logout() { Push.unregister(); try { Api.req("POST", "/logout") } catch (_: Exception) {}; clear(); refresh() }
@@ -273,14 +269,24 @@ object Store {
         val ok = f.split(",").filter { it.isNotEmpty() && (!Regex("^L\\d+$").matches(it) || (me?.labels?.containsKey(it.substring(1).toIntOrNull()) ?: false)) }
         return if (ok.isEmpty()) "public" else ok.joinToString(",")
     }
+    // Pilihan filter disimpan per akun, supaya ganti akun tidak membawa filter akun lain.
+    private fun fkey(k: String) = "$k:${me?.username ?: ""}"
+    private fun loadFilters() {
+        val known = listOf("public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me")
+        fun read(k: String): String {
+            val v = (if (me == null) null else sp.getString(fkey(k), null)) ?: "public"
+            return if (v.split(",").all { it in known || Regex("^L\\d+$").matches(it) }) v else "public"
+        }
+        filter = read("filter"); hupsFilter = read("hups_filter")
+    }
     private fun cleanFilter() {
         val a = cleaned(filter)
-        if (a != filter) { filter = a; sp.edit().putString("filter", a).apply() }
+        if (a != filter) { filter = a; sp.edit().putString(fkey("filter"), a).apply() }
         val h = cleaned(hupsFilter)
-        if (h != hupsFilter) { hupsFilter = h; sp.edit().putString("hups_filter", h).apply() }
+        if (h != hupsFilter) { hupsFilter = h; sp.edit().putString(fkey("hups_filter"), h).apply() }
     }
-    fun setHupsFilter(v: String) { hupsFilter = v; sp.edit().putString("hups_filter", v).apply(); poke() }
-    fun setFilter(v: String) { filter = v; sp.edit().putString("filter", v).apply(); poke() }
+    fun setHupsFilter(v: String) { hupsFilter = v; sp.edit().putString(fkey("hups_filter"), v).apply(); poke() }
+    fun setFilter(v: String) { filter = v; sp.edit().putString(fkey("filter"), v).apply(); poke() }
 
     suspend fun setRvis(v: String) { val j = Api.req("PATCH", "/me/settings", JSONObject().put("rvis", v)); me = U(j.getJSONObject("user")); poke() }
     suspend fun setPvis(v: String) { val j = Api.req("PATCH", "/me/settings", JSONObject().put("pvis", v)); me = U(j.getJSONObject("user")); poke() }

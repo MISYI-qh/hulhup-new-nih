@@ -767,3 +767,12 @@ test('berkas tertutup tersimpan terenkripsi, tetap bisa diputar oleh yang berhak
     await assert.rejects(putAudio('mongo', isi, 'audio/mpeg', true), /96 byte/);
   } finally { delete process.env.HULHUP_KUNCI; }
 });
+
+test('filter "pengikut dan mengikuti" menampilkan post khusus pengikut, hanya untuk yang berhak', async () => {
+  const own = await reg('bothown'), fan = await reg('bothfan'), luar = await reg('bothout');
+  await call('POST', '/users/bothown/follow', { token: fan });
+  const id = Number((await mkpost(own, 'khusus pengikut', { rand: 'followers' })).id);
+  const lihat = async (token) => (await call('GET', '/hups?f=both', { token })).items.map((x) => x.id);
+  assert.ok((await lihat(fan)).includes(id));
+  assert.ok(!(await lihat(luar)).includes(id));
+});
