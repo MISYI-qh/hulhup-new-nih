@@ -13,7 +13,7 @@ import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
 import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok, perluKunci } from './filter.js';
-import { jadwalBaru, jadwalUbah, lockedOf, masaAktif, tayangSekarang, sematanSampai, aturanSorot, SAPU } from './waktu.js';
+import { jadwalBaru, jadwalUbah, lockedOf, masaAktif, tayangSekarang, sematanSampai, aturanSorot, SAPU, HITUNG, putarDihitung, aturanPilih } from './waktu.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -731,22 +731,22 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
 
 // Menyorot, berkomentar, atau menyimpan berarti sudah melihat: hitung 1 kali per akun (dan jangan pernah ada sorot > dilihat).
 async function markViewed(t, postId, userId) {
-  const r = await t.query('insert into post_views(post_id, user_id) values ($1,$2) on conflict do nothing', [postId, userId]);
-  if (r.rowCount) await t.query('update audios set views=views+1 where id=$1', [postId]);
+  const r = await t.query(HITUNG.catat_view, [postId, userId]);
+  if (r.rowCount) await t.query(HITUNG.tambah_view, [postId]);
 }
 
 // Putar / lihat: hanya akun masuk, dan tiap akun dihitung 1 kali per post (ulang berapa kali pun tidak menambah).
-for (const [kind, table, col] of [['play', 'post_plays', 'plays'], ['view', 'post_views', 'views']]) {
+for (const kind of ['play', 'view']) {
   route('POST', new RegExp(`^\\/audios\\/(\\d+)\\/${kind}$`), async (c, m) => {
     const u = c.need();
     await hit(`${kind}:${u.id}`, 600, 60);
     const a = await one('select id, hidden, bgm, n_audio from audios where id=$1', [m[1]]);
     if (!a || a.hidden) throw new ApiErr('not_found', 404);
     await openPost(a.id, c); // di luar audiens: tidak bisa menambah hitungan atau mengintip angkanya
-    if (kind === 'play' && (a.bgm || !(a.n_audio > 0))) return { plays: 0, views: 0, counted: false }; // teks saja dan backsound tidak punya hitungan putar
+    if (kind === 'play' && !putarDihitung(a.bgm, a.n_audio)) return { plays: 0, views: 0, counted: false }; // teks saja dan backsound tidak punya hitungan putar
     return tx(async (t) => {
-      const r = await t.query(`insert into ${table}(post_id, user_id) values ($1,$2) on conflict do nothing`, [a.id, u.id]);
-      if (r.rowCount) await t.query(`update audios set ${col}=${col}+1 where id=$1`, [a.id]);
+      const r = await t.query(HITUNG[`catat_${kind}`], [a.id, u.id]);
+      if (r.rowCount) await t.query(HITUNG[`tambah_${kind}`], [a.id]);
       const x = (await t.query('select plays, views from audios where id=$1', [a.id])).rows[0];
       return { plays: x.plays, views: x.views, counted: r.rowCount > 0 };
     });
@@ -764,11 +764,11 @@ route('POST', /^\/audios\/(\d+)\/like$/, async (c, m) => {
   return tx(async (t) => {
     const d = await t.query('delete from likes where user_id=$1 and audio_id=$2', [u.id, a.id]);
     let liked;
-    if (d.rowCount) { liked = false; await t.query('update audios set likes=greatest(0, likes-1) where id=$1', [a.id]); }
+    if (d.rowCount) { liked = false; await t.query(HITUNG.kurang_sorot, [a.id]); }
     else {
       liked = true;
       await t.query('insert into likes(user_id, audio_id) values ($1,$2)', [u.id, a.id]);
-      await t.query('update audios set likes=likes+1 where id=$1', [a.id]);
+      await t.query(HITUNG.tambah_sorot, [a.id]);
       await markViewed(t, a.id, u.id);
       await notify(t, Number(a.owner), 'like', u.id, Number(a.id));
     }
@@ -1113,7 +1113,7 @@ async function openPost(id, c) {
   return a;
 }
 async function recount(postId) {
-  await q("update audios set comments=(select count(*) from comments where post_id=$1 and not pending and ph_state='') where id=$1", [postId]);
+  await q(HITUNG.komentar, [postId]);
 }
 
 /** Daftar URL media (hanya URL yang disimpan): http/https, ≤ 2048 huruf, tanpa duplikat, maks 100 sebagai batas anti-penyalahgunaan. */
@@ -1316,16 +1316,14 @@ route('POST', /^\/posts\/(\d+)\/vote$/, async (c, m) => {
   if (lockedOf(acc).includes('poll')) throw new ApiErr('locked', 423);
   const pl = await one('select max_pick, ends_at, allow_change from polls where post_id=$1', [m[1]]);
   if (!pl) throw new ApiErr('not_found', 404);
-  if (Number(pl.ends_at || 0) > 0 && Number(pl.ends_at) <= now()) throw new ApiErr('poll_ended', 400);
-  const ids = [...new Set((Array.isArray(c.body.options) ? c.body.options : []).map(Number).filter((x) => Number.isInteger(x) && x > 0))];
-  if (ids.length > pl.max_pick) throw new ApiErr('poll_max', 400);
+  const ids = aturanPilih(pl, c.body.options); // aturan voting di Go
   await tx(async (t) => {
     const ok = ids.length ? (await t.query('select id from poll_opts where post_id=$1 and id = any($2::bigint[])', [m[1], ids])).rows.length : 0;
     if (ok !== ids.length) throw new ApiErr('bad_request');
     if (!pl.allow_change && (await t.query('select 1 from poll_votes where post_id=$1 and user_id=$2', [m[1], u.id])).rows.length) throw new ApiErr('poll_locked', 400);
     const old = (await t.query('delete from poll_votes where post_id=$1 and user_id=$2 returning opt_id', [m[1], u.id])).rows;
-    for (const o of old) await t.query('update poll_opts set votes=greatest(0, votes-1) where id=$1', [o.opt_id]);
-    for (const id of ids) { await t.query('insert into poll_votes(post_id, user_id, opt_id) values ($1,$2,$3)', [m[1], u.id, id]); await t.query('update poll_opts set votes=votes+1 where id=$1', [id]); }
+    for (const o of old) await t.query(HITUNG.kurang_suara, [o.opt_id]);
+    for (const id of ids) { await t.query('insert into poll_votes(post_id, user_id, opt_id) values ($1,$2,$3)', [m[1], u.id, id]); await t.query(HITUNG.tambah_suara, [id]); }
   });
   const row = await one(`${AUD_SQL} where a.id=$2`, [u.id, m[1]]);
   return { poll: (await addTo([av(row)], c.me))[0].poll };
@@ -1371,7 +1369,7 @@ route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {
   const d = await q('delete from saves where user_id=$1 and post_id=$2', [u.id, m[1]]);
   if (d.rowCount) return { saved: false };
   await q('insert into saves(user_id, post_id, created) values ($1,$2,$3)', [u.id, m[1], now()]);
-  await q('insert into post_views(post_id, user_id) values ($1,$2) on conflict do nothing', [m[1], u.id]).then((r) => r.rowCount && q('update audios set views=views+1 where id=$1', [m[1]])).catch(() => {});
+  await q(HITUNG.catat_view, [m[1], u.id]).then((r) => r.rowCount && q(HITUNG.tambah_view, [m[1]])).catch(() => {});
   return { saved: true };
 });
 
@@ -1574,8 +1572,8 @@ route('POST', /^\/comments\/(\d+)\/like$/, async (c, m) => {
   return tx(async (t) => {
     const d = await t.query('delete from comment_likes where user_id=$1 and comment_id=$2', [u.id, r.id]);
     let liked;
-    if (d.rowCount) { liked = false; await t.query('update comments set likes=greatest(0, likes-1) where id=$1', [r.id]); }
-    else { liked = true; await t.query('insert into comment_likes(user_id, comment_id) values ($1,$2)', [u.id, r.id]); await t.query('update comments set likes=likes+1 where id=$1', [r.id]); }
+    if (d.rowCount) { liked = false; await t.query(HITUNG.kurang_sorot_k, [r.id]); }
+    else { liked = true; await t.query('insert into comment_likes(user_id, comment_id) values ($1,$2)', [u.id, r.id]); await t.query(HITUNG.tambah_sorot_k, [r.id]); }
     return { liked, likes: (await t.query('select likes from comments where id=$1', [r.id])).rows[0].likes };
   });
 });

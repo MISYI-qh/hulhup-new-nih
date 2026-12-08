@@ -35,6 +35,11 @@ type Masuk struct {
 	SchedAt   float64         `json:"sched_at"`
 	Minutes   *float64        `json:"minutes"`
 	Liked     bool            `json:"liked"`
+	Bgm       bool            `json:"bgm"`
+	NAudio    float64         `json:"n_audio"`
+	EndsAt    float64         `json:"ends_at"`
+	MaxPick   float64         `json:"max_pick"`
+	Options   []float64       `json:"options"`
 }
 
 // Keluar adalah jawabannya. Err berisi kode galat API.
@@ -50,6 +55,8 @@ type Keluar struct {
 	Liked    bool              `json:"liked"`
 	CekAkses bool              `json:"cek_akses"`
 	SQL      map[string]string `json:"sql,omitempty"`
+	IDs      []float64         `json:"ids"`
+	Dihitung bool              `json:"dihitung"`
 }
 
 func galat(kode string) Keluar { return Keluar{Err: kode} }
@@ -212,6 +219,12 @@ func jalankan(m Masuk) Keluar {
 			return galat("bad_request")
 		}
 		return Keluar{Until: m.Now + math.Min(*m.Minutes, 525600*5)*menit}
+	case "hitung":
+		return Keluar{SQL: hitungSQL()}
+	case "putar":
+		return Keluar{Dihitung: putarDihitung(m.Bgm, m.NAudio)}
+	case "pilih":
+		return pilih(m)
 	case "sorot": // mencabut selalu boleh; menyorot baru harus bisa membuka post
 		return Keluar{Liked: !m.Liked, CekAkses: !m.Liked}
 	}

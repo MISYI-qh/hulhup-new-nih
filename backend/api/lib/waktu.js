@@ -34,3 +34,6 @@ export const tayangSekarang = (schedAt) => run('tayang_sekarang', { sched_at: Nu
 export const sematanSampai = (minutes) => run('sematan', { minutes: num(minutes) }).until;
 export const aturanSorot = (sudah) => run('sorot', { liked: !!sudah });
 export const SAPU = run('sapu').sql;
+export const HITUNG = run('hitung').sql;
+export const putarDihitung = (bgm, nAudio) => run('putar', { bgm: !!bgm, n_audio: Number(nAudio) || 0 }).dihitung;
+export const aturanPilih = (pl, options) => run('pilih', { ends_at: Number(pl.ends_at || 0), max_pick: Number(pl.max_pick), options: (Array.isArray(options) ? options : []).map(Number).filter(Number.isFinite) }).ids;
