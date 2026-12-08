@@ -1,6 +1,23 @@
 // Penyimpanan berkas: audio 1-20 dtk -> MongoDB, audio 21-30 dtk -> Supabase Storage (lewat Edge Function), foto -> Postgres.
 // Tanpa konfigurasi (tes lokal) memakai memori.
 import { randomBytes } from 'node:crypto';
+import { kunci, buka, terkunci } from './filter.js';
+
+/** Kunci utama (96 byte, base64) dari env HULHUP_KUNCI. Belum diisi = berkas baru disimpan biasa. */
+function seed() {
+  const v = process.env.HULHUP_KUNCI;
+  if (!v) return null;
+  const b = Buffer.from(v.trim(), 'base64');
+  if (b.length !== 96) throw new Error('HULHUP_KUNCI harus 96 byte base64'); // jangan diam-diam menyimpan tanpa enkripsi
+  return b;
+}
+const ctxOf = (key) => `blob:${key}`; // berkas terkunci tidak bisa ditukar antar-kunci penyimpanan
+function opened(data, key) {
+  if (!data || !terkunci(data)) return data; // berkas lama
+  const s = seed();
+  if (!s) throw new Error('HULHUP_KUNCI belum diisi');
+  return buka(s, ctxOf(key), data);
+}
 
 const mem = new Map();
 let mongo = null;
@@ -31,6 +48,8 @@ export const storeFor = () => (process.env.SUPABASE_URL ? 'supabase' : 'mongo');
 
 export async function putAudio(store, buf, mime) {
   const key = randomBytes(12).toString('hex');
+  const s = seed();
+  if (s) buf = kunci(s, ctxOf(key), buf);
   if (store === 'mongo' && process.env.MONGODB_URI) {
     const { Binary } = await import('mongodb');
     await (await coll()).insertOne({ _id: key, data: new Binary(buf), mime, created: Date.now() });
@@ -43,13 +62,13 @@ export async function putAudio(store, buf, mime) {
 export async function getAudio(store, key) {
   if (store === 'mongo' && process.env.MONGODB_URI) {
     const d = await (await coll()).findOne({ _id: key });
-    return d ? Buffer.from(d.data.buffer) : null;
+    return d ? opened(Buffer.from(d.data.buffer), key) : null;
   }
   if (store === 'supabase' && process.env.SUPABASE_URL) {
     const r = await sb('GET', key);
-    return r.status === 404 ? null : Buffer.from(await r.arrayBuffer());
+    return r.status === 404 ? null : opened(Buffer.from(await r.arrayBuffer()), key);
   }
-  return mem.get(`${store}:${key}`) ?? null;
+  return opened(mem.get(`${store}:${key}`) ?? null, key);
 }
 
 export async function delAudio(store, key) {
@@ -59,3 +78,6 @@ export async function delAudio(store, key) {
     else mem.delete(`${store}:${key}`);
   } catch { /* berkas yatim dibersihkan belakangan */ }
 }
+
+/** Hanya untuk tes: isi mentah di penyimpanan memori. */
+export const rawBlob = (store, key) => mem.get(`${store}:${key}`);

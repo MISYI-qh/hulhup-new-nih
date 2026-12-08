@@ -19,3 +19,5 @@ hkdf = "0.12"
 ml-kem = { version = "0.2", features = ["deterministic"] }
 sha2 = "0.10"
 x25519-dalek = { version = "2", features = ["static_secrets"] }
+getrandom = { version = "0.2", features = ["custom"] }
+rand_core = { version = "0.6", features = ["getrandom"] }

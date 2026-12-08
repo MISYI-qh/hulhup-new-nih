@@ -743,3 +743,25 @@ test('url post: tamu dan akun di luar audiens ditolak, termasuk yang pernah meny
   assert.equal((await call('GET', paths[0], { token: out })).ok, true);
   assert.equal((await call('GET', '/me/saved', { token: out })).audios.length, 1);
 });
+
+test('berkas tersimpan terenkripsi, tetap bisa diputar oleh yang berhak', async () => {
+  const { randomBytes } = await import('node:crypto');
+  const { putAudio, getAudio, rawBlob } = await import('../lib/blobs.js');
+  const lama = await putAudio('mongo', Buffer.from('berkas lama'), 'text/plain');
+  process.env.HULHUP_KUNCI = randomBytes(96).toString('base64');
+  try {
+    const isi = Buffer.from('suara rahasia '.repeat(100));
+    const k = await putAudio('mongo', isi, 'audio/mpeg');
+    assert.ok(!rawBlob('mongo', k).includes('rahasia'));
+    assert.deepEqual(await getAudio('mongo', k), isi);
+    assert.equal((await getAudio('mongo', lama)).toString(), 'berkas lama');
+    const t = await reg('encown'), audio = mp3();
+    const id = (await mkpost(t, 'halo', { rand: 'followers' }, audio)).id;
+    assert.deepEqual((await call('GET', `/audios/${id}/file`, { token: t })).binary, audio);
+    assert.equal((await call('GET', `/audios/${id}/file`)).status, 404);
+    process.env.HULHUP_KUNCI = randomBytes(96).toString('base64');
+    await assert.rejects(getAudio('mongo', k), /gagal_buka/);
+    process.env.HULHUP_KUNCI = 'pendek';
+    await assert.rejects(putAudio('mongo', isi, 'audio/mpeg'), /96 byte/);
+  } finally { delete process.env.HULHUP_KUNCI; }
+});

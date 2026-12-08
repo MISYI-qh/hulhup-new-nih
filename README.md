@@ -14,6 +14,9 @@ Masih di Node: validasi sesi tiap permintaan, daftar perangkat/keluar, dan masuk
 ## Filter
 Semua aturan filter (Acak, Hups, profil, cari, sematan, audiens, akses ddouq) ditulis di Rust: `backend/api/filter-rs/src/lib.rs`, dipakai API sebagai WebAssembly (`lib/filter.wasm`). Setelah mengubahnya jalankan `backend/api/filter-rs/build.sh` dan commit `filter.wasm` yang baru.
 
+## Enkripsi berkas
+Bila env `HULHUP_KUNCI` (96 byte acak, base64) diisi di `hulhup-api`, berkas baru disimpan terenkripsi (X25519 + ML-KEM-768 + XChaCha20-Poly1305, `filter-rs/src/kunci.rs`). Berkas lama tetap terbaca. **Cadangkan kunci ini; jika hilang atau diganti, berkas terenkripsi tidak bisa dibuka.** Teks pendek di database belum dienkripsi.
+
 ## Uji
 - API: `cd backend/api && PGLITE=1 node --test test/api.test.js`
 - Rust: `cd backend/auth-rs && cargo test --lib`

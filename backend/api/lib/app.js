@@ -5,14 +5,14 @@ import { q, one, many, tx } from './db.js';
 import { sendMail } from './mail.js';
 import { ApiErr, now, sha, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
-import { randomInt, timingSafeEqual, createHash } from 'node:crypto';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
-import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore } from './filter.js';
+import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok } from './filter.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -367,8 +367,10 @@ route('GET', /^\/random$/, async (c) => {
   if (n === 0) { avoid = []; n = total; }
   let taps = c.me ? Number((c.me.tapf || {})[f] || 0) : 0;
   if (n === 0) return { taps, audio: null }; // belum ada audio: angka tidak bertambah
-  const off = randomInt(n); // acak sungguhan (CSPRNG), peluang sama
-  const row = await one(`select a.id ${base} and a.id <> all($2::bigint[]) order by a.id offset ${off} limit 1`, [vid, avoid]);
+  // Acak di Rust: seluruh kandidat dikocok dengan OsRng, ambil yang teratas.
+  const pool = await many(`select a.id ${base} and a.id <> all($2::bigint[])`, [vid, avoid]);
+  if (!pool.length) return { taps, audio: null };
+  const row = { id: kocok(pool.map((r) => Number(r.id)))[0] };
   const a = await one(`${AUD_SQL} where a.id=$2`, [vid, row.id]);
   if (c.me && c.query.peek !== '1') taps = await addTap(c.me.id, f);
   return { taps, audio: (await addTo([av(a)], c.me))[0] };

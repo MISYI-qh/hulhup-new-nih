@@ -1,7 +1,10 @@
 // Jembatan ke filter audiens yang ditulis di Rust (filter-rs/src/lib.rs). Logikanya jangan ditulis di sini.
 import { readFileSync } from 'node:fs';
+import { randomBytes, randomFillSync } from 'node:crypto';
 
-const wasm = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('./filter.wasm', import.meta.url)))).exports;
+// osrandom: sumber OsRng di Rust = CSPRNG sistem operasi.
+const env = { osrandom: (p, n) => randomFillSync(new Uint8Array(wasm.memory.buffer, p >>> 0, n)) };
+const wasm = new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('./filter.wasm', import.meta.url))), { env }).exports;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const SEP = '\u0001';
 const clean = (s) => String(s).replaceAll(SEP, '?');
@@ -41,3 +44,22 @@ export const openGate = (expired, owner, hidden, pending, active) => ['deny', 'a
 export const aiCanRead = (r, tagged) => !!r && run(9, [bits(r.hidden, r.pending, r.status === 'active', r.ai_view, tagged), r.rand || '', r.pvis || ''].map(clean).join(SEP)) === '1';
 export const hupsScore = (now, seed) => run(10, [now, seed].map(clean).join(SEP));
 export const aiProfileOpen = (pvis) => run(11, clean(pvis || '')) === '1';
+
+/** Urutan id dikocok di Rust (OsRng + Fisher-Yates). */
+export const kocok = (ids) => run(12, ids.join(',')).split(',').filter(Boolean).map(Number);
+
+function sandi(buka, seed, konteks, isi) {
+  const ctx = enc.encode(konteks);
+  const head = Buffer.alloc(2); head.writeUInt16LE(ctx.length);
+  const b = Buffer.concat([head, seed, ...(buka ? [] : [randomBytes(88)]), ctx, isi]);
+  const p = wasm.alloc(b.length) >>> 0;
+  new Uint8Array(wasm.memory.buffer, p, b.length).set(b);
+  const r = wasm.sandi(buka ? 1 : 0, p, b.length);
+  const out = Buffer.from(new Uint8Array(wasm.memory.buffer, Number(r >> 32n), Number(r & 0xffffffffn)));
+  if (out[0] !== 1) throw new Error(buka ? 'gagal_buka' : 'gagal_kunci');
+  return out.subarray(1);
+}
+/** X25519 + ML-KEM-768 + XChaCha20-Poly1305 (filter-rs/src/kunci.rs). seed = 96 byte. */
+export const kunci = (seed, konteks, isi) => sandi(false, seed, konteks, isi);
+export const buka = (seed, konteks, data) => sandi(true, seed, konteks, data);
+export const terkunci = (data) => data.length > 4 && data[0] === 0xff && data.toString('latin1', 1, 4) === 'HH1';

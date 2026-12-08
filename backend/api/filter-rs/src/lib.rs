@@ -1,6 +1,7 @@
 //! Filter audiens Hulhup: publik, pengikut, mengikuti, hubungan, nama hubungan custom, dan pilih akun.
 //! Dikompilasi ke WebAssembly dan dipanggil API Node (lib/filter.js). Query database tetap di Node.
 
+pub mod acak;
 pub mod kunci;
 
 /// Filter yang dikenal, urutannya dipakai API.
@@ -262,6 +263,11 @@ fn dispatch(op: u32, input: &str) -> String {
         }
         10 => { let (n, s) = (next(), next()); hups_score(n.parse().unwrap_or(0), s) }
         11 => u8::from(ai_profile_open(next())).to_string(),
+        12 => {
+            let mut ids: Vec<&str> = input.split(',').filter(|s| !s.is_empty()).collect();
+            acak::kocok(&mut ids);
+            ids.join(",")
+        }
         _ => String::new(),
     }
 }
@@ -283,6 +289,31 @@ pub unsafe extern "C" fn call(op: u32, ptr: *mut u8, len: usize) -> u64 {
     let input = Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len));
     let out = &mut *core::ptr::addr_of_mut!(OUT);
     *out = dispatch(op, &String::from_utf8_lossy(&input)).into_bytes();
+    ((out.as_ptr() as u64) << 32) | out.len() as u64
+}
+
+/// Enkripsi biner. Input: [panjang konteks: u16 LE][seed 96][acak 88 (hanya saat mengunci)][konteks][isi].
+/// Hasil: byte pertama 1 = berhasil, 0 = gagal.
+///
+/// # Safety
+/// Sama dengan `call`.
+#[no_mangle]
+pub unsafe extern "C" fn sandi(buka: u32, ptr: *mut u8, len: usize) -> u64 {
+    let input = Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len));
+    let run = || -> Option<Vec<u8>> {
+        let n = u16::from_le_bytes([*input.get(0)?, *input.get(1)?]) as usize;
+        let seed = input.get(2..2 + kunci::SEED)?;
+        let mut at = 2 + kunci::SEED;
+        let acak: &[u8] = if buka == 0 { let a = input.get(at..at + kunci::ACAK)?; at += kunci::ACAK; a } else { &[] };
+        let konteks = input.get(at..at + n)?;
+        let isi = input.get(at + n..)?;
+        if buka == 0 { kunci::kunci(seed, acak, konteks, isi) } else { kunci::buka(seed, konteks, isi) }
+    };
+    let out = &mut *core::ptr::addr_of_mut!(OUT);
+    *out = match run() {
+        Some(v) => [&[1u8][..], &v].concat(),
+        None => vec![0],
+    };
     ((out.as_ptr() as u64) << 32) | out.len() as u64
 }
 

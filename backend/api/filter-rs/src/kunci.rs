@@ -2,7 +2,7 @@
 //! Bukan suite resmi RFC 9180 (di sana tidak ada XChaCha20). Primitifnya dari pustaka RustCrypto/dalek.
 //! Acak selalu diberikan pemanggil (CSPRNG); jangan pernah memakai ulang `acak`.
 //!
-//! Format: "HH1" | X25519 sementara (32) | cipherteks ML-KEM (1088) | nonce (24) | isi + tag (16)
+//! Format: 0xFF "HH1" (0xFF tidak pernah ada di awal teks UTF-8) | X25519 sementara (32) | cipherteks ML-KEM (1088) | nonce (24) | isi + tag (16)
 
 use chacha20poly1305::{aead::{Aead, KeyInit, Payload}, XChaCha20Poly1305, XNonce};
 use hkdf::Hkdf;
@@ -14,9 +14,10 @@ use x25519_dalek::{PublicKey, StaticSecret};
 pub const SEED: usize = 96;
 /// Acak per pesan: X25519 sementara (32) | ML-KEM m (32) | nonce (24).
 pub const ACAK: usize = 88;
-const MAGIC: &[u8] = b"HH1";
+const MAGIC: &[u8] = b"\xffHH1";
 const KEM_CT: usize = 1088;
-const HEAD: usize = 3 + 32 + KEM_CT + 24;
+const M: usize = 4;
+const HEAD: usize = M + 32 + KEM_CT + 24;
 
 type Ek = <MlKem768 as KemCore>::EncapsulationKey;
 type Dk = <MlKem768 as KemCore>::DecapsulationKey;
@@ -61,16 +62,16 @@ pub fn kunci(seed: &[u8], acak: &[u8], konteks: &[u8], isi: &[u8]) -> Option<Vec
 
 /// Membuka. None bila kunci salah, konteks beda, atau data diubah.
 pub fn buka(seed: &[u8], konteks: &[u8], data: &[u8]) -> Option<Vec<u8>> {
-    if data.len() < HEAD + 16 || &data[..3] != MAGIC { return None; }
+    if data.len() < HEAD + 16 || &data[..M] != MAGIC { return None; }
     let (sk, dk, _) = keys(seed)?;
-    let eph = PublicKey::from(arr32(&data[3..35]));
-    let kem_ct = &data[35..35 + KEM_CT];
+    let eph = PublicKey::from(arr32(&data[M..M + 32]));
+    let kem_ct = &data[M + 32..M + 32 + KEM_CT];
     let ct = Ciphertext::<MlKem768>::try_from(kem_ct).ok()?;
     let ss_kem = dk.decapsulate(&ct).ok()?;
     let ss_x = sk.diffie_hellman(&eph);
     if !ss_x.was_contributory() { return None; }
     let key = derive(ss_x.as_bytes(), &ss_kem, eph.as_bytes(), PublicKey::from(&sk).as_bytes(), kem_ct);
-    XChaCha20Poly1305::new(&key.into()).decrypt(XNonce::from_slice(&data[35 + KEM_CT..HEAD]), Payload { msg: &data[HEAD..], aad: konteks }).ok()
+    XChaCha20Poly1305::new(&key.into()).decrypt(XNonce::from_slice(&data[M + 32 + KEM_CT..HEAD]), Payload { msg: &data[HEAD..], aad: konteks }).ok()
 }
 
 #[cfg(test)]
@@ -85,7 +86,7 @@ mod tests {
         assert!(!c.windows(6).any(|w| w == b"kucing"));
         assert!(buka(&[8u8; SEED], b"post:1:body", &c).is_none(), "kunci lain");
         assert!(buka(&seed, b"post:2:body", &c).is_none(), "dipindah ke post lain");
-        for i in [3, 40, 1130, c.len() - 1] {
+        for i in [M, 40, 1130, c.len() - 1] {
             let mut x = c.clone();
             x[i] ^= 1;
             assert!(buka(&seed, b"post:1:body", &x).is_none(), "byte {i} diubah");
