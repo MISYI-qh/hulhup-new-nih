@@ -1,6 +1,8 @@
 //! Filter audiens Hulhup: publik, pengikut, mengikuti, hubungan, nama hubungan custom, dan pilih akun.
 //! Dikompilasi ke WebAssembly dan dipanggil API Node (lib/filter.js). Query database tetap di Node.
 
+pub mod kunci;
+
 /// Filter yang dikenal, urutannya dipakai API.
 pub const FILTERS: [&str; 10] = ["public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me"];
 
