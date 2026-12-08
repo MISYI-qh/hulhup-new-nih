@@ -13,6 +13,7 @@ import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
 import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok, perluKunci } from './filter.js';
+import { jadwalBaru, jadwalUbah, lockedOf, masaAktif, tayangSekarang, sematanSampai, aturanSorot, SAPU } from './waktu.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -135,12 +136,6 @@ const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.c
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
 const LOCK_PARTS = ['text', 'audio', 'media', 'poll'];
-/** Bagian post yang masih digembok (kosong bila tidak ada gembok atau sudah terbuka). */
-function lockedOf(a, t = now()) {
-  const u = Number(a.unlock_at || 0);
-  if (!u || u <= t) return [];
-  return String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x));
-}
 function avx(a, reveal) {
   const na = a.n_audio ?? 1;
   const lk = reveal ? [] : lockedOf(a), isMedia = a.kind === 'image' || a.kind === 'video';
@@ -679,29 +674,10 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
       if (!to.length) throw new ApiErr('need_accounts');
     } else to = [];
   }
-  // waktu hapus & gembok
-  let expAt = a.expires_at === null || a.expires_at === undefined ? null : Number(a.expires_at);
-  if ('expires_at' in b) {
-    if (b.expires_at === null || b.expires_at === 0 || b.expires_at === '') expAt = null;
-    else { expAt = Number(b.expires_at); if (!Number.isFinite(expAt) || expAt < t0 + 60000 || expAt > 8.64e15) throw new ApiErr('bad_expiry'); }
-  }
-  const wasLocked = !!a.unlock_at && !a.unlock_done && String(a.lock_parts || '') !== '';
-  let unlockAt = a.unlock_at ? Number(a.unlock_at) : 0, lockParts = String(a.lock_parts || '').split(',').filter(Boolean), unlockDone = !!a.unlock_done;
-  if ('unlock_at' in b) {
-    if (b.unlock_at === null || b.unlock_at === 0 || b.unlock_at === '') { unlockAt = 0; lockParts = []; unlockDone = false; }
-    else {
-      unlockAt = Number(b.unlock_at);
-      if (!Number.isFinite(unlockAt) || unlockAt < t0 + 30000 || unlockAt > 8.64e15) throw new ApiErr('bad_unlock');
-      const has = { text: finalText.length > 0, audio: hasFile && !(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video'))), media: media.length > 0 || (hasFile && !!(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video')))), poll: hasPoll };
-      const want = Array.isArray(b.lock) ? b.lock.map(String) : LOCK_PARTS;
-      lockParts = LOCK_PARTS.filter((k) => want.includes(k) && has[k]);
-      if (!lockParts.length) throw new ApiErr('need_lock_part');
-      unlockDone = false;
-    }
-  } else if (wasLocked && Array.isArray(b.lock)) {
-    lockParts = LOCK_PARTS.filter((k) => b.lock.map(String).includes(k)); if (!lockParts.length) throw new ApiErr('need_lock_part');
-  }
-  if (expAt && unlockAt && !unlockDone && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
+  // waktu hapus & gembok (aturannya di Go)
+  const isVis = !!(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video')));
+  const jw = jadwalUbah(a, b, { text: finalText.length > 0, audio: hasFile && !isVis, media: media.length > 0 || (hasFile && isVis), poll: hasPoll });
+  const expAt = jw.exp_at, unlockAt = jw.unlock_at, lockParts = jw.parts, unlockDone = jw.done;
   // kuota / slot untuk media baru
   let charge = null;
   if (mk === 'image') { if (!(await PL.photoLeft(u.id))) throw new ApiErr('photo_limit', 429); charge = true; }
@@ -783,7 +759,8 @@ route('POST', /^\/audios\/(\d+)\/like$/, async (c, m) => {
   const a = await one(`select a.id, a.owner, a.rand, a.hidden from audios a where a.id=$1`, [m[1]]);
   if (!a || a.hidden) throw new ApiErr('not_found', 404);
   // Menyorot baru hanya boleh bila post-nya bisa dibuka; mencabut sorot selalu boleh.
-  if (!(await one('select 1 from likes where user_id=$1 and audio_id=$2', [u.id, a.id]))) await openPost(a.id, c);
+  const sudah = await one('select 1 from likes where user_id=$1 and audio_id=$2', [u.id, a.id]);
+  if (aturanSorot(sudah).cek_akses) await openPost(a.id, c);
   return tx(async (t) => {
     const d = await t.query('delete from likes where user_id=$1 and audio_id=$2', [u.id, a.id]);
     let liked;
@@ -1177,19 +1154,7 @@ function okPoll(v) {
   if (new Set(opts.map((x) => x.toLowerCase())).size !== opts.length) throw new ApiErr('poll_dup', 400);
   return { title: String(v.title ?? '').trim().slice(0, 200), opts, max: Math.min(opts.length, Math.max(1, parseInt(v.max, 10) || 1)), show_first: v.show_first !== false, allow_change: v.allow_change !== false, ends: okEnds(v.ends_in) };
 }
-function okEnds(v) {
-  if (v === undefined || v === null || v === '' || v === 0) return 0;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0) throw new ApiErr('bad_request');
-  return now() + Math.min(Math.max(n, 60000), 8.6e15 - now());
-}
-/** Masa aktif post (ms dari sekarang). Kosong = biasa (tanpa batas). Custom bebas, minimal 1 menit teknis. */
-function okExpiry(v) {
-  if (v === undefined || v === null || v === '' || v === 0) return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n <= 0) throw new ApiErr('bad_request');
-  return now() + Math.min(Math.max(n, 60000), 8.6e15 - now());
-}
+const okEnds = (v) => masaAktif(v) ?? 0; // batas waktu voting: aturan sama dengan masa aktif (Go)
 let lastSweep = 0;
 /** Sapu post habis waktu: peringatan ke pemilik menjelang habis, lalu hapus dari database (+ berkas) dan beri tahu. Dipanggil tiap ≥15 dtk oleh permintaan apa pun. */
 async function sweep(force = false) {
@@ -1198,13 +1163,13 @@ async function sweep(force = false) {
   lastSweep = t;
   const hl = await one(`select id from users where username='hulhup'`); const actor = hl ? Number(hl.id) : null;
   let warned = 0, removed = 0;
-  const warn = await many(`select id, owner, descr from audios where expires_at is not null and not exp_warned and expires_at > $1 and expires_at - $1 <= least(3600000, greatest(30000, (expires_at - created) / 5)) limit 50`, [t]);
+  const warn = await many(`select id, owner, descr from audios where ${SAPU.peringatan} limit 50`, [t]);
   for (const w of warn) {
     if (!(await one('update audios set exp_warned=true where id=$1 and not exp_warned returning id', [w.id]))) continue;
     await q(`insert into notifs(to_user, type, actor, audio, extra, created) values ($1,'expiring',$2,$3,$4,$5)`, [w.owner, actor, w.id, String(w.descr || '').slice(0, 80), t]);
     pushLater(Number(w.owner), 'expiring', actor || 0, String(w.descr || '').slice(0, 80)); warned++;
   }
-  const due = await many(`select id, owner, descr, body, body_key, media from audios a where a.pending and a.sched_at is not null and a.sched_at <= $1 and (a.n_audio=0 or (case when a.store is not null then 1 else 0 end) + (select count(*) from post_audios x where x.post_id=a.id) >= a.n_audio) limit 50`, [t]);
+  const due = await many(`select id, owner, descr, body, body_key, media from audios a where ${SAPU.tayang} limit 50`, [t]);
   for (const d of due) {
     if (!(await one('update audios set pending=false, sched_at=null, created=$2 where id=$1 and pending returning id', [d.id, t]))) continue;
     await q(`insert into notifs(to_user, type, actor, audio, extra, created) values ($1,'posted',$2,$3,$4,$5)`, [d.owner, actor, d.id, String(d.descr || '').slice(0, 80), t]);
@@ -1217,7 +1182,7 @@ async function sweep(force = false) {
       if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(ddouqReply(ou, Number(d.id), null, text)); }
     } catch {}
   }
-  const opened = await many('select id, owner, body, body_key, media from audios where not unlock_done and not pending and unlock_at is not null and unlock_at <= $1 limit 50', [t]);
+  const opened = await many(`select id, owner, body, body_key, media from audios where ${SAPU.buka} limit 50`, [t]);
   for (const d of opened) {
     if (!(await one('update audios set unlock_done=true where id=$1 and not unlock_done returning id', [d.id]))) continue;
     try {
@@ -1228,7 +1193,7 @@ async function sweep(force = false) {
       if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(ddouqReply(ou, Number(d.id), null, text)); }
     } catch {}
   }
-  const dead = await many('select id, owner, descr from audios where expires_at is not null and expires_at <= $1 limit 50', [t]);
+  const dead = await many(`select id, owner, descr from audios where ${SAPU.mati} limit 50`, [t]);
   for (const d of dead) {
     const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [d.id]);
     if (!(await one('delete from audios where id=$1 returning id', [d.id]))) continue;
@@ -1250,30 +1215,10 @@ route('POST', /^\/posts$/, async (c) => {
   if (n !== 0 && n !== 1) throw new ApiErr('need_audio');
   const media = okMedia(b.media);
   const poll = okPoll(b.poll);
-  // Gembok waktu: post langsung tampil, bagian terpilih tersembunyi sampai unlock_at (waktu absolut, ms).
-  let unlockAt = 0;
-  if (b.unlock_at !== undefined && b.unlock_at !== null && b.unlock_at !== 0 && b.unlock_at !== '') {
-    unlockAt = Number(b.unlock_at);
-    if (!Number.isFinite(unlockAt) || unlockAt < now() + 30000 || unlockAt > 8.64e15) throw new ApiErr('bad_unlock');
-  } else if (b.publish_in !== undefined && b.publish_in !== null && b.publish_in !== 0 && b.publish_in !== '') { // klien lama: jadwal tayang = semua digembok
-    const w = Number(b.publish_in);
-    if (!Number.isFinite(w) || w < 60000 || w > 31536000000) throw new ApiErr('bad_request');
-    unlockAt = now() + w;
-  }
-  const wait = unlockAt ? unlockAt - now() : 0;
-  const has = { text: text.length > 0, audio: n === 1 && !(b.media_kind === 'image' || b.media_kind === 'video'), media: media.length > 0 || (n === 1 && (b.media_kind === 'image' || b.media_kind === 'video')), poll: !!poll };
-  let lockParts = [];
-  if (unlockAt) {
-    const want = Array.isArray(b.lock) ? b.lock.map(String) : (b.publish_in !== undefined && b.unlock_at === undefined ? LOCK_PARTS : LOCK_PARTS);
-    lockParts = LOCK_PARTS.filter((k) => want.includes(k) && has[k]);
-    if (!lockParts.length) throw new ApiErr('need_lock_part');
-  }
-  let expAt = null;
-  if (b.expires_at !== undefined && b.expires_at !== null && b.expires_at !== 0 && b.expires_at !== '') {
-    expAt = Number(b.expires_at);
-    if (!Number.isFinite(expAt) || expAt < now() + 60000 || expAt > 8.64e15) throw new ApiErr('bad_expiry');
-  } else { const e0 = okExpiry(b.expires_in); expAt = e0 && wait ? e0 + wait : e0; }
-  if (expAt && unlockAt && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
+  // Gembok waktu & jadwal hapus (aturannya di Go). unlock_at = waktu absolut, ms.
+  const isVis = b.media_kind === 'image' || b.media_kind === 'video';
+  const jw = jadwalBaru(b, { text: text.length > 0, audio: n === 1 && !isVis, media: media.length > 0 || (n === 1 && isVis), poll: !!poll });
+  const unlockAt = jw.unlock_at, wait = jw.wait, lockParts = jw.parts, expAt = jw.exp_at;
   if (poll && poll.ends && wait && lockParts.includes('poll')) poll.ends += wait;
   if (n === 0 && !text && !media.length && !poll) throw new ApiErr('empty');
   const mk = n === 1 && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
@@ -1432,7 +1377,7 @@ route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {
 
 route('GET', /^\/me\/scheduled$/, async (c) => {
   const u = c.need();
-  const rows = await many(`${AUD_SQL} where a.owner=$1 and ((a.pending and a.sched_at is not null) or a.unlock_at > $2) order by coalesce(a.unlock_at, a.sched_at) asc limit 100`, [u.id, now()]);
+  const rows = await many(`${AUD_SQL} where ${SAPU.terjadwal} order by coalesce(a.unlock_at, a.sched_at) asc limit 100`, [u.id, now()]);
   return { items: await addTo(rows.map((r) => avx(r, true)), c.me) }; // pemilik tetap bisa melihat isi post yang digembok
 });
 
@@ -1442,10 +1387,10 @@ route('POST', /^\/posts\/(\d+)\/publish-now$/, async (c, m) => {
   if (g) { await q('update audios set unlock_at=$2 where id=$1', [g.id, now() - 1]); await sweep(true); return { ok: true }; }
   const a = await one('select id, sched_at, expires_at from audios where id=$1 and owner=$2 and pending and sched_at is not null', [m[1], u.id]);
   if (!a) throw new ApiErr('not_found', 404);
-  const t = now(), delta = Number(a.sched_at) - t;
+  const t = now(), { delta, until } = tayangSekarang(a.sched_at);
   await tx(async (x) => {
-    await x.query('update audios set sched_at=$2, created=$2, expires_at=case when expires_at is null then null else expires_at - $3 end where id=$1', [a.id, t - 1, Math.max(0, delta)]);
-    await x.query('update polls set ends_at=case when ends_at is null then null else ends_at - $2 end where post_id=$1', [a.id, Math.max(0, delta)]);
+    await x.query('update audios set sched_at=$2, created=$2, expires_at=case when expires_at is null then null else expires_at - $3 end where id=$1', [a.id, until, delta]);
+    await x.query('update polls set ends_at=case when ends_at is null then null else ends_at - $2 end where post_id=$1', [a.id, delta]);
   });
   await sweep(true);
   return { ok: true };
@@ -1749,8 +1694,7 @@ route('POST', /^\/admin\/pin$/, async (c) => {
   if (c.body.unpin === true) { await q('update audios set pin_until=0, pin_at=0 where id=$1', [aid]); return { ok: true, pinned: false }; }
   if (a.hidden || a.pending || !isPub(a.rand)) throw new ApiErr('pin_public_only', 400);
   const mins = Number(c.body.minutes);
-  if (!Number.isFinite(mins) || mins <= 0) throw new ApiErr('bad_request');
-  const until = now() + Math.min(mins, 525600 * 5) * 60000;
+  const until = sematanSampai(c.body.minutes);
   await q('update audios set pin_until=$2, pin_at=$3 where id=$1', [aid, until, now()]);
   await q('insert into admin_log(admin, action, target_audio, reason, created) values ($1,$2,$3,$4,$5)', [me.id, 'pin', aid, String(mins), now()]).catch(() => {});
   return { ok: true, pinned: true, until };
