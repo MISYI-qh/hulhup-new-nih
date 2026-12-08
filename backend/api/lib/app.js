@@ -815,7 +815,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
   let expAt = a.expires_at === null || a.expires_at === undefined ? null : Number(a.expires_at);
   if ('expires_at' in b) {
     if (b.expires_at === null || b.expires_at === 0 || b.expires_at === '') expAt = null;
-    else { expAt = Number(b.expires_at); if (!Number.isFinite(expAt) || expAt < t0 + 60000 || expAt > t0 + 315360000000) throw new ApiErr('bad_expiry'); }
+    else { expAt = Number(b.expires_at); if (!Number.isFinite(expAt) || expAt < t0 + 60000) throw new ApiErr('bad_expiry'); if (expAt > t0 + 315360000000) throw new ApiErr('expiry_too_far'); }
   }
   const wasLocked = !!a.unlock_at && !a.unlock_done && String(a.lock_parts || '') !== '';
   let unlockAt = a.unlock_at ? Number(a.unlock_at) : 0, lockParts = String(a.lock_parts || '').split(',').filter(Boolean), unlockDone = !!a.unlock_done;
@@ -823,7 +823,8 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
     if (b.unlock_at === null || b.unlock_at === 0 || b.unlock_at === '') { unlockAt = 0; lockParts = []; unlockDone = false; }
     else {
       unlockAt = Number(b.unlock_at);
-      if (!Number.isFinite(unlockAt) || unlockAt < t0 + 30000 || unlockAt > t0 + 315360000000) throw new ApiErr('bad_unlock');
+      if (!Number.isFinite(unlockAt) || unlockAt < t0 + 30000) throw new ApiErr('bad_unlock');
+      if (unlockAt > t0 + 315360000000) throw new ApiErr('unlock_too_far');
       const has = { text: finalText.length > 0, audio: hasFile && !(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video'))), media: media.length > 0 || (hasFile && !!(mk || (file === 'keep' && (a.kind === 'image' || a.kind === 'video')))), poll: hasPoll };
       const want = Array.isArray(b.lock) ? b.lock.map(String) : LOCK_PARTS;
       lockParts = LOCK_PARTS.filter((k) => want.includes(k) && has[k]);
@@ -1376,7 +1377,8 @@ route('POST', /^\/posts$/, async (c) => {
   let unlockAt = 0;
   if (b.unlock_at !== undefined && b.unlock_at !== null && b.unlock_at !== 0 && b.unlock_at !== '') {
     unlockAt = Number(b.unlock_at);
-    if (!Number.isFinite(unlockAt) || unlockAt < now() + 30000 || unlockAt > now() + 315360000000) throw new ApiErr('bad_unlock');
+    if (!Number.isFinite(unlockAt) || unlockAt < now() + 30000) throw new ApiErr('bad_unlock');
+    if (unlockAt > now() + 315360000000) throw new ApiErr('unlock_too_far');
   } else if (b.publish_in !== undefined && b.publish_in !== null && b.publish_in !== 0 && b.publish_in !== '') { // klien lama: jadwal tayang = semua digembok
     const w = Number(b.publish_in);
     if (!Number.isFinite(w) || w < 60000 || w > 31536000000) throw new ApiErr('bad_request');
@@ -1393,7 +1395,8 @@ route('POST', /^\/posts$/, async (c) => {
   let expAt = null;
   if (b.expires_at !== undefined && b.expires_at !== null && b.expires_at !== 0 && b.expires_at !== '') {
     expAt = Number(b.expires_at);
-    if (!Number.isFinite(expAt) || expAt < now() + 60000 || expAt > now() + 315360000000) throw new ApiErr('bad_expiry');
+    if (!Number.isFinite(expAt) || expAt < now() + 60000) throw new ApiErr('bad_expiry');
+    if (expAt > now() + 315360000000) throw new ApiErr('expiry_too_far');
   } else { const e0 = okExpiry(b.expires_in); expAt = e0 && wait ? e0 + wait : e0; }
   if (expAt && unlockAt && expAt < unlockAt + 60000) throw new ApiErr('expiry_before_unlock');
   if (poll && poll.ends && wait && lockParts.includes('poll')) poll.ends += wait;

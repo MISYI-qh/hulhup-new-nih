@@ -1,11 +1,71 @@
 {
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "rewrites": [
-    { "source": "/v1/login", "destination": "/api/auth" },
-    { "source": "/v1/register", "destination": "/api/auth?op=register" },
-    { "source": "/v1/register/code", "destination": "/api/auth?op=emailcode" },
-    { "source": "/v1/password/forgot", "destination": "/api/auth?op=forgot" },
-    { "source": "/v1/password/change", "destination": "/api/auth?op=chpw" },
-    { "source": "/v1/password/reset", "destination": "/api/auth?op=reset" }
+    {
+      "source": "/v1/login",
+      "destination": "/api/auth"
+    },
+    {
+      "source": "/v1/register",
+      "destination": "/api/auth?op=register"
+    },
+    {
+      "source": "/v1/register/code",
+      "destination": "/api/auth?op=emailcode"
+    },
+    {
+      "source": "/v1/password/forgot",
+      "destination": "/api/auth?op=forgot"
+    },
+    {
+      "source": "/v1/password/change",
+      "destination": "/api/auth?op=chpw"
+    },
+    {
+      "source": "/v1/password/reset",
+      "destination": "/api/auth?op=reset"
+    },
+    {
+      "source": "/v1/google",
+      "destination": "/api/auth?op=google"
+    },
+    {
+      "source": "/v1/google/link",
+      "destination": "/api/auth?op=glink"
+    },
+    {
+      "source": "/v1/google/unlink",
+      "destination": "/api/auth?op=gunlink"
+    },
+    {
+      "source": "/v1/google/info",
+      "destination": "/api/auth?op=ginfo"
+    },
+    {
+      "source": "/v1/google/handoff",
+      "destination": "/api/auth?op=ghandoff"
+    },
+    {
+      "source": "/v1/google/claim",
+      "destination": "/api/auth?op=gclaim"
+    },
+    {
+      "source": "/v1/session/logout",
+      "destination": "/api/auth?op=logout"
+    },
+    {
+      "source": "/v1/session/logout-others",
+      "destination": "/api/auth?op=logoutoth"
+    },
+    {
+      "source": "/v1/session/list",
+      "destination": "/api/auth?op=sessions"
+    },
+    {
+      "source": "/v1/session/delete",
+      "destination": "/api/auth?op=sessiondel"
+    }
   ]
 }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use tokio_postgres::Client;
+pub mod gauth;
 
 pub const SESSION_MS: i64 = 90 * 24 * 3600 * 1000;
 
