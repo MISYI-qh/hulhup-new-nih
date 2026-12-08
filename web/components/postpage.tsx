@@ -8,7 +8,7 @@ import { Pick, askLabel, reportSheet, uploadAud, audSplit, withLabels } from './
 import { Avatar, LinkEmbed, PostMedia, QuoteCard, MentionBar, MentionText, PhRun, QuoteSlot, pullQuote, firstUrl, quoteRef, badgeColor } from './rich';
 import { ActBtn, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
 import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
-import { mp4Meta, packMeta, prepImage, prepVideo } from '@/lib/mediaprep';
+import { mp4Meta, packMeta, prepAudio, prepImage, prepVideo } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
 import { kindOfUrl, proxied } from '@/lib/links';
 import { fmtFull } from './dtpick';
@@ -170,10 +170,13 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
 }
 
 // ---------- perekam ----------
-export type Clip = { blob: Blob; ext: string; ms: number; secs: number };
+export type Clip = { blob: Blob; ext: string; ms: number; secs: number; orig?: Blob };
+/** Isi unggahan: bila dikompres, berkas asli ikut dikirim hanya untuk pemeriksaan AI di server. */
+const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
 const clipSecs = (ms: number) => Math.min(15, Math.max(1, Math.ceil(ms / 1000)));
 function RecordSheet({ close }: { close: (c?: Clip) => void }) {
-  const s = useStore(); const [rec, setRec] = useState(false), [ms, setMs] = useState(0), [blob, setBlob] = useState<Blob | null>(null), [ext, setExt] = useState('webm'), [prev, setPrev] = useState(false);
+  const s = useStore(); const asli = useRef<Blob | undefined>(undefined), [sibuk, setSibuk] = useState(false);
+  const [rec, setRec] = useState(false), [ms, setMs] = useState(0), [blob, setBlob] = useState<Blob | null>(null), [ext, setExt] = useState('webm'), [prev, setPrev] = useState(false);
   const mr = useRef<MediaRecorder | null>(null), timer = useRef<any>(0), chunks = useRef<Blob[]>([]), au = useRef<HTMLAudioElement | null>(null), stream = useRef<MediaStream | null>(null), t0 = useRef(0);
   useEffect(() => () => { clearInterval(timer.current); try { mr.current?.state === 'recording' && mr.current.stop(); } catch {} stream.current?.getTracks().forEach((t) => t.stop()); au.current?.pause(); }, []);
   const stop = () => { clearInterval(timer.current); try { mr.current?.stop(); } catch {} };
@@ -185,7 +188,7 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
       const r = new MediaRecorder(st, { ...(mt ? { mimeType: mt } : {}), audioBitsPerSecond: 32000 }); mr.current = r; chunks.current = [];
       r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       r.onstop = () => { st.getTracks().forEach((t) => t.stop()); const type = r.mimeType || mt || 'audio/webm'; setExt(type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm'); setBlob(new Blob(chunks.current, { type })); setRec(false); };
-      au.current?.pause(); setPrev(false); setBlob(null); setMs(0); r.start(); setRec(true); t0.current = Date.now();
+      au.current?.pause(); setPrev(false); setBlob(null); asli.current = undefined; setMs(0); r.start(); setRec(true); t0.current = Date.now();
       timer.current = setInterval(() => { const m = Math.min(15000, Date.now() - t0.current); setMs(m); if (m >= 15000) stop(); }, 100);
     } catch { toast(s.t('mic_denied'), { bad: true }); }
   };
@@ -194,7 +197,10 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
     if (!f) return; if (f.size > 1024 * 1024) { toast(s.t('e_too_big'), { bad: true }); return; }
     const secs = await new Promise<number | null>((res) => { const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; a.onloadedmetadata = () => { URL.revokeObjectURL(u); res(isFinite(a.duration) ? Math.round(a.duration) : null); }; a.onerror = () => res(null); a.src = u; setTimeout(() => res(null), 4000); });
     if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; } if (secs > 15) { toast(s.t('too_long'), { bad: true }); return; }
-    au.current?.pause(); setPrev(false); setBlob(f); setExt((f.name.split('.').pop() || 'm4a').toLowerCase()); setMs(Math.max(1, secs) * 1000);
+    au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.max(1, secs) * 1000); setSibuk(true);
+    const kecil = await prepAudio(f); setSibuk(false);
+    asli.current = kecil ? f : undefined;
+    setBlob(kecil?.blob ?? f); setExt(kecil?.ext ?? (f.name.split('.').pop() || 'm4a').toLowerCase());
   };
   const preview = () => {
     if (!blob) return; if (prev) { au.current?.pause(); setPrev(false); return; }
@@ -205,9 +211,9 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
     <div style={{ fontWeight: 800, fontSize: 18, marginTop: 14 }}>{mmss(Math.floor(ms / 1000))} / 0:15</div>
     <div style={{ margin: '4px 8px 0', height: 5, borderRadius: 4, background: 'color-mix(in srgb, var(--ink) 12%, transparent)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${ms / 150}%`, background: rec ? 'var(--heart)' : 'var(--ink)' }} /></div>
     <div style={{ color: 'var(--sub)', fontSize: 13, margin: '6px 0 16px' }}>{s.t('rec_hint')}</div>
-    <div className="row2" style={{ gap: 10 }}><div style={{ flex: 1 }}><PBtn ghost icon="audio_file_outlined" onClick={rec ? undefined : pick}>{s.t('pick')}</PBtn></div>
+    <div className="row2" style={{ gap: 10 }}><div style={{ flex: 1 }}><PBtn ghost loading={sibuk} icon="audio_file_outlined" onClick={rec || sibuk ? undefined : pick}>{s.t('pick')}</PBtn></div>
       {blob && !rec ? <div style={{ flex: 1 }}><PBtn ghost icon={prev ? 'pause_rounded' : 'play_arrow_rounded'} onClick={preview}>{s.t('preview')}</PBtn></div> : null}</div>
-    <div style={{ height: 10 }} /><PBtn icon="check_rounded" onClick={!blob || rec ? undefined : () => { if (blob.size > 1024 * 1024) { toast(s.t('rec_over'), { bad: true }); return; } au.current?.pause(); close({ blob, ext, ms, secs: clipSecs(ms) }); }}>{s.t('use_audio')}</PBtn></div>;
+    <div style={{ height: 10 }} /><PBtn icon="check_rounded" onClick={!blob || rec ? undefined : () => { if (blob.size > 1024 * 1024) { toast(s.t('rec_over'), { bad: true }); return; } au.current?.pause(); close({ blob, ext, ms, secs: clipSecs(ms), orig: asli.current }); }}>{s.t('use_audio')}</PBtn></div>;
 }
 
 // ---------- pilih akun ----------
@@ -286,7 +292,7 @@ export function ComposeScreen() {
         const rep = !!(clip || pm);
         const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange } : undefined;
         const j = await Api.req('PATCH', `/audios/${editId}`, { text: t, media, pprof, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), file: rep ? 'replace' : fileMode === 'remove' ? 'remove' : 'keep', ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), ...(clip ? { bgm } : {}), ...(pl ? { poll: pl } : {}), expires_at: exp.custom && exp.at != null ? exp.at : null, unlock_at: sm ? sch.at : null, ...(sm ? { lock: lockSel } : {}) });
-        if (j.upload) { if (clip) await Api.send(`/posts/${editId}/audio?secs=${clip.secs}`, clip.blob, 'application/octet-stream'); else if (pm) await Api.send(`/posts/${editId}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream'); }
+        if (j.upload) { if (clip) await Api.send(`/posts/${editId}/audio?secs=${clip.secs}`, await clipBody(clip), 'application/octet-stream'); else if (pm) await Api.send(`/posts/${editId}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream'); }
         store.poke(); toast(s.t('edit_saved')); n.back();
       } catch (e) { toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
       return;
@@ -296,7 +302,7 @@ export function ComposeScreen() {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
       const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
       id = Number(j.id);
-      if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, clip.blob, 'application/octet-stream');
+      if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, await clipBody(clip), 'application/octet-stream');
       else if (pm) await Api.send(`/posts/${id}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream');
       toast(s.t(sm ? 'sched_ok' : 'posted')); n.back();
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }

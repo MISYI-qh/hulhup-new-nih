@@ -64,3 +64,26 @@ export function packMeta(meta: Uint8Array, stored: Uint8Array): Uint8Array {
   const h = new Uint8Array(9); h.set([0x44, 0x4b, 0x53, 0x31, 1]); new DataView(h.buffer).setUint32(5, meta.length, false);
   const r = new Uint8Array(9 + meta.length + stored.length); r.set(h); r.set(meta, 9); r.set(stored, 9 + meta.length); return r;
 }
+
+/** Audio dari berkas: rekam ulang jadi mono 32 kbps (Opus bila browser bisa). Berjalan selama durasi audio (maks 15 dtk).
+ *  Mengembalikan null bila gagal atau hasilnya tidak lebih kecil, supaya berkas asli yang dipakai. */
+export async function prepAudio(f: Blob): Promise<{ blob: Blob; ext: string } | null> {
+  const mt = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => (window as any).MediaRecorder?.isTypeSupported?.(t));
+  if (!mt) return null;
+  let ctx: AudioContext | null = null;
+  try {
+    ctx = new AudioContext({ sampleRate: 48000 });
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    await Promise.race([ctx.resume(), new Promise((_, bad) => setTimeout(() => bad(new Error('suspended')), 1500))]);
+    const dest = ctx.createMediaStreamDestination(); dest.channelCount = 1;
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(dest);
+    const rec = new MediaRecorder(dest.stream, { mimeType: mt, audioBitsPerSecond: 32000 });
+    const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const done = new Promise<void>((r) => { rec.onstop = () => r(); });
+    src.onended = () => setTimeout(() => rec.state === 'recording' && rec.stop(), 150);
+    rec.start(); src.start(ctx.currentTime + 0.15); // jeda kecil supaya awal audio tidak terpotong
+    await Promise.race([done, new Promise((_, bad) => setTimeout(() => bad(new Error('timeout')), buf.duration * 1000 + 5000))]);
+    const blob = new Blob(chunks, { type: mt.split(';')[0] });
+    return blob.size > 0 && blob.size < f.size ? { blob, ext: mt.includes('ogg') ? 'ogg' : mt.includes('mp4') ? 'm4a' : 'webm' } : null;
+  } catch { return null; } finally { ctx?.close().catch(() => {}); }
+}
