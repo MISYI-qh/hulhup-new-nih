@@ -192,8 +192,6 @@ object Strings {
         "dt_min" to listOf("Menit", "Minute"),
         "e_expiry_before_unlock" to listOf("Waktu hapus harus setelah waktu buka", "Deletion time must be after the opening time"),
         "e_need_lock_part" to listOf("Pilih bagian yang mau digembok", "Choose what to lock"),
-        "e_unlock_too_far" to listOf("Waktu buka maksimal 10 tahun dari sekarang", "Opening time can be at most 10 years from now"),
-        "e_expiry_too_far" to listOf("Waktu hapus maksimal 10 tahun dari sekarang", "Deletion time can be at most 10 years from now"),
         "e_bad_unlock" to listOf("Waktu buka harus di masa depan", "Opening time must be in the future"),
         "e_bad_expiry" to listOf("Waktu hapus harus di masa depan", "Deletion time must be in the future"),
         "e_locked" to listOf("Masih digembok", "Still locked"),

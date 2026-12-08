@@ -803,14 +803,6 @@
 "Waktu buka harus di masa depan",
 "Opening time must be in the future"
 ],
-"e_unlock_too_far": [
-"Waktu buka maksimal 10 tahun dari sekarang",
-"Opening time can be at most 10 years from now"
-],
-"e_expiry_too_far": [
-"Waktu hapus maksimal 10 tahun dari sekarang",
-"Deletion time can be at most 10 years from now"
-],
 "e_bad_expiry": [
 "Waktu hapus harus di masa depan",
 "Deletion time must be in the future"
