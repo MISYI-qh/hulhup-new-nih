@@ -33,7 +33,10 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /** Satu klip audio yang direkam atau dipilih (maksimal 15 detik). */
-class AudioClip(val bytes: ByteArray, val ext: String, val ms: Int) { val secs get() = Math.ceil(ms / 1000.0).toInt().coerceIn(1, 15) }
+class AudioClip(val bytes: ByteArray, val ext: String, val ms: Int, val orig: ByteArray? = null) {
+    val secs get() = Math.ceil(ms / 1000.0).toInt().coerceIn(1, 15)
+    fun paket() = orig?.let { packMeta(it, bytes) } ?: bytes
+}
 
 suspend fun shareUrl(u: String) { Plat.share(u) }
 
@@ -60,6 +63,7 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
     val s = Store; val sc = rememberCoroutineScope()
     var bytes by remember { mutableStateOf<ByteArray?>(null) }
     var ext by remember { mutableStateOf("m4a") }
+    var asli by remember { mutableStateOf<ByteArray?>(null) } // berkas sebelum dikompres, untuk cek AI di server
     var ms by remember { mutableIntStateOf(0) }
     var recording by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf(false) }
@@ -73,7 +77,11 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         try { rec?.stop() } catch (_: Exception) {}
         try { rec?.release() } catch (_: Exception) {}
         rec = null; ext = "m4a"
-        bytes = try { file?.readBytes() } catch (_: Exception) { null }
+        val mentah = try { file?.readBytes() } catch (_: Exception) { null }
+        val kecil = mentah?.let { Kompres.audio(Store.app, it) }
+        asli = if (kecil != null) mentah else null
+        if (kecil != null) ext = "opus"
+        bytes = kecil ?: mentah
         recording = false
     }
     suspend fun start() {
@@ -98,7 +106,9 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         if (secs == null) { toast(s.t("e_bad_file"), true); return }
         if (secs > 15) { toast(s.t("too_long"), true); return }
         Store.stop()
-        bytes = r.first; ext = r.second.lowercase(); ms = (if (secs < 1) 1 else secs) * 1000; previewing = false
+        val kecil = Kompres.audio(Store.app, r.first)?.takeIf { it.size < r.first.size } // jangan sampai malah membesar
+        asli = if (kecil != null) r.first else null
+        bytes = kecil ?: r.first; ext = if (kecil != null) "opus" else r.second.lowercase(); ms = (if (secs < 1) 1 else secs) * 1000; previewing = false
     }
     suspend fun preview() {
         val b = bytes ?: return
@@ -125,7 +135,7 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
             if (bytes != null && !recording) PBtn(s.t("preview"), { sc.launch { preview() } }, ghost = true, icon = if (previewing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        PBtn(s.t("use_audio"), if (bytes == null || recording) null else ({ val b = bytes!!; if (b.size > 1024 * 1024) toast(s.t("rec_over"), true) else done(AudioClip(b, ext, ms)) }), icon = Icons.Rounded.Check)
+        PBtn(s.t("use_audio"), if (bytes == null || recording) null else ({ val b = bytes!!; if (b.size > 1024 * 1024) toast(s.t("rec_over"), true) else done(AudioClip(b, ext, ms, asli)) }), icon = Icons.Rounded.Check)
     }
 }
 

@@ -44,7 +44,7 @@ fun packMeta(meta: ByteArray, stored: ByteArray): ByteArray {
 }
 class MediaClip(val kind: String, val bytes: ByteArray, val ext: String, val secs: Int, val bmp: Bitmap? = null, val orig: ByteArray? = null)
 
-/** Kompres foto (maks sisi 1280px, JPEG ~q72, target <500KB) dan video (maks 10 dtk, ~640p H.264 700kbps + AAC 64kbps, target <3MB). */
+/** Utama: FFmpeg Kit (Kompres.kt). Cadangan: foto (maks sisi 1280px, JPEG ~q72, target <500KB) dan video (maks 10 dtk, ~640p H.264 700kbps + AAC 64kbps, target <3MB). */
 object MediaPrep {
     suspend fun image(ctx: Context, uri: Uri): MediaClip? = withContext(Dispatchers.IO) {
         try {
@@ -59,10 +59,11 @@ object MediaPrep {
             val k = 1280f / maxOf(raw.width, raw.height)
             val m = android.graphics.Matrix().apply { if (k < 1f) postScale(k, k); if (deg != 0f) postRotate(deg) }
             val bmp = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
+            val webp = Kompres.foto(ctx, bmp)?.takeIf { it.size <= 1_000_000 }
             var q = 72; var out: ByteArray
             do { val bo = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, q, bo); out = bo.toByteArray(); q -= 8 } while (out.size > 500_000 && q >= 40)
             val orig = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.takeIf { it.size <= 25_000_000 } } catch (_: Throwable) { null }
-            MediaClip("image", out, "jpg", 1, bmp, orig)
+            if (webp != null) MediaClip("image", webp, "webp", 1, bmp, orig) else MediaClip("image", out, "jpg", 1, bmp, orig)
         } catch (_: Throwable) { null }
     }
 
@@ -82,6 +83,9 @@ object MediaPrep {
             r.release()
         } catch (_: Throwable) { return null }
         if (durMs <= 0) return null
+        // FFmpeg dulu (H.265). Gagal atau hasilnya melebihi batas server: pakai Media3 (H.264) seperti sebelumnya.
+        val durS = Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1)
+        Kompres.video(ctx, uri, durS)?.takeIf { it.size <= 4_000_000 }?.let { return MediaClip("video", it, "mp4", durS) }
         val out = File(ctx.cacheDir, "up_${System.nanoTime()}.mp4")
         val done = CompletableDeferred<Boolean>()
         withContext(Dispatchers.Main) {

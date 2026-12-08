@@ -776,3 +776,11 @@ test('filter "pengikut dan mengikuti" menampilkan post khusus pengikut, hanya un
   assert.ok((await lihat(fan)).includes(id));
   assert.ok(!(await lihat(luar)).includes(id));
 });
+
+test('audio terkompres boleh membawa berkas asli (paket DKS1)', async () => {
+  const t = await reg('opusan');
+  const r = await call('POST', '/posts', { token: t, body: { in_rand: true, in_hups: true, text: 'opus', audios: 1 } });
+  const stored = Buffer.concat([Buffer.from('OggS'), Buffer.alloc(60)]), meta = mp3();
+  const head = Buffer.alloc(9); head.write('DKS1', 0); head[4] = 1; head.writeUInt32BE(meta.length, 5);
+  assert.equal((await call('POST', `/posts/${r.id}/audio?secs=3`, { token: t, raw: Buffer.concat([head, meta, stored]) })).ok, true);
+});

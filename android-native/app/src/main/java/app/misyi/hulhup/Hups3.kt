@@ -336,7 +336,7 @@ import org.json.JSONObject
                 if (sch.custom && sch.at > 0) { b.put("unlock_at", sch.at); b.put("lock", JSONArray(lockSel)) } else b.put("unlock_at", JSONObject.NULL)
                 val j = Api.req("PATCH", "/audios/$editId", b)
                 if (j.optBoolean("upload")) {
-                    if (c != null) Api.multi("/posts/$editId/audio", c.bytes, mapOf("secs" to "${c.secs}"))
+                    if (c != null) Api.multi("/posts/$editId/audio", c.paket(), mapOf("secs" to "${c.secs}"))
                     if (mc != null) Api.multi("/posts/$editId/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
                 }
                 Store.poke(); Nav.back(); toast(s.t("edit_saved"))
@@ -354,7 +354,7 @@ import org.json.JSONObject
             if (exp.custom && exp.ms() > 0) { if (exp.at > 0) b.put("expires_at", exp.at) else b.put("expires_in", exp.ms()) }
             if (sch.custom && sch.at > 0) { b.put("unlock_at", sch.at); b.put("lock", JSONArray(lockSel)) }
             val j = Api.req("POST", "/posts", b); id = j.optInt("id")
-            if (c != null) Api.multi("/posts/$id/audio", c.bytes, mapOf("secs" to "${c.secs}"))
+            if (c != null) Api.multi("/posts/$id/audio", c.paket(), mapOf("secs" to "${c.secs}"))
             if (mc != null) Api.multi("/posts/$id/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
             Nav.back(); toast(s.t(if (sch.custom) "sched_ok" else "posted"))
         } catch (e: Exception) {
