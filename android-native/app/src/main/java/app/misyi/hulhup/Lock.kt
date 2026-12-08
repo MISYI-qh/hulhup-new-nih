@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.util.Calendar
@@ -103,12 +104,25 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DtField(s.t("dt_day"), "$d", 1f, (1..dim).map { it to "$it" }) { set(nd = it) }
             DtField(s.t("dt_month"), months[mo].second, 2.2f, months) { set(nm = it) }
-            DtField(s.t("dt_year"), "$y", 1.3f, (2000..2100).map { it to "$it" }) { set(ny = it) }
+            YearField(s.t("dt_year"), y, 1.3f) { set(ny = it) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DtField(s.t("dt_hour"), "%02d".format(h), 1f, (0..23).map { it to "%02d".format(it) }) { set(nh = it) }
             DtField(s.t("dt_min"), "%02d".format(mi), 1f, (0..59).map { it to "%02d".format(it) }) { set(nmi = it) }
             Spacer(Modifier.weight(2.3f))
+        }
+    }
+}
+/** Tahun diketik bebas (4 angka); tidak ada batas atas dari daftar pilihan. */
+@Composable private fun RowScope.YearField(label: String, y: Int, w: Float, onPick: (Int) -> Unit) {
+    var t by remember(y) { mutableStateOf("$y") }
+    Column(Modifier.weight(w)) {
+        HText(label, 11.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
+        Box(Modifier.fillMaxWidth().height(46.dp).background(bgOf(), RoundedCornerShape(14.dp)).border(1.6.dp, ink(), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.text.BasicTextField(t, { v -> val d = v.filter { it.isDigit() }.take(4); t = d; if (d.length == 4 && d.toInt() >= 1970) onPick(d.toInt()) },
+                singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                textStyle = androidx.compose.ui.text.TextStyle(color = ink(), fontSize = 14.5.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontFamily = Outfit),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp))
         }
     }
 }

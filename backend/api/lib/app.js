@@ -3,15 +3,14 @@
 import { preview, imgUrlOf, fetchImage } from './preview.js';
 import { q, one, many, tx } from './db.js';
 import { sendMail } from './mail.js';
-import { ApiErr, now, sha, token, hashPw, checkPw, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
+import { ApiErr, now, sha, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
-import { randomInt, randomBytes, timingSafeEqual, createHash } from 'node:crypto';
+import { timingSafeEqual, createHash } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
-import { verifyGoogle } from './google.js';
 import * as PL from './quota.js';
 import { runSelfTest } from './deks/selftest.js';
 
@@ -258,12 +257,6 @@ function deviceOf(req) {
   return ('Web ' + br + (os ? ' · ' + os : '')).trim();
 }
 
-async function newSession(userId, req) {
-  const t = token();
-  await q('insert into sessions(token_hash, user_id, created, expires, device, last_seen) values ($1,$2,$3,$4,$5,$3)', [sha(t), userId, now(), now() + SESSION_MS, req ? deviceOf(req) : '']);
-  return t;
-}
-
 async function authUser(req) {
   const h = req.headers.authorization || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
@@ -357,93 +350,22 @@ route('POST', /^\/password\/reset$/, async (c) => {
   return { ok: true };
 });
 
-// ---------- masuk dengan Google ----------
-async function gUser(tok) {
-  try { return await verifyGoogle(tok); } catch { throw new ApiErr('bad_google', 401); }
-}
-const gInfo = async (uid) => { const r = await one('select email, signup from google_accounts where user_id=$1', [uid]); return r ? { email: r.email, signup: r.signup } : null; };
+// ---------- masuk dengan Google + sesi: semuanya dikerjakan layanan Rust (verifikasi token, akun, sesi) ----------
+const curHash = (c) => { const h = c.req.headers.authorization || ''; return h.startsWith('Bearer ') ? sha(h.slice(7)) : ''; };
+const asUser = async (j, c) => { const u = await one('select * from users where id=$1', [j.user_id]); return { token: j.token, user: await uv(u, u, c.today) }; };
 
-// Serah-terima login Google dari tab browser ke aplikasi Android: kode sekali pakai (2 menit) yang hanya bisa diambil pemegang `state`.
-route('POST', /^\/auth\/google\/handoff$/, async (c) => {
-  await hit(`glh:${c.ip}`, 20, 600);
-  const state = String(c.body.state ?? ''); if (!/^[A-Za-z0-9_-]{20,80}$/.test(state)) throw new ApiErr('bad_request', 400);
-  await gUser(c.body.token);
-  await q(`delete from kv where k like 'gh:%' and (v::json->>'e')::bigint < $1`, [Date.now()]);
-  const code = randomBytes(18).toString('base64url');
-  await PL.kvSet(`gh:${code}`, JSON.stringify({ t: c.body.token, s: state, e: Date.now() + 120000 }));
-  return { code };
-});
-route('POST', /^\/auth\/google\/claim$/, async (c) => {
-  await hit(`glc:${c.ip}`, 30, 600);
-  const k = `gh:${String(c.body.code ?? '')}`; const raw = await PL.kvGet(k, ''); if (!raw) throw new ApiErr('not_found', 404);
-  await q('delete from kv where k=$1', [k]);
-  let o; try { o = JSON.parse(raw); } catch { throw new ApiErr('not_found', 404); }
-  if (o.e < Date.now() || o.s !== String(c.body.state ?? '')) throw new ApiErr('not_found', 404);
-  return { token: o.t };
-});
-
+route('POST', /^\/auth\/google\/handoff$/, async (c) => rustAuth('/google/handoff', c, { token: String(c.body.token ?? ''), state: String(c.body.state ?? '') }));
+route('POST', /^\/auth\/google\/claim$/, async (c) => rustAuth('/google/claim', c, { code: String(c.body.code ?? ''), state: String(c.body.state ?? '') }));
 route('POST', /^\/auth\/google$/, async (c) => {
-  await hit(`gl:${c.ip}`, 30, 600);
-  const g = await gUser(c.body.token);
-  const ex = await one('select u.* from google_accounts ga join users u on u.id=ga.user_id where ga.sub=$1', [g.sub]);
-  if (ex) {
-    if (ex.status !== 'active') throw new ApiErr('banned', 403);
-    return { token: await newSession(ex.id, c.req), user: await uv(ex, ex, c.today) };
-  }
-  // Email Google ini sudah dipakai akun yang masuk dengan email + sandi: jangan buat akun ganda, arahkan masuk lewat email.
-  const gem = String(g.email || '').toLowerCase();
-  if (gem && await one('select 1 x from users where lower(email)=$1 union select 1 x from google_accounts where lower(email)=$1 limit 1', [gem])) throw new ApiErr('google_not_linked', 409);
   const b = c.body;
-  if (b.username === undefined) return { need_signup: true, email: g.email, name: g.name }; // akun Google belum terhubung: minta username
-  await hit(`reg:${c.ip}`, 5, 3600);
-  const name = String(b.name ?? g.name ?? '').trim(), username = String(b.username ?? '').trim().toLowerCase(), birth = String(b.birth ?? '').trim();
-  if (!name || name.length > 40) throw new ApiErr('bad_name');
-  if (!UN.test(username)) throw new ApiErr('bad_username');
-  if (!okBirth(birth)) throw new ApiErr('bad_age');
-  if (ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
-  const { salt, hash } = await hashPw(token()); // kata sandi acak: akun ini masuk lewat Google
-  let u;
-  try {
-    u = await tx(async (t) => {
-      const r = (await t.query(`insert into users(username, name, birth, pass_hash, pass_salt, created, rem, email) values ($1,$2,$3,$4,$5,$6,$7,$8) returning *`, [username, name, birth, hash, salt, now(), b.slot ? String(b.slot).slice(0, 10) : null, g.email])).rows[0];
-      await t.query('insert into google_accounts(sub, user_id, email, signup, created) values ($1,$2,$3,true,$4)', [g.sub, r.id, g.email, now()]);
-      return r;
-    });
-  } catch (e) {
-    if (e.code === '23505') throw new ApiErr('username_taken', 409);
-    throw e;
-  }
-  return { token: await newSession(u.id, c.req), user: await uv(u, u, c.today) };
+  const j = await rustAuth('/google', c, { token: String(b.token ?? ''), name: b.name === undefined ? null : String(b.name), username: b.username === undefined ? null : String(b.username), birth: b.birth === undefined ? null : String(b.birth), slot: b.slot ? String(b.slot).slice(0, 10) : null });
+  return j.need_signup ? j : asUser(j, c);
 });
+route('GET', /^\/me\/google$/, async (c) => rustAuth('/google/info', c, { user_id: Number(c.need().id) }));
+route('POST', /^\/me\/google$/, async (c) => rustAuth('/google/link', c, { user_id: Number(c.need().id), token: String(c.body.token ?? '') }));
+route('DELETE', /^\/me\/google$/, async (c) => rustAuth('/google/unlink', c, { user_id: Number(c.need().id) }));
 
-route('GET', /^\/me\/google$/, async (c) => { const u = c.need(); const i = await gInfo(u.id); return { linked: !!i, email: i?.email || null, signup: !!i?.signup }; });
-
-route('POST', /^\/me\/google$/, async (c) => {
-  const u = c.need();
-  await hit(`glk:${u.id}`, 10, 600);
-  const g = await gUser(c.body.token);
-  const o = await one('select user_id from google_accounts where sub=$1', [g.sub]);
-  if (o && Number(o.user_id) !== Number(u.id)) throw new ApiErr('google_taken', 409);
-  if (await gInfo(u.id) && !o) throw new ApiErr('google_already', 409);
-  if (!o) await q('insert into google_accounts(sub, user_id, email, signup, created) values ($1,$2,$3,false,$4)', [g.sub, u.id, g.email, now()]);
-  return { linked: true, email: g.email, signup: false };
-});
-
-route('DELETE', /^\/me\/google$/, async (c) => {
-  const u = c.need();
-  const i = await gInfo(u.id);
-  if (!i) return { linked: false };
-  if (i.signup) throw new ApiErr('need_password', 400); // akun dibuat lewat Google: belum punya kata sandi sendiri
-  await q('delete from google_accounts where user_id=$1', [u.id]);
-  return { linked: false };
-});
-
-
-route('POST', /^\/logout$/, async (c) => {
-  const h = c.req.headers.authorization || '';
-  if (h.startsWith('Bearer ')) await q('delete from sessions where token_hash=$1', [sha(h.slice(7))]);
-  return { ok: true };
-});
+route('POST', /^\/logout$/, async (c) => rustAuth('/session/logout', c, { cur: curHash(c) }));
 
 route('GET', /^\/preview$/, async (c) => {
   const u = c.need();
@@ -618,32 +540,14 @@ route('PATCH', /^\/me$/, async (c) => {
 
 route('POST', /^\/me\/password$/, async (c) => {
   const u = c.need();
-  const cur = sha((c.req.headers.authorization || '').slice(7));
+  const cur = curHash(c);
   await rustAuth('/password/change', c, { user_id: Number(u.id), old: String(c.body.old ?? ''), new: String(c.body.new ?? ''), cur });
   return { ok: true };
 });
 
-route('POST', /^\/me\/logout-others$/, async (c) => {
-  const u = c.need();
-  const cur = sha((c.req.headers.authorization || '').slice(7));
-  const d = await q('delete from sessions where user_id=$1 and token_hash<>$2', [u.id, cur]);
-  return { ok: true, closed: d.rowCount };
-});
-
-route('GET', /^\/me\/sessions$/, async (c) => {
-  const u = c.need();
-  const cur = sha((c.req.headers.authorization || '').slice(7));
-  const rows = await many('select token_hash, device, created, last_seen from sessions where user_id=$1 and expires>$2 order by last_seen desc limit 50', [u.id, now()]);
-  return { items: rows.map((r) => ({ id: r.token_hash.slice(0, 16), device: r.device || 'Perangkat', created: Number(r.created), last_seen: Number(r.last_seen) || Number(r.created), current: r.token_hash === cur })) };
-});
-
-route('DELETE', /^\/me\/sessions\/([0-9a-f]{16})$/, async (c, m) => {
-  const u = c.need();
-  const cur = sha((c.req.headers.authorization || '').slice(7));
-  const d = await q('delete from sessions where user_id=$1 and left(token_hash,16)=$2 and token_hash<>$3', [u.id, m[1], cur]);
-  if (!d.rowCount) throw new ApiErr('not_found', 404);
-  return { ok: true };
-});
+route('POST', /^\/me\/logout-others$/, async (c) => rustAuth('/session/logout-others', c, { user_id: Number(c.need().id), cur: curHash(c) }));
+route('GET', /^\/me\/sessions$/, async (c) => rustAuth('/session/list', c, { user_id: Number(c.need().id), cur: curHash(c) }));
+route('DELETE', /^\/me\/sessions\/([0-9a-f]{16})$/, async (c, m) => rustAuth('/session/delete', c, { user_id: Number(c.need().id), cur: curHash(c), sid: m[1] }));
 
 // ---------- notifikasi dorong ----------
 route('POST', /^\/me\/push$/, async (c) => {
