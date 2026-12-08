@@ -127,7 +127,7 @@ export const Offline = {
 type Fn = () => void;
 export class Store {
   me: U | null = null; unread = 0; unreadSocial = 0; tapf: Record<string, number> = {};
-  lang: 'id' | 'en' = 'id'; mode: 0 | 1 | 2 = 0; remind = true; fromOffline = false; filter = 'public';
+  lang: 'id' | 'en' = 'id'; mode: 0 | 1 | 2 = 0; remind = true; fromOffline = false; filter = 'public'; hupsFilter = 'public';
   offline: A[] = []; online = true; playing: number | null = null; dur = 0; pos = 0; rate = 1;
   bgmKey: number | null = null; bgmMuted = false; homeMode = 0; searches: string[] = [];
   banner: ((m: string) => void) | null = null;
@@ -160,10 +160,12 @@ export class Store {
     this.mode = Math.min(2, Math.max(0, Number(ls.get('mode') ?? 0))) as any;
     this.remind = ls.get('remind') !== '0';
     this.filter = ls.get('filter') || 'public';
+    this.hupsFilter = ls.get('hups_filter') || this.filter; ls.set('hups_filter', this.hupsFilter); // pertama kali: ikut pilihan lama
     this.rate = Math.min(2, Math.max(.5, Number(ls.get('rate') ?? 1) || 1));
     this.bgmMuted = ls.get('bgm_muted') === '1';
     const F = ['public', 'followers', 'following', 'both', 'friend', 'best', 'partner', 'family', 'relations', 'me'];
     if (this.filter.split(',').some((e) => !F.includes(e) && !/^L\d+$/.test(e))) this.filter = 'public';
+    if (this.hupsFilter.split(',').some((e) => !F.includes(e) && !/^L\d+$/.test(e))) this.hupsFilter = 'public';
     this.searches = ls.json<string[]>('search_hist', []);
     try { this.offline = ls.json<any[]>('offline', []).map((j) => new A(j)); } catch {}
     this.pend = new Set(ls.json<string[]>('pend_count', []));
@@ -241,11 +243,17 @@ export class Store {
       default: return this.t('n_follow');
     }
   }
-  private cleanFilter() {
-    const ok = this.filter.split(',').filter((e) => e && (!/^L\d+$/.test(e) || this.me?.labels[Number(e.slice(1))] !== undefined));
-    const v = ok.length ? ok.join(',') : 'public';
-    if (v !== this.filter) { this.filter = v; ls.set('filter', v); }
+  private cleaned(f: string) {
+    const ok = f.split(',').filter((e) => e && (!/^L\d+$/.test(e) || this.me?.labels[Number(e.slice(1))] !== undefined));
+    return ok.length ? ok.join(',') : 'public';
   }
+  private cleanFilter() {
+    const a = this.cleaned(this.filter);
+    if (a !== this.filter) { this.filter = a; ls.set('filter', a); }
+    const h = this.cleaned(this.hupsFilter);
+    if (h !== this.hupsFilter) { this.hupsFilter = h; ls.set('hups_filter', h); }
+  }
+  setHupsFilter(v: string) { this.hupsFilter = v; ls.set('hups_filter', v); this.notify(); }
   setFilter(v: string) { this.filter = v; ls.set('filter', v); this.notify(); }
   async setRvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { rvis: v }); this.me = new U(j.user); this.notify(); }
   async setPvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { pvis: v }); this.me = new U(j.user); this.notify(); }

@@ -91,14 +91,14 @@ function SideMenu({ open, close }: { open: boolean; close: () => void }) {
     </nav></div>;
 }
 
-export function FilterChip() {
+export function FilterChip({ hups = false }: { hups?: boolean }) {
   const s = useStore();
-  const f = !s.me ? 'public' : s.filter;
+  const f = !s.me ? 'public' : hups ? s.hupsFilter : s.filter;
   const pick = async () => {
-    const r = await multiSheet(s.t('filter_title'), withLabels(filterAud), !s.me ? 'public' : s.filter, true);
+    const r = await multiSheet(s.t(hups ? 'filter_title_hups' : 'filter_title_acak'), withLabels(filterAud), f, true);
     if (r == null) return;
     if (!s.me && r !== 'public') { toast(s.t('filter_login')); return; }
-    s.setFilter(r);
+    if (hups) s.setHupsFilter(r); else s.setFilter(r);
   };
   return <button className="tap" onClick={pick} style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'var(--soft)', borderRadius: 22, padding: '9px 14px', maxWidth: '100%' }}>
     <Icon n={audIcon(audSplit(f)[0], true)} size={16} /><span style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{audText(f, true)}</span><Icon n="keyboard_arrow_down_rounded" size={18} color="var(--sub)" /></button>;
@@ -123,7 +123,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1; initial?: un
       sheet((close) => <PopupBody a={a} close={() => close()} />).then(() => { if (s.playing === a.id) s.stop(); });
     } catch (e) { toast(s.err(e), { bad: true }); } finally { busy.current = false; }
   };
-  const f = !s.me ? 'public' : s.filter;
+  const f = !s.me ? 'public' : s.hupsFilter;
   const seg = (i: number, k: 'acak' | 'hups', label: string) => <button className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 14, background: mode === i ? 'var(--ink)' : 'transparent', color: mode === i ? 'var(--bg)' : 'var(--sub)', transition: 'all .26s' }}><HIcon k={k} size={19} />{label}</button>;
 
   return <div className="app" style={{ position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, minHeight: 0, height: 'auto' }}>
@@ -136,7 +136,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1; initial?: un
         <div style={{ marginTop: 16 }}><FilterChip /></div>
         <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
       </div> : <>
-        <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip /></div>
+        <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip hups /></div>
         <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
       </>}

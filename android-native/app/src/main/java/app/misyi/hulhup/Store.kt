@@ -43,6 +43,7 @@ object Store {
     fun openInstallPerm() { try { app.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${app.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     @set:JvmName("rawRemind") var remind = true; var fromOffline = false
     @set:JvmName("rawFilter") var filter by mutableStateOf("public")
+    @set:JvmName("rawHupsFilter") var hupsFilter by mutableStateOf("public")
     var banner: ((String) -> Unit)? = null
     val offline = mutableListOf<A>()
     var online by mutableStateOf(true)
@@ -82,10 +83,12 @@ object Store {
         mode = sp.getInt("mode", 0).coerceIn(0, 2)
         remind = sp.getBoolean("remind", true)
         filter = sp.getString("filter", "public") ?: "public"
+        hupsFilter = sp.getString("hups_filter", null) ?: filter.also { sp.edit().putString("hups_filter", it).apply() } // pertama kali: ikut pilihan lama
         rate = sp.getFloat("rate", 1f).coerceIn(0.5f, 2f)
         bgmMuted = sp.getBoolean("bgm_muted", false)
         val known = listOf("public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me")
         if (filter.split(",").any { it !in known && !Regex("^L\\d+$").matches(it) }) filter = "public"
+        if (hupsFilter.split(",").any { it !in known && !Regex("^L\\d+$").matches(it) }) hupsFilter = "public"
         pushed = sp.getInt("pushed", 0)
         searches = (sp.getString("search_hist", null)?.let { s -> try { JSONArray(s).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (_: Exception) { null } } ?: emptyList()).toMutableList()
         try { JSONArray(sp.getString("offline", "[]")).objects().forEach { offline.add(A(it)) } } catch (_: Exception) {}
@@ -266,11 +269,17 @@ object Store {
         else -> t("n_follow")
     }
 
-    private fun cleanFilter() {
-        val ok = filter.split(",").filter { it.isNotEmpty() && (!Regex("^L\\d+$").matches(it) || (me?.labels?.containsKey(it.substring(1).toIntOrNull()) ?: false)) }
-        val v = if (ok.isEmpty()) "public" else ok.joinToString(",")
-        if (v != filter) { filter = v; sp.edit().putString("filter", v).apply() }
+    private fun cleaned(f: String): String {
+        val ok = f.split(",").filter { it.isNotEmpty() && (!Regex("^L\\d+$").matches(it) || (me?.labels?.containsKey(it.substring(1).toIntOrNull()) ?: false)) }
+        return if (ok.isEmpty()) "public" else ok.joinToString(",")
     }
+    private fun cleanFilter() {
+        val a = cleaned(filter)
+        if (a != filter) { filter = a; sp.edit().putString("filter", a).apply() }
+        val h = cleaned(hupsFilter)
+        if (h != hupsFilter) { hupsFilter = h; sp.edit().putString("hups_filter", h).apply() }
+    }
+    fun setHupsFilter(v: String) { hupsFilter = v; sp.edit().putString("hups_filter", v).apply(); poke() }
     fun setFilter(v: String) { filter = v; sp.edit().putString("filter", v).apply(); poke() }
 
     suspend fun setRvis(v: String) { val j = Api.req("PATCH", "/me/settings", JSONObject().put("rvis", v)); me = U(j.getJSONObject("user")); poke() }

@@ -71,14 +71,16 @@ val kBuild get() = BuildConfig.BUILD
             } catch (e: Exception) { toast(s.err(e), true) } finally { busy = false }
         }
     }
-    fun filter() = sc.launch {
-        val r = multiSheet(s.t("filter_title"), withLabels(filterAud), if (s.me == null) "public" else s.filter, filter = true) ?: return@launch
+    // Acak dan Hups punya pilihan filter masing-masing.
+    fun filter(hups: Boolean) = sc.launch {
+        val cur = if (s.me == null) "public" else if (hups) s.hupsFilter else s.filter
+        val r = multiSheet(s.t(if (hups) "filter_title_hups" else "filter_title_acak"), withLabels(filterAud), cur, filter = true) ?: return@launch
         if (s.me == null && r != "public") { toast(s.t("filter_login")); return@launch }
-        s.setFilter(r)
+        if (hups) s.setHupsFilter(r) else s.setFilter(r)
     }
-    @Composable fun filterChip() {
-        val f = if (s.me == null) "public" else s.filter
-        Tap(onTap = { filter() }, scale = .96f) {
+    @Composable fun filterChip(hups: Boolean) {
+        val f = if (s.me == null) "public" else if (hups) s.hupsFilter else s.filter
+        Tap(onTap = { filter(hups) }, scale = .96f) {
             Row(Modifier.background(soft(), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(audIcon(audSplit(f).first(), true), null, Modifier.size(16.dp), tint = ink()); Spacer(Modifier.width(7.dp))
                 HText(audText(f, true), 13.5f, FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(2.dp))
@@ -111,11 +113,11 @@ val kBuild get() = BuildConfig.BUILD
                                 HText(s.fmt(n), 38f, FontWeight.ExtraBold, ls = -1.2f)
                             }
                             Spacer(Modifier.height(16.dp))
-                            filterChip()
+                            filterChip(false)
                         }
                     } else Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.padding(bottom = 8.dp).align(Alignment.CenterHorizontally)) { filterChip() }
-                        val f = if (s.me == null) "public" else s.filter
+                        Box(Modifier.padding(bottom = 8.dp).align(Alignment.CenterHorizontally)) { filterChip(true) }
+                        val f = if (s.me == null) "public" else s.hupsFilter
                         Box(Modifier.weight(1f)) {
                             key("hf_$f${s.me?.username}") { HupsFeed(f) }
                             Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 14.dp)) {

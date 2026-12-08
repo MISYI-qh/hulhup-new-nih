@@ -650,7 +650,7 @@ private fun Modifier.androidx_focus(f: androidx.compose.ui.focus.FocusRequester)
         val k = n.optString("type"); val post = n.optInt("post")
         if (k == "ddouq_code" || k == "ddouq_granted" || k == "ddouq_revoked") return
         val cm = n.optInt("comment")
-        if (k == "sent") { s.setFilter("me"); go("/") }
+        if (k == "sent") { s.setFilter("me"); s.setHupsFilter("me"); go("/") }
         else if ((k == "comment" || k == "reply") && post != 0 && cm != 0) go("/p/${PostCode.enc(post.toLong())}/c/$cm")
         else if ((k == "comment" || k == "reply" || k == "mention" || k == "like") && post != 0) go("/p/${PostCode.enc(post.toLong())}") else go("/@${n.optString("username")}")
     }

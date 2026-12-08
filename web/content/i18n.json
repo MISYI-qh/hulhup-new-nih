@@ -607,9 +607,13 @@
 "Untuk saya",
 "For me"
 ],
-"filter_title": [
-"Filter suara acak",
-"Random voice filter"
+"filter_title_acak": [
+"Filter postingan Acak",
+"Random post filter"
+],
+"filter_title_hups": [
+"Filter postingan Hups",
+"Hups post filter"
 ],
 "filter_sub": [
 "Tombol acak hanya memutar suara dari kelompok ini.",
