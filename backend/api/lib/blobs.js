@@ -46,9 +46,10 @@ async function sb(method, key, body, mime) {
 // Audio (maks 1 MB) selalu ke Supabase Storage; tanpa konfigurasi (tes lokal) memakai memori. Teks ke MongoDB, foto ke Postgres.
 export const storeFor = () => (process.env.SUPABASE_URL ? 'supabase' : 'mongo');
 
-export async function putAudio(store, buf, mime) {
+/** `tutup` = isi tertutup: dienkripsi sebelum disimpan. */
+export async function putAudio(store, buf, mime, tutup = false) {
   const key = randomBytes(12).toString('hex');
-  const s = seed();
+  const s = tutup ? seed() : null;
   if (s) buf = kunci(s, ctxOf(key), buf);
   if (store === 'mongo' && process.env.MONGODB_URI) {
     const { Binary } = await import('mongodb');

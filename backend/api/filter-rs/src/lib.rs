@@ -167,6 +167,11 @@ pub fn has_token(rand: &str, token: &str) -> bool {
     aud_list(rand).any(|e| e == token)
 }
 
+/// Hanya isi tertutup yang dienkripsi: audiens bukan publik (termasuk pilih akun) atau masih digembok.
+pub fn perlu_kunci(rand: &str, digembok: bool) -> bool {
+    digembok || !has_token(rand, "public")
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Gate { Deny, Allow, CheckAudience }
 
@@ -268,6 +273,7 @@ fn dispatch(op: u32, input: &str) -> String {
             acak::kocok(&mut ids);
             ids.join(",")
         }
+        13 => { let (r, g) = (next(), next()); u8::from(perlu_kunci(r, g == "1")).to_string() }
         _ => String::new(),
     }
 }
@@ -360,6 +366,15 @@ mod tests {
         assert!(!hups_score(10_000_000, "a');--").contains("');--"));
         assert!(search_posts(2).contains("$3"));
         assert_eq!(search_users(0), "status='active' and false");
+    }
+
+    #[test]
+    fn hanya_yang_tertutup_dikunci() {
+        assert!(!perlu_kunci("public", false));
+        assert!(!perlu_kunci("", false));
+        assert!(perlu_kunci("followers", false));
+        assert!(perlu_kunci("accounts", false));
+        assert!(perlu_kunci("public", true));
     }
 
     #[test]

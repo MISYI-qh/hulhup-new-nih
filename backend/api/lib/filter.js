@@ -63,3 +63,5 @@ function sandi(buka, seed, konteks, isi) {
 export const kunci = (seed, konteks, isi) => sandi(false, seed, konteks, isi);
 export const buka = (seed, konteks, data) => sandi(true, seed, konteks, data);
 export const terkunci = (data) => data.length > 4 && data[0] === 0xff && data.toString('latin1', 1, 4) === 'HH1';
+/** Isi tertutup (audiens terbatas / digembok) saja yang dienkripsi. */
+export const perluKunci = (rand, unlockAt) => run(13, [clean(rand || ''), Number(unlockAt) > Date.now() ? '1' : '0'].join(SEP)) === '1';

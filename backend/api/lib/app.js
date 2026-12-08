@@ -12,7 +12,7 @@ import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
-import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok } from './filter.js';
+import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok, perluKunci } from './filter.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -710,7 +710,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
     const sl = await one('select owner, post from media_slot where id=1'); const mine = sl && Number(sl.post) === Number(a.id);
     if (!mine && !(await slotInfo()).open) throw new ApiErr('media_slot_taken', 409);
   }
-  if (text !== null) put = await putText(text);
+  if (text !== null) put = await putText(text, perluKunci(rnd, unlockAt));
   const dead = file !== 'keep' ? await blobsOf('a.id=$1', 'c.post_id=$1', [a.id]) : [];
   try {
     await tx(async (tq) => {
@@ -820,7 +820,7 @@ route('POST', /^\/audios$/, async (c) => {
   const desc = String(f.desc ?? '').trim().slice(0, MAX_POST_TEXT);
   const store = storeFor(secs);
   const dk = deksAudio(body); logDeks(`u${u.id} audio`, dk);
-  const key = await putAudio(store, body, mime);
+  const key = await putAudio(store, body, mime, perluKunci(rnd, 0));
   let newId = 0;
   try {
     newId = await tx(async (t) => {
@@ -1086,9 +1086,9 @@ const cutPreview = (t) => {
   if (i > PREVIEW * 0.6) c = c.slice(0, i);
   return c.trimEnd();
 };
-async function putText(t) {
+async function putText(t, tutup) {
   if (t.length <= INLINE_TEXT) return { body: t, key: null };
-  return { body: null, key: await putAudio('mongo', Buffer.from(t, 'utf8'), 'text/plain') };
+  return { body: null, key: await putAudio('mongo', Buffer.from(t, 'utf8'), 'text/plain', tutup) };
 }
 async function readText(body, key) {
   if (body !== null && body !== undefined) return body;
@@ -1295,7 +1295,7 @@ route('POST', /^\/posts$/, async (c) => {
     to = us.map((r) => r.id);
     if (!to.length) throw new ApiErr('need_accounts');
   }
-  const { body, key } = await putText(text);
+  const { body, key } = await putText(text, perluKunci(rnd, unlockAt));
   let id;
   try {
     id = await tx(async (t) => {
@@ -1328,7 +1328,7 @@ route('POST', /^\/posts$/, async (c) => {
 route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const u = c.need();
   await hit(`pa:${u.id}`, 150, 3600);
-  const a = await one('select id, owner, n_audio, store, kind, sched_at, unlock_done from audios where id=$1', [m[1]]);
+  const a = await one('select id, owner, n_audio, store, kind, sched_at, unlock_done, rand, unlock_at from audios where id=$1', [m[1]]);
   if (!a || Number(a.owner) !== Number(u.id)) throw new ApiErr('not_found', 404);
   const have = (a.store ? 1 : 0) + Number((await one('select count(*)::int n from post_audios where post_id=$1', [a.id])).n);
   if (have >= a.n_audio) throw new ApiErr('bad_request');
@@ -1341,7 +1341,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
   const secs = Math.min(kind === 'video' ? PL.MAX_VIDEO_SECS : 15, Math.max(1, parseInt(c.query.secs, 10) || (kind === 'video' ? 10 : 15)));
-  const store = storeFor(secs), key = await putAudio(store, body, mime);
+  const store = storeFor(secs), key = await putAudio(store, body, mime, perluKunci(a.rand, a.unlock_at));
   const dk = have === 0 ? (kind === 'image' ? deksImage(meta || body, meta ? body : null) : kind === 'video' ? deksVideo(body, meta) : deksAudio(body)) : null; if (dk) logDeks(`u${u.id} post-audio`, dk);
   try {
     if (have === 0) await q('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, ai=$6, ai_kind=$7, deks=$8 where id=$1', [a.id, store, key, mime, secs, dk?.ai ?? false, dk?.kind ?? null, dk ? brief(dk) : null]);
@@ -1525,7 +1525,7 @@ route('POST', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
     parent = pr.id; parentOwner = Number(pr.owner);
   }
   const body = text.length <= INLINE_TEXT ? text : cutPreview(text);
-  const key = text.length <= INLINE_TEXT ? null : await putAudio('mongo', Buffer.from(text, 'utf8'), 'text/plain');
+  const key = text.length <= INLINE_TEXT ? null : await putAudio('mongo', Buffer.from(text, 'utf8'), 'text/plain', perluKunci(post.rand, post.unlock_at));
   const snip = (text || '').slice(0, 80);
   let id;
   try {
