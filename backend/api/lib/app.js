@@ -12,6 +12,7 @@ import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
+import { parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate } from './filter.js';
 import { runSelfTest } from './deks/selftest.js';
 
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
@@ -29,7 +30,6 @@ function unpack(body) {
 }
 const logDeks = (who, rep) => { try { console.log('deks', who, brief(rep)); } catch { /* */ } };
 const MAX_TEXT = 200000, MAX_POST_TEXT = 200000, INLINE_TEXT = 3000, PREVIEW = 300; // post: 1 audio wajib + teks maks 1000; komentar: teks saja, panjang bebas
-const FILTERS = ['public', 'followers', 'following', 'both', 'friend', 'best', 'partner', 'family', 'relations', 'me'];
 const REL_TYPES = ['friend', 'best', 'partner', 'family', 'custom'];
 const LBL = /^L(\d+)$/; // audiens hubungan custom: L<id nama hubungan milik pemilik>
 const MAX_LABEL = 100, MAX_LABELS = 30;
@@ -55,66 +55,26 @@ async function hit(key, limit, windowSec) {
 
 // ---------- audiens ----------
 const FOLLOW = (a, b) => `exists(select 1 from follows x where x.src=${a} and x.dst=${b})`;
-const REL = (a, b, type) => `exists(select 1 from rels r where r.status='active' ${type ? `and r.type='${type}'` : ''} and ((r.a=${a} and r.b=${b}) or (r.a=${b} and r.b=${a})))`;
 
-/** Daftar audiens (boleh banyak, dipisah koma). Kosong/tidak valid -> null. 'public' mengalahkan yang lain; 'me' berdiri sendiri. */
-function parseAud(x, allowMe = false, allowAccounts = false, collapse = true) {
-  const raw = Array.isArray(x) ? x : String(x ?? '').split(',');
-  const ok = new Set(FILTERS.filter((e) => allowMe || e !== 'me').concat(allowAccounts ? ['accounts'] : []));
-  const out = [...new Set(raw.map((e) => String(e).trim()).filter((e) => ok.has(e) || LBL.test(e)))].slice(0, 40);
-  if (!out.length) return null;
-  if (!collapse) return out.join(',');
-  if (out.includes('public')) return 'public';
-  if (allowMe && out.includes('me')) return 'me';
-  return out.join(',');
-}
+// Aturan filternya ada di Rust (filter-rs); di sini hanya pengambilan data.
 const audList = (s) => String(s || 'public').split(',').filter(Boolean);
-const HAS = (k) => `'${k}'=any(string_to_array(a.rand,','))`;
-
-/** Syarat SQL audiens untuk satu filter. Alias audio = a, pemirsa = $1. Audiens post boleh banyak: cukup satu yang cocok. */
-function audCond1(f) {
-  switch (f) {
-    case 'public': return HAS('public');
-    case 'followers': return `${HAS('followers')} and ${FOLLOW('$1', 'a.owner')}`;
-    case 'following': return `${HAS('following')} and ${FOLLOW('a.owner', '$1')}`;
-    case 'both': return `${HAS('both')} and (${FOLLOW('$1', 'a.owner')} or ${FOLLOW('a.owner', '$1')})`;
-    case 'friend': case 'best': case 'partner': case 'family': return `${HAS(f)} and ${REL('$1', 'a.owner', f)}`;
-    case 'relations': return `${HAS('relations')} and ${REL('$1', 'a.owner')}`;
-    case 'me': return `${HAS('accounts')} and exists(select 1 from audio_to t where t.audio_id=a.id and t.user_id=$1)`;
-    default: {
-      const m = LBL.exec(f);
-      // L<id>: nama hubungan milik pemirsa sendiri; tampilkan post dari akun yang pemirsa beri nama itu, selama post terbuka untuknya lewat hubungan.
-      if (m) return `exists(select 1 from rels r where r.status='active' and ((r.a=$1 and r.b=a.owner and r.la=${m[1]}) or (r.b=$1 and r.a=a.owner and r.lb=${m[1]})) and ('relations'=any(string_to_array(a.rand,',')) or r.type=any(string_to_array(a.rand,',')) or ('L'||(case when r.a=a.owner then r.la else r.lb end))=any(string_to_array(a.rand,','))))`;
-      // lbl: pemirsa masuk audiens hubungan custom milik pemilik post (dipakai untuk "semua yang boleh dilihat").
-      if (f === 'lbl') return `exists(select 1 from rels r where r.status='active' and ((r.a=$1 and r.b=a.owner) or (r.b=$1 and r.a=a.owner)) and ('L'||(case when r.a=a.owner then r.la else r.lb end))=any(string_to_array(a.rand,',')))`;
-      return 'false';
-    }
-  }
-}
-/** Filter boleh lebih dari satu: "public,followers" = salah satu. */
-function audCond(f) { return '(' + audList(f).map(audCond1).join(' or ') + ')'; }
 /** Filter dari query: daftar valid, kalau kosong 'public'. */
 const filterOf = (x) => parseAud(x, true, false, false) ?? 'public';
 
 /** Apakah pemirsa boleh melihat sesuatu berdasarkan audiens pemilik (boleh banyak; untuk profil/hubungan). */
 async function canSee(mode, ownerId, viewerId, self = true) {
-  const modes = audList(mode);
-  if (modes.includes('public')) return true;
+  const plan = audPlan(mode);
+  if (plan.open) return true;
   viewerId = Number(viewerId) || 0; ownerId = Number(ownerId);
   if (!viewerId) return false;
   if (viewerId === ownerId) return self;
-  const relMode = modes.filter((e) => ['friend', 'best', 'partner', 'family', 'custom', 'relations'].includes(e));
-  const lbls = modes.filter((e) => LBL.test(e));
-  if (relMode.length || lbls.length) {
+  if (plan.rel) {
     const r = await one(`select a, type, la, lb from rels where status='active' and ((a=$1 and b=$2) or (a=$2 and b=$1))`, [viewerId, ownerId]);
-    if (r && (relMode.includes('relations') || relMode.includes(r.type))) return true;
-    if (r) { const ol = Number(r.a) === ownerId ? r.la : r.lb; if (ol && lbls.includes('L' + ol)) return true; }
+    if (r && relAllows(mode, r.type, Number(r.a) === ownerId ? r.la : r.lb)) return true;
   }
-  if (modes.some((e) => ['followers', 'following', 'both'].includes(e))) {
+  if (plan.follow) {
     const r = await one(`select ${FOLLOW('$1', '$2')} as fol, ${FOLLOW('$2', '$1')} as ing`, [viewerId, ownerId]);
-    if (modes.includes('followers') && r.fol) return true;
-    if (modes.includes('following') && r.ing) return true;
-    if (modes.includes('both') && (r.fol || r.ing)) return true;
+    if (followAllows(mode, r.fol, r.ing)) return true;
   }
   return false;
 }
@@ -226,7 +186,7 @@ async function addPolls(items, me) {
 async function addTo(items, me) {
   await addPolls(items, me);
   if (!me) return items;
-  const ids = items.filter((p) => p.owner === me.username && String(p.rand).split(',').includes('accounts')).map((p) => p.id);
+  const ids = items.filter((p) => p.owner === me.username && hasToken(p.rand, 'accounts')).map((p) => p.id);
   if (!ids.length) return items;
   const rows = await many('select t.audio_id, x.username, x.name from audio_to t join users x on x.id=t.user_id where t.audio_id = any($1::bigint[]) order by x.username', [ids]);
   for (const p of items) if (ids.includes(p.id)) p.to = rows.filter((r) => Number(r.audio_id) === p.id).map((r) => ({ username: r.username, name: r.name }));
@@ -396,7 +356,7 @@ route('GET', /^\/random$/, async (c) => {
   await hit(`rnd:${c.me ? 'u' + c.me.id : c.ip}`, 120, 60);
   const f = filterOf(c.query.f);
   const vid = c.me ? c.me.id : 0, last = Number(c.query.last) || 0;
-  const base = `from audios a join users u on u.id=a.owner where not a.hidden and not a.pending and a.in_rand and u.status='active' and (${audCond(f)} or (a.owner=$1 and ${HAS('public')} and '${f}'='public'))`;
+  const base = `from audios a join users u on u.id=a.owner where ${place('acak', f)}`;
   // Acak sungguhan tapi tidak "itu-itu saja": hindari post yang baru saja tampil (sampai ~60% isi kolam), lalu pilih seragam dari sisanya.
   const total = (await one(`select count(*)::int n ${base} and ($2=$2)`, [vid, last])).n;
   const seen = [...new Set([last, ...String(c.query.seen ?? '').split(',').map(Number)].filter((x) => Number.isInteger(x) && x > 0))].slice(0, 80);
@@ -438,7 +398,7 @@ route('GET', /^\/search$/, async (c) => {
   if (c.query.m === '1' && !(c.me && await PH.accessOf(c.me.id))) { for (let i = users.length - 1; i >= 0; i--) if (users[i].username === PH.PH_USER) users.splice(i, 1); }
   const vid = c.me ? Number(c.me.id) : 0;
   const pc = terms.map((_, i) => `(lower(a.descr) like $${i + 2} or lower(coalesce(a.body,'')) like $${i + 2} or lower(u.username) like $${i + 2} or lower(u.name) like $${i + 2} or lower(a.mentions) like $${i + 2} or exists(select 1 from comments cm where cm.post_id=a.id and not cm.pending and lower(cm.body) like $${i + 2}))`).join(' and ');
-  const rows = await many(`${AUD_SQL} where not a.hidden and not a.pending and u.status='active' and not (coalesce(a.unlock_at,0) > ${now()} and a.lock_parts like '%text%') and ${pc} order by a.id desc limit 120`, [vid, ...terms.map((x) => '%' + esc(x) + '%')]);
+  const rows = await many(`${AUD_SQL} where ${place('cari', now())} and ${pc} order by a.id desc limit 120`, [vid, ...terms.map((x) => '%' + esc(x) + '%')]);
   const audios = [];
   for (const a of rows) {
     if (await canOpen({ id: a.id, owner: a.owner, rand: a.rand, hidden: false, pending: false, ostatus: 'active', pvis: a.opvis }, vid)) audios.push(av(a));
@@ -602,7 +562,7 @@ route('DELETE', /^\/me$/, async (c) => {
 
 route('GET', /^\/me\/liked$/, async (c) => {
   const u = c.need();
-  const rows = await many(`${AUD_SQL} where not a.hidden and not a.pending and exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) order by a.id desc limit 200`, [u.id]);
+  const rows = await many(`${AUD_SQL} where ${place('disorot')} and exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) order by a.id desc limit 200`, [u.id]);
   return { audios: await addTo(rows.map(av), c.me) };
 });
 
@@ -1068,7 +1028,7 @@ route('GET', /^\/users\/([a-z0-9_]+)$/, async (c, m) => {
   if (!u) throw new ApiErr('not_found', 404);
   const uid = Number(u.id), vid = c.me ? Number(c.me.id) : 0, mine = vid === uid;
   const locked = !mine && !(await canSee(u.pvis, uid, vid));
-  const rows = locked ? [] : await many(`${AUD_SQL} where a.owner=$2 and not a.pending ${mine ? '' : `and not a.hidden and (${audCond(FILTERS.join(',') + ',lbl')})`} order by a.id desc limit 200`, [vid, uid]);
+  const rows = locked ? [] : await many(`${AUD_SQL} where a.owner=$2 and ${place(mine ? 'profil_sendiri' : 'profil')} order by a.id desc limit 200`, [vid, uid]);
   let rel = { status: 'none', type: '' };
   if (vid && !mine) {
     const r = await one(`select r.*, l.name label_name from rels r left join rel_labels l on l.id = case when r.a=$1 then r.la else r.lb end where (r.a=$1 and r.b=$2) or (r.a=$2 and r.b=$1)`, [vid, uid]);
@@ -1147,11 +1107,10 @@ async function accessRow(id) {
 }
 /** Boleh membuka post: pemilik, atau pemirsa yang masuk audiens post / profil pemilik, atau yang sudah menyorot/menyimpan. */
 async function canOpen(a, vid) {
-  if (a.expires_at && Number(a.expires_at) <= now()) return false;
-  if (vid && vid === Number(a.owner)) return true;
-  if (a.hidden || a.pending || a.ostatus !== 'active') return false;
+  const g = openGate(!!a.expires_at && Number(a.expires_at) <= now(), !!vid && vid === Number(a.owner), a.hidden, a.pending, a.ostatus === 'active');
+  if (g !== 'check') return g === 'allow';
   let ok = false;
-  if (audList(a.rand).includes('accounts')) ok = !!vid && !!(await one('select 1 from audio_to where audio_id=$1 and user_id=$2', [a.id, vid]));
+  if (hasToken(a.rand, 'accounts')) ok = !!vid && !!(await one('select 1 from audio_to where audio_id=$1 and user_id=$2', [a.id, vid]));
   if (!ok) ok = await canSee(a.rand, Number(a.owner), vid, false);
   if (!ok && vid) ok = !!(await one('select 1 from likes where audio_id=$1 and user_id=$2 union select 1 from saves where post_id=$1 and user_id=$2', [a.id, vid]));
   return ok;
@@ -1451,11 +1410,11 @@ route('GET', /^\/hups$/, async (c) => {
     kws = [...cnt.entries()].sort((x, y) => y[1] - x[1]).slice(0, 12).map((x) => x[0]);
   }
   const rows = await many(
-    `${AUD_SQL} where a.in_hups and not a.hidden and not a.pending and u.status='active' and a.id in (select a2.id from audios a2 where a2.in_hups and not a2.hidden and not a2.pending order by a2.created desc limit 1500) and (${audCond(f)} or (a.owner=$1 and ${HAS('public')} and '${f}'='public')) order by ${score} desc, a.id desc offset ${off} limit 21`,
+    `${AUD_SQL} where ${place('hups', f)} order by ${score} desc, a.id desc offset ${off} limit 21`,
     [vid, kws]);
   const items = await addTo(rows.slice(0, 20).map(av), c.me);
   let pins = [];
-  if (off === 0 && f === 'public') pins = await addTo((await many(`${AUD_SQL} where a.pin_until > ${now()} and not a.hidden and not a.pending and u.status='active' and ${HAS('public')} order by a.pin_at desc limit 5`, [vid])).map(av), c.me);
+  if (off === 0 && f === 'public') pins = await addTo((await many(`${AUD_SQL} where ${place('sematan', now())} order by a.pin_at desc limit 5`, [vid])).map(av), c.me);
   const out = { items, pins, next: rows.length > 20 ? off + 20 : 0, seed };
   if (gk) { if (HUPS_CACHE.size > 200) HUPS_CACHE.clear(); HUPS_CACHE.set(gk, { t: Date.now() + 15000, v: out }); }
   return out;
@@ -1506,7 +1465,7 @@ route('GET', /^\/me\/sent$/, async (c) => {
 
 route('GET', /^\/me\/saved$/, async (c) => {
   const u = c.need();
-  const rows = await many(`${AUD_SQL} join saves sv on sv.post_id=a.id and sv.user_id=$1 where not a.hidden and not a.pending and u.status='active' order by sv.created desc limit 200`, [u.id]);
+  const rows = await many(`${AUD_SQL} join saves sv on sv.post_id=a.id and sv.user_id=$1 where ${place('disimpan')} order by sv.created desc limit 200`, [u.id]);
   return { audios: await addTo(rows.map(av), c.me) };
 });
 
@@ -1778,7 +1737,7 @@ route('GET', /^\/admin\/content$/, async (c) => {
 });
 route('GET', /^\/admin\/pins$/, async (c) => {
   needAdmin(c);
-  const rows = await many(`${AUD_SQL} where a.pin_until > ${now()} and not a.hidden order by a.pin_at desc limit 20`, [0]);
+  const rows = await many(`${AUD_SQL} where ${place('sematan_admin', now())} order by a.pin_at desc limit 20`, [0]);
   return { items: rows.map(av) };
 });
 /** Sematkan/lepas post (hanya post publik) di Hups, dengan lama bebas (menit). */
@@ -1789,7 +1748,7 @@ route('POST', /^\/admin\/pin$/, async (c) => {
   const a = aid ? await one('select id, rand, hidden, pending from audios where id=$1', [aid]) : null;
   if (!a) throw new ApiErr('not_found', 404);
   if (c.body.unpin === true) { await q('update audios set pin_until=0, pin_at=0 where id=$1', [aid]); return { ok: true, pinned: false }; }
-  if (a.hidden || a.pending || !String(a.rand).split(',').includes('public')) throw new ApiErr('pin_public_only', 400);
+  if (a.hidden || a.pending || !isPub(a.rand)) throw new ApiErr('pin_public_only', 400);
   const mins = Number(c.body.minutes);
   if (!Number.isFinite(mins) || mins <= 0) throw new ApiErr('bad_request');
   const until = now() + Math.min(mins, 525600 * 5) * 60000;
@@ -1838,7 +1797,7 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
     cid = Number((await one(`insert into comments(post_id, owner, parent, body, body_len, pending, n_audio, created, ph_state) values ($1,$2,$3,'',0,false,0,$4,'run:mikir') returning id`, [postId, ph.id, parentId, now()])).id);
     const label = (st) => { const x = st[st.length - 1]; return x ? `run:${x.k}|${x.t}`.slice(0, 120) : 'run:mikir'; };
     const ctx = [await PH.buildThread(Number(postId)), await PH.buildContext(clean.slice(0, PH.PH_MAX_IN))].filter(Boolean).join('\n');
-    const priv = !String(post.rand || 'public').split(',').includes('public');
+    const priv = !isPub(post.rand);
     let reply, links = [];
     try {
       const r = await PH.askFull(u.id, clean, { ctx, allowId: Number(postId), who: `@${u.username}`, where: 'komentar', priv, free, onStep: (st) => { q('update comments set ph_state=$2 where id=$1', [cid, label(st)]).catch(() => {}); } });

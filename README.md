@@ -11,6 +11,9 @@ Aplikasi sosial audio singkat dan teks.
 Kata sandi di-hash scrypt dan semua pekerjaan beratnya ada di Rust. Pembatasan laju disimpan di tabel `rate_hits`. Pengiriman email lewat Resend dari API Node.
 Masih di Node: validasi sesi tiap permintaan, daftar perangkat/keluar, dan masuk Google.
 
+## Filter
+Semua aturan filter (Acak, Hups, profil, cari, sematan, audiens, akses ddouq) ditulis di Rust: `backend/api/filter-rs/src/lib.rs`, dipakai API sebagai WebAssembly (`lib/filter.wasm`). Setelah mengubahnya jalankan `backend/api/filter-rs/build.sh` dan commit `filter.wasm` yang baru.
+
 ## Uji
 - API: `cd backend/api && PGLITE=1 node --test test/api.test.js`
 - Rust: `cd backend/auth-rs && cargo test --lib`

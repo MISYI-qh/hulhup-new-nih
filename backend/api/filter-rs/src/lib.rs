@@ -1,0 +1,274 @@
+//! Filter audiens Hulhup: publik, pengikut, mengikuti, hubungan, nama hubungan custom, dan pilih akun.
+//! Dikompilasi ke WebAssembly dan dipanggil API Node (lib/filter.js). Query database tetap di Node.
+
+/// Filter yang dikenal, urutannya dipakai API.
+pub const FILTERS: [&str; 10] = ["public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me"];
+
+/// "L<angka>" = nama hubungan custom. Mengembalikan bagian angkanya.
+fn label(s: &str) -> Option<&str> {
+    s.strip_prefix('L').filter(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+}
+
+/// Sama dengan `trim()` milik JavaScript.
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
+}
+
+/// Daftar audiens dari klien. Tidak ada yang valid -> None. "public" mengalahkan yang lain; "me" berdiri sendiri.
+pub fn parse_aud<'a>(raw: impl Iterator<Item = &'a str>, allow_me: bool, allow_accounts: bool, collapse: bool) -> Option<String> {
+    let mut out: Vec<&str> = Vec::new();
+    for e in raw.map(js_trim) {
+        let known = (FILTERS.contains(&e) && (allow_me || e != "me")) || (allow_accounts && e == "accounts") || label(e).is_some();
+        if known && !out.contains(&e) {
+            out.push(e);
+            if out.len() == 40 { break; }
+        }
+    }
+    if out.is_empty() { return None; }
+    if collapse {
+        if out.contains(&"public") { return Some("public".into()); }
+        if allow_me && out.contains(&"me") { return Some("me".into()); }
+    }
+    Some(out.join(","))
+}
+
+fn aud_list(s: &str) -> impl Iterator<Item = &str> {
+    (if s.is_empty() { "public" } else { s }).split(',').filter(|e| !e.is_empty())
+}
+
+fn follow(a: &str, b: &str) -> String {
+    format!("exists(select 1 from follows x where x.src={a} and x.dst={b})")
+}
+
+fn rel(kind: Option<&str>) -> String {
+    let t = kind.map(|k| format!("and r.type='{k}'")).unwrap_or_default();
+    format!("exists(select 1 from rels r where r.status='active' {t} and ((r.a=$1 and r.b=a.owner) or (r.a=a.owner and r.b=$1)))")
+}
+
+fn has(k: &str) -> String {
+    format!("'{k}'=any(string_to_array(a.rand,','))")
+}
+
+/// Syarat SQL satu filter. Alias post = a, pemirsa = $1. Hanya teks tetap dan angka yang masuk ke SQL.
+fn cond1(f: &str) -> String {
+    match f {
+        "public" => has("public"),
+        "followers" => format!("{} and {}", has(f), follow("$1", "a.owner")),
+        "following" => format!("{} and {}", has(f), follow("a.owner", "$1")),
+        "both" => format!("{} and ({} or {})", has(f), follow("$1", "a.owner"), follow("a.owner", "$1")),
+        "friend" | "best" | "partner" | "family" => format!("{} and {}", has(f), rel(Some(f))),
+        "relations" => format!("{} and {}", has(f), rel(None)),
+        // "me": post "pilih akun" yang memasukkan pemirsa.
+        "me" => format!("{} and exists(select 1 from audio_to t where t.audio_id=a.id and t.user_id=$1)", has("accounts")),
+        // "lbl": pemirsa masuk audiens hubungan custom milik pemilik post.
+        "lbl" => "exists(select 1 from rels r where r.status='active' and ((r.a=$1 and r.b=a.owner) or (r.b=$1 and r.a=a.owner)) and ('L'||(case when r.a=a.owner then r.la else r.lb end))=any(string_to_array(a.rand,',')))".into(),
+        // L<id>: nama hubungan milik pemirsa sendiri.
+        _ => match label(f) {
+            Some(n) => format!("exists(select 1 from rels r where r.status='active' and ((r.a=$1 and r.b=a.owner and r.la={n}) or (r.b=$1 and r.a=a.owner and r.lb={n})) and ('relations'=any(string_to_array(a.rand,',')) or r.type=any(string_to_array(a.rand,',')) or ('L'||(case when r.a=a.owner then r.la else r.lb end))=any(string_to_array(a.rand,','))))"),
+            None => "false".into(),
+        },
+    }
+}
+
+/// Beberapa filter dipisah koma = salah satu cocok.
+pub fn aud_cond(f: &str) -> String {
+    format!("({})", aud_list(f).map(cond1).collect::<Vec<_>>().join(" or "))
+}
+
+const REL_MODES: [&str; 6] = ["friend", "best", "partner", "family", "custom", "relations"];
+pub const PUBLIC: u32 = 1;
+pub const NEEDS_REL: u32 = 2;
+pub const NEEDS_FOLLOW: u32 = 4;
+
+/// Data apa yang perlu diambil dari database untuk memutuskan boleh/tidaknya.
+pub fn plan(mode: &str) -> u32 {
+    let mut p = 0;
+    for e in aud_list(mode) {
+        if e == "public" { p |= PUBLIC; }
+        if REL_MODES.contains(&e) || label(e).is_some() { p |= NEEDS_REL; }
+        if matches!(e, "followers" | "following" | "both") { p |= NEEDS_FOLLOW; }
+    }
+    p
+}
+
+/// Ada hubungan aktif bertipe `kind`; `owner_label` = id nama hubungan dari pemilik ("" bila tidak ada).
+pub fn rel_allows(mode: &str, kind: &str, owner_label: &str) -> bool {
+    aud_list(mode).any(|e| {
+        (REL_MODES.contains(&e) && (e == "relations" || e == kind))
+            || (!owner_label.is_empty() && label(e) == Some(owner_label))
+    })
+}
+
+/// `fol` = pemirsa mengikuti pemilik, `ing` = pemilik mengikuti pemirsa.
+pub fn follow_allows(mode: &str, fol: bool, ing: bool) -> bool {
+    aud_list(mode).any(|e| match e {
+        "followers" => fol,
+        "following" => ing,
+        "both" => fol || ing,
+        _ => false,
+    })
+}
+
+// ---------- filter tempat tampil: Acak, Hups, profil, cari, sematan, daftar, ddouq ----------
+
+fn shown(a: &str) -> String {
+    format!("not {a}.hidden and not {a}.pending")
+}
+
+fn listed() -> String {
+    format!("{} and u.status='active'", shown("a"))
+}
+
+/// Acak dan Hups: filter pilihan pemirsa, plus post publik milik sendiri saat filternya "public".
+fn feed(f: &str) -> String {
+    format!("({} or (a.owner=$1 and {} and '{}'='public'))", aud_cond(f), has("public"), f.replace('\'', "''"))
+}
+
+const AI_TIME: &str = "coalesce(a.unlock_at,0) <= (extract(epoch from now())*1000)::bigint";
+const PUB_RE: &str = "a.rand ~ '(^|,)public(,|$)'";
+
+/// Syarat WHERE untuk satu tempat. `arg` = filter (Acak/Hups) atau waktu sekarang dalam ms (cari/sematan).
+/// Nama tak dikenal -> "false" (tidak ada yang tampil).
+pub fn place(name: &str, arg: &str) -> String {
+    let now: u64 = arg.parse().unwrap_or(0);
+    match name {
+        "acak" => format!("not a.hidden and not a.pending and a.in_rand and u.status='active' and {}", feed(arg)),
+        "hups" => format!(
+            "a.in_hups and {} and a.id in (select a2.id from audios a2 where a2.in_hups and {} order by a2.created desc limit 1500) and {}",
+            listed(), shown("a2"), feed(arg)
+        ),
+        "sematan" => format!("a.pin_until > {now} and {} and {}", listed(), has("public")),
+        "sematan_admin" => format!("a.pin_until > {now} and not a.hidden"),
+        // Profil orang lain: semua post yang audiensnya mencakup pemirsa.
+        "profil" => format!("not a.pending and not a.hidden and {}", aud_cond(&format!("{},lbl", FILTERS.join(",")))),
+        "profil_sendiri" => "not a.pending".into(),
+        "cari" => format!("{} and not (coalesce(a.unlock_at,0) > {now} and a.lock_parts like '%text%')", listed()),
+        "disorot" => shown("a"),
+        "disimpan" => listed(),
+        "ai_post" => format!("{PUB_RE} and {} and {AI_TIME} and u.status='active' and u.pvis='public'", shown("a")),
+        "ai_komentar" => format!("{PUB_RE} and {} and {AI_TIME} and pu.status='active' and pu.pvis='public' and cu.status='active' and cu.pvis='public' and not c.pending and c.ph_state=''", shown("a")),
+        _ => "false".into(),
+    }
+}
+
+pub fn has_token(rand: &str, token: &str) -> bool {
+    aud_list(rand).any(|e| e == token)
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Gate { Deny, Allow, CheckAudience }
+
+/// Gerbang awal membuka satu post, sebelum audiensnya diperiksa.
+pub fn gate(expired: bool, owner: bool, hidden: bool, pending: bool, active: bool) -> Gate {
+    if expired { Gate::Deny }
+    else if owner { Gate::Allow }
+    else if hidden || pending || !active { Gate::Deny }
+    else { Gate::CheckAudience }
+}
+
+/// Boleh dibaca ddouq: post publik dari profil publik yang mengizinkan AI, atau post tempat ia di-tag.
+#[allow(clippy::too_many_arguments)]
+pub fn ai_can_read(hidden: bool, pending: bool, active: bool, rand: &str, pvis: &str, ai_view: bool, tagged: bool) -> bool {
+    !hidden && !pending && active && ((has_token(rand, "public") && pvis == "public" && ai_view) || tagged)
+}
+
+// ---------- jembatan WebAssembly: teks UTF-8 masuk, teks UTF-8 keluar ----------
+const SEP: char = '\u{1}';
+
+fn dispatch(op: u32, input: &str) -> String {
+    let mut p = input.split(SEP);
+    let mut next = || p.next().unwrap_or("");
+    match op {
+        0 => FILTERS.join(","),
+        1 => {
+            let flags = next();
+            let on = |i: usize| flags.as_bytes().get(i) == Some(&b'1');
+            parse_aud(input.split(SEP).skip(1), on(0), on(1), on(2)).unwrap_or_default()
+        }
+        2 => aud_cond(input),
+        3 => plan(next()).to_string(),
+        4 => { let (m, k, l) = (next(), next(), next()); u8::from(rel_allows(m, k, l)).to_string() }
+        5 => { let (m, a, b) = (next(), next(), next()); u8::from(follow_allows(m, a == "1", b == "1")).to_string() }
+        6 => { let (n, a) = (next(), next()); place(n, a) }
+        7 => { let (r, t) = (next(), next()); u8::from(has_token(r, t)).to_string() }
+        8 => {
+            let b: Vec<bool> = next().bytes().map(|c| c == b'1').collect();
+            let on = |i: usize| b.get(i).copied().unwrap_or(false);
+            match gate(on(0), on(1), on(2), on(3), on(4)) { Gate::Deny => "0", Gate::Allow => "1", Gate::CheckAudience => "2" }.into()
+        }
+        9 => {
+            let (flags, rand, pvis) = (next(), next(), next());
+            let on = |i: usize| flags.as_bytes().get(i) == Some(&b'1');
+            u8::from(ai_can_read(on(0), on(1), on(2), rand, pvis, on(3), on(4))).to_string()
+        }
+        _ => String::new(),
+    }
+}
+
+/// Tempat menulis input sepanjang `len` byte.
+#[no_mangle]
+pub extern "C" fn alloc(len: usize) -> *mut u8 {
+    Box::into_raw(vec![0u8; len].into_boxed_slice()) as *mut u8
+}
+
+static mut OUT: Vec<u8> = Vec::new();
+
+/// Menjalankan operasi, membebaskan input, mengembalikan (alamat << 32 | panjang) hasil.
+///
+/// # Safety
+/// `ptr` dan `len` harus berasal dari `alloc(len)`. Wasm berjalan satu utas.
+#[no_mangle]
+pub unsafe extern "C" fn call(op: u32, ptr: *mut u8, len: usize) -> u64 {
+    let input = Box::from_raw(core::ptr::slice_from_raw_parts_mut(ptr, len));
+    let out = &mut *core::ptr::addr_of_mut!(OUT);
+    *out = dispatch(op, &String::from_utf8_lossy(&input)).into_bytes();
+    ((out.as_ptr() as u64) << 32) | out.len() as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(s: &str, me: bool) -> Option<String> {
+        parse_aud(s.split(','), me, false, true)
+    }
+
+    #[test]
+    fn publik_mengalahkan_yang_lain() {
+        assert_eq!(parse("followers, public", false).as_deref(), Some("public"));
+        assert_eq!(parse("me,followers", true).as_deref(), Some("me"));
+        assert_eq!(parse("me", false), None);
+        assert_eq!(parse("L12,L,x';--", false).as_deref(), Some("L12"));
+    }
+
+    #[test]
+    fn filter_asing_tidak_masuk_sql() {
+        assert_eq!(aud_cond("x') or true--"), "(false)");
+    }
+
+    #[test]
+    fn tempat_tampil() {
+        assert!(place("acak", "followers").contains("a.in_rand"));
+        assert!(place("hups", "public").starts_with("a.in_hups"));
+        assert_eq!(place("salah", ""), "false");
+        assert!(place("sematan", "1; drop").starts_with("a.pin_until > 0 "));
+    }
+
+    #[test]
+    fn membuka_post_dan_ddouq() {
+        assert_eq!(gate(true, true, false, false, true), Gate::Deny);
+        assert_eq!(gate(false, true, true, false, false), Gate::Allow);
+        assert_eq!(gate(false, false, true, false, true), Gate::Deny);
+        assert!(!ai_can_read(false, false, true, "followers", "public", true, false));
+        assert!(ai_can_read(false, false, true, "followers", "public", true, true));
+    }
+
+    #[test]
+    fn pengikut_dan_mengikuti() {
+        assert!(follow_allows("followers", true, false));
+        assert!(!follow_allows("followers", false, true));
+        assert!(follow_allows("both", false, true));
+        assert!(rel_allows("L7", "custom", "7"));
+        assert!(!rel_allows("friend", "family", ""));
+    }
+}
