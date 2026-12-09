@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hulhup-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "hulhup", "database_id": "709be65c-f268-43bd-9b4f-ebea13023fc4" }],
+  "vars": { "NEXT_PUBLIC_API_URL": "https://hulhup-api.vercel.app" }
+}
