@@ -1,4 +1,5 @@
 //! Dasar bersama fungsi Rust API: sambungan Postgres (TLS) dan cek sesi (sama dengan authUser di Node).
+pub mod streak;
 use sha2::{Digest, Sha256};
 
 pub fn json(status: u16, body: String) -> vercel_runtime::Response<vercel_runtime::ResponseBody> {

@@ -13,7 +13,7 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     let rows = match c.query("select day from logins where user_id=$1 order by day desc limit 800", &[&uid]).await { Ok(r) => r, Err(_) => return Ok(json(500, r#"{"error":"server"}"#.into())) };
     let mut d: Vec<String> = rows.iter().map(|r| r.get::<_, String>(0)).collect();
     d.sort();
-    let s = hulhup_filter::streak::tampil(last.as_deref().unwrap_or(""), &today, streak as i64);
+    let s = hulhup_api::streak::tampil(last.as_deref().unwrap_or(""), &today, streak as i64);
     Ok(json(200, serde_json::json!({ "days": d, "streak": s, "total": days }).to_string()))
 }
 
