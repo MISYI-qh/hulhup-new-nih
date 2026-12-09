@@ -38,7 +38,7 @@ async function transcribe(part) {
   for (const k of keys) {
     try {
       const ext = (d.mimeType.split('/')[1] || 'mp3').split(';')[0].replace('mpeg', 'mp3').replace('x-m4a', 'm4a');
-      const fd = new FormData(); fd.append('file', new Blob([Buffer.from(d.data, 'base64')], { type: d.mimeType }), 'a.' + ext); fd.append('model', 'whisper-large-v3-turbo'); fd.append('response_format', 'text'); fd.append('language', 'id');
+      const fd = new FormData(); fd.append('file', new Blob([Buffer.from(d.data, 'base64')], { type: d.mimeType }), 'a.' + ext); fd.append('model', 'whisper-large-v3'); fd.append('temperature', '0'); fd.append('response_format', 'text'); fd.append('language', 'id');
       const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + k }, body: fd, signal: AbortSignal.timeout(25000) });
       if (r.ok) { out = (await r.text()).trim(); break; }
       console.error('ddouq whisper', r.status);
@@ -60,7 +60,7 @@ function pool(single, plural, onlyPlural = false) {
 export function providers(lvls = [3, 2, 1]) {
   const list = [];
   for (const or of pool('OPENROUTER_API_KEY', 'OPENROUTER_API_KEYS'))
-    for (const m of (process.env.PHIPOP_OR_MODELS || 'google/gemini-2.5-flash,openai/gpt-4o-mini').split(',').map((x) => x.trim()).filter(Boolean))
+    for (const m of (process.env.PHIPOP_OR_MODELS || 'google/gemini-3.8-flash,openai/gpt-4o-mini').split(',').map((x) => x.trim()).filter(Boolean))
       list.push({ lvl: 3, name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: or, model: m, headers: { 'HTTP-Referer': 'https://hulhup.my.id', 'X-Title': 'Hulhup' }, caps: capsOf(m, true) });
   // model gratis OpenRouter (satu akun satu kunci): dicoba setelah yang berbayar
   for (const or of pool('OPENROUTER_API_KEY', 'OPENROUTER_API_KEYS'))
@@ -132,6 +132,9 @@ export async function altcall(body, deadline, perCall = 20000, lvls = [3, 2, 1])
   for (const c of body.contents || []) for (const x of c.parts || []) { if (x.inlineData && /^image\//.test(x.inlineData.mimeType || '')) imgNeed.push(x); else if (x.inlineData && /^(audio|video)\//.test(x.inlineData.mimeType || '')) avNeed.push(x); }
   if (avNeed.length) await Promise.all(avNeed.slice(0, 2).map(async (x) => { tx.set(x, await transcribe(x)); }));
   let plist = providers(lvls);
+  // mesin yang tidak bisa melihat/mendengar lampiran jangan dipakai: jawabannya pasti karangan
+  if (imgNeed.length) plist = plist.filter((p) => p.caps?.img);
+  if (avNeed.some((x) => tx.get(x) == null)) plist = plist.filter((p) => p.caps?.av);
   if (imgNeed.length || avNeed.length) { const sc = (p) => (avNeed.length && p.caps?.av ? 2 : 0) + (imgNeed.length && p.caps?.img ? 1 : 0); plist = plist.map((p, i) => [p, i]).sort((a, b) => sc(b[0]) - sc(a[0]) || a[1] - b[1]).map((x) => x[0]); }
   for (const p of plist) {
     const id = p.name + p.model + p.key.slice(-6); if ((cool.get(id) || 0) > Date.now()) continue;

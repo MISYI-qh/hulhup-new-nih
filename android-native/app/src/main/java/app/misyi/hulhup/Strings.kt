@@ -1,4 +1,4 @@
-// DIHASILKAN oleh tool/gen_strings.py dari lib/core.dart (peta S). Jangan diubah tangan.
+// Teks aplikasi. Awalnya dihasilkan dari app lama; sekarang disunting langsung.
 package app.misyi.hulhup
 
 object Strings {

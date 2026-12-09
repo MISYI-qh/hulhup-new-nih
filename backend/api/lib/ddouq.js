@@ -60,12 +60,13 @@ const noteOpening = (t) => { const w = String(t).split(/\s+/).slice(0, 4).join('
 
 // mata dan telinga: AI multimodal hanya mendeskripsikan media jadi teks; AI lain yang menjawab pakai deskripsi itu (hemat token)
 const seeCache = new Map();
-async function see(parts, label, env) {
+async function see(raw, label, env) {
+  const parts = raw.map(toPart); // lampiran dari alat berbentuk {mimeType, data}; mesin butuh inlineData/fileData
   const key = label + '|' + parts.map((p) => (p.fileData?.fileUri || p.inlineData?.mimeType + (p.inlineData?.data?.length || 0) + (p.inlineData?.data || '').slice(0, 30))).join(',');
   const hit = seeCache.get(key); if (hit && hit.t > Date.now()) return hit.v;
   const prompt = 'Kamu adalah mata dan telinga sebuah AI lain. Deskripsikan media terlampir seakurat dan sepadat mungkin dalam bahasa Indonesia: untuk gambar apa yang terlihat (orang, benda, teks yang tertulis, suasana, ekspresi); untuk audio transkrip ucapan apa adanya + nada/suasana/musik; untuk video urutan kejadian + ucapan + teks di layar. Jangan menebak yang tidak terlihat/terdengar, tulis "tidak jelas" jika memang tidak jelas. Maksimal 180 kata. Tanpa basa-basi.';
   try {
-    const j = await gcall({ contents: [{ role: 'user', parts: [{ text: prompt }, ...parts] }], generationConfig: { maxOutputTokens: 700, temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }, safetySettings: SAFETY, __media: true, __tier: 'easy' }, Date.now() + 28000, 20000);
+    const j = await gcall({ contents: [{ role: 'user', parts: [{ text: prompt }, ...parts] }], generationConfig: { maxOutputTokens: 700, temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }, safetySettings: SAFETY, __media: true }, Date.now() + 28000, 20000);
     const v = textOf(j).trim().slice(0, 1600); if (!v) return null;
     seeCache.set(key, { v, t: Date.now() + 3600000 }); if (seeCache.size > 60) seeCache.delete(seeCache.keys().next().value);
     return v;
@@ -87,7 +88,7 @@ async function mediaGet(u, allowId = 0) {
   } catch { return null; }
 }
 async function mediaSet(u, d) { try { await q('insert into ddouq_media(ref, descr, created) values ($1,$2,$3) on conflict (ref) do update set descr=excluded.descr, created=excluded.created', [mkey(u), d, now()]); } catch {} }
-const toPart = (m) => (m.fileUri ? { fileData: { mimeType: m.mimeType, fileUri: m.fileUri } } : { inlineData: m });
+const toPart = (m) => (m.inlineData || m.fileData ? m : m.fileUri ? { fileData: { mimeType: m.mimeType, fileUri: m.fileUri } } : { inlineData: m });
 const JUDGE = 'Kamu pemeriksa keaslian media untuk platform sosial. Deteksi berbasis metadata sudah dijalankan dan tidak menemukan bukti. Nilai apakah media terlampir (foto/video/audio) DIBUAT atau DIUBAH oleh AI generatif. Cari bukti NYATA: watermark/logo generator yang terlihat (Sora, Veo, Gemini, Kling, dll), tulisan rusak/tak terbaca, jari/tangan/gigi/mata janggal, tekstur terlalu halus, fisika/gerak mustahil, bayangan tak konsisten, suara robotik dengan napas/jeda tak wajar. Foto atau suara biasa yang tampak asli = BUKAN AI. Jangan menuduh tanpa bukti jelas; ragu berarti bukan. Jawab HANYA JSON satu baris: {"ai":true|false,"keyakinan":0..1,"bukti_kuat":true|false,"bukti":"satu kalimat"}';
 async function judge(parts, label) {
   try {
@@ -212,7 +213,7 @@ async function gcall(body0, deadline, perCall = 12000) {
       if (gc.thinkingConfig) THINK[vi](gc);
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST', signal: ac.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ ...body, generationConfig: gc }) });
-      if (!r.ok) { const e = new Error('upstream'); e.status = r.status; const tx = String(await r.text().catch(() => '')); e.daily = /per day|PerDay/i.test(tx); console.error('ddouq upstream', model, 'v' + vi, r.status, tx.slice(0, 300).replace(/key[=:]\S+/gi, 'key=***')); throw e; }
+      if (!r.ok) { const e = new Error('upstream'); e.status = r.status; const tx = String(await r.text().catch(() => '')); e.daily = /per day|PerDay/i.test(tx); if (/API_KEY_INVALID/.test(tx)) e.status = 401; console.error('ddouq upstream', model, 'v' + vi, r.status, tx.slice(0, 300).replace(/key[=:]\S+/gi, 'key=***')); throw e; }
       return await r.json();
     } finally { clearTimeout(tm); }
   };
@@ -247,7 +248,7 @@ async function gcall(body0, deadline, perCall = 12000) {
   const alt = (lv) => altcall(body, Math.max(deadline, Date.now() + 8000), 20000, lv);
   const seq = __tier === 'easy' ? [() => gem(lite), () => alt([1, 3, 2]), () => gem(big)] : [() => gem(big), () => alt([3, 2, 1]), () => gem(lite)];
   let last = null;
-  for (const f of seq) { try { return await f(); } catch (e) { last = last || e; if (__media && e?.status === 400) throw e; } }
+  for (const f of seq) { try { return await f(); } catch (e) { last = last || e; } }
   throw last ?? new Error('upstream');
 }
 const textOf = (j) => (j?.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought && p.text).map((p) => p.text).join('');
@@ -294,15 +295,17 @@ async function converse({ hist = [], userText, ctx = '', mem = '', env, extraSys
     for (const u of urls) {
       if (deadline - Date.now() < 15000) break;
       const cd = await mediaGet(u, env.allowId); if (cd) { notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${cd}`); continue; }
-      const r = await runTool({ name: 'view_media', args: { url: u } }, env);
-      if (r.parts?.length) { const d = await see(r.parts.map((m) => (m.fileUri ? { fileData: { mimeType: m.mimeType, fileUri: m.fileUri } } : { inlineData: m })), 'vm:' + u, env); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.json?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
-      else notes.push(`media dari ${u} GAGAL dibuka (${r.json?.error || 'tidak ada media'}${r.json?.caption ? '; keterangan yang terbaca: ' + r.json.caption : ''}). Bilang jujur kamu cuma bisa baca keterangannya, bukan nonton/mendengar isinya, dan JANGAN mengarang isi videonya.`);
+      env.step('media', 'lagi liat/dengerin media');
+      const r = await T.viewMedia(u, env.allowId);
+      if (r.parts?.length) { const d = await see(r.parts, 'vm:' + u, env); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.info?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
+      else notes.push(`media dari ${u} GAGAL dibuka (${r.info?.error || 'tidak ada media'}${r.info?.caption ? '; keterangan yang terbaca: ' + r.info.caption : ''}). Bilang jujur kamu cuma bisa baca keterangannya, bukan nonton/mendengar isinya, dan JANGAN mengarang isi videonya.`);
     }
     const cp = !urls.length && env.allowId ? await mediaGet(T.postUrl(env.allowId), env.allowId) : null;
     if (cp) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${cp}`);
     else if (!urls.length && env.allowId && deadline - Date.now() > 15000) { // post tempat di-tag berisi audio: buka audionya
-      const r = await runTool({ name: 'view_media', args: { url: T.postUrl(env.allowId) } }, env);
-      if (r.parts?.length) { const d = await see(r.parts.map((m) => (m.fileUri ? { fileData: { mimeType: m.mimeType, fileUri: m.fileUri } } : { inlineData: m })), 'vm:post' + env.allowId, env); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
+      env.step('media', 'lagi liat/dengerin media');
+      const r = await T.viewMedia(T.postUrl(env.allowId), env.allowId);
+      if (r.parts?.length) { const d = await see(r.parts, 'vm:post' + env.allowId, env); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
     }
     if (notes.length) turn.parts[0].text = `[sistem] ${notes.join(' ')}\n` + turn.parts[0].text;
   }

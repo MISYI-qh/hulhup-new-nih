@@ -229,7 +229,7 @@ export async function viewMedia(ref, allowId = 0) {
     for (const f of files.slice(0, 2)) {
       try { const b = await getAudio(f.store, f.key); if (b && total + b.length < 8 * 1024 * 1024) { total += b.length; parts.push({ mimeType: f.mime || 'audio/mp4', data: b.toString('base64') }); } } catch {}
     }
-    return parts.length ? { info: { ok: true, catatan: `${parts.length} audio dari post dilampirkan, dengarkan` }, parts } : { info: { error: 'post ini tidak punya audio' }, parts: [] };
+    return parts.length ? { info: { ok: true, catatan: `${parts.length} berkas post dilampirkan (${parts.map((p) => p.mimeType.split('/')[0]).join(', ')}), lihat/dengarkan` }, parts } : { info: { error: 'post ini tidak punya foto/video/audio' }, parts: [] };
   }
   const u = safeUrl(s); if (!u) return { info: { error: 'url tidak valid' }, parts: [] };
   if (/(^|\.)(youtube\.com|youtu\.be)$/i.test(u.hostname) && /watch|shorts|live|^\/[\w-]{11}$/.test(u.pathname + u.search)) {
