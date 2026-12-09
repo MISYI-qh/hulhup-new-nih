@@ -482,7 +482,7 @@ enum class HK { sorot, comment, hups, acak, save, share, add, menu }
                     line(Offset(8.8f, 10.8f), Offset(15.2f, 7f)); line(Offset(8.8f, 13.2f), Offset(15.2f, 17f))
                 }
                 HK.add -> { line(Offset(12f, 5f), Offset(12f, 19f)); line(Offset(5f, 12f), Offset(19f, 12f)) }
-                HK.menu -> { val w = 2.1f; drawLine(color, Offset(4f, 7f), Offset(20f, 7f), w, StrokeCap.Round); drawLine(color, Offset(4f, 12f), Offset(13f, 12f), w, StrokeCap.Round); drawLine(color, Offset(4f, 17f), Offset(17f, 17f), w, StrokeCap.Round) }
+                HK.menu -> { val w = 2.1f; drawLine(color, Offset(4f, 9f), Offset(20f, 9f), w, StrokeCap.Round); drawLine(color, Offset(4f, 15f), Offset(14f, 15f), w, StrokeCap.Round) }
             }
         }
     }
