@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS admin_log (
   created      BIGINT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS rate_hits (
+CREATE UNLOGGED TABLE IF NOT EXISTS rate_hits (
   k      TEXT NOT NULL,
   win    BIGINT NOT NULL,
   n      INT NOT NULL,
