@@ -8,7 +8,8 @@ const K = 'g_app';
 export default function GoogleApp() {
   const [msg, setMsg] = useState('Menghubungkan ke Google…'); const [back, setBack] = useState(''); const a = useRef<HTMLAnchorElement>(null); const run = useRef(false);
   useEffect(() => {
-    if (run.current) return; run.current = true;
+    const slow = setTimeout(() => setMsg((m) => m.startsWith('Menghubungkan') ? 'Terlalu lama. Pastikan Chrome/browser HP sudah diperbarui, lalu kembali ke Hulhup dan coba lagi (atau masuk dengan kata sandi).' : m), 20000);
+    if (run.current) return () => clearTimeout(slow); run.current = true;
     (async () => {
       const q = new URLSearchParams(location.search); let st = q.get('state') || ''; let intent: 'login' | 'link' = q.get('intent') === 'link' ? 'link' : 'login';
       if (st) { try { sessionStorage.setItem(K, JSON.stringify({ st, intent })); } catch {} }
@@ -29,6 +30,7 @@ export default function GoogleApp() {
         setMsg(gErr(e) || 'Gagal masuk dengan Google.');
       }
     })();
+    return () => clearTimeout(slow);
   }, []);
   return <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center' }}>
     <div><p style={{ fontWeight: 700, lineHeight: 1.5 }}>{msg}</p>
