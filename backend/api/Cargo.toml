@@ -13,6 +13,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 webpki-roots = "0.26"
 sha2 = "0.10"
 hex = "0.4"
+hulhup-filter = { path = "filter-rs", default-features = false }
 
 [lib]
 name = "hulhup_api"
@@ -25,6 +26,10 @@ path = "api/badges.rs"
 [[bin]]
 name = "stats"
 path = "api/stats.rs"
+
+[[bin]]
+name = "melog"
+path = "api/melog.rs"
 
 [profile.release]
 codegen-units = 1

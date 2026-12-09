@@ -10,6 +10,10 @@
   },
   "rewrites": [
     {
+      "source": "/me/log",
+      "destination": "/api/melog"
+    },
+    {
       "source": "/stats",
       "destination": "/api/stats"
     },
