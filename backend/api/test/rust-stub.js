@@ -1,7 +1,12 @@
 // Pengganti layanan Rust (backend/auth-rs) khusus tes: mengikuti kontrak HTTP yang sama (/v1/login, /v1/register)
 // agar tes API bisa berjalan tanpa layanan Rust. Aturan asli ada di backend/auth-rs/src/lib.rs (dan tesnya di sana).
 import { q, one } from '../lib/db.js';
-import { now, sha, token, hashPw, checkPw, okBirth, ageOf, MIN_AGE, okEmail } from '../lib/util.js';
+import { now, sha, token, okBirth, ageOf, MIN_AGE, okEmail } from '../lib/util.js';
+import { scrypt, timingSafeEqual } from 'node:crypto';
+// Hash password hanya untuk tiruan ini; di produksi dikerjakan layanan auth Rust (backend/auth-rs).
+const scryptP = (pw, salt) => new Promise((res, rej) => scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
+const hashPw = async (pw) => { const salt = randomBytes(16).toString('hex'); return { salt, hash: (await scryptP(pw, salt)).toString('hex') }; };
+const checkPw = async (pw, salt, hash) => { const a = await scryptP(pw, salt), b = Buffer.from(hash, 'hex'); return a.length === b.length && timingSafeEqual(a, b); };
 import { randomInt, randomBytes } from 'node:crypto';
 import { verifyGoogle } from './google-verify.js';
 

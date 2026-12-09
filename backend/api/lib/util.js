@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 
 export class ApiErr extends Error {
   constructor(code, status = 400) { super(code); this.code = code; this.status = status; }
@@ -7,17 +7,6 @@ export class ApiErr extends Error {
 export const now = () => Date.now();
 export const sha = (s) => createHash('sha256').update(s).digest('hex');
 export const token = () => randomBytes(32).toString('base64url');
-
-const scryptP = (pw, salt) => new Promise((res, rej) => scrypt(pw, salt, 64, { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (e, k) => (e ? rej(e) : res(k))));
-export async function hashPw(pw) {
-  const salt = randomBytes(16).toString('hex');
-  return { salt, hash: (await scryptP(pw, salt)).toString('hex') };
-}
-export async function checkPw(pw, salt, hash) {
-  const a = await scryptP(pw, salt);
-  const b = Buffer.from(hash, 'hex');
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 export const dayStr = (d) => d.toISOString().slice(0, 10);
 export function okBirth(s) {
