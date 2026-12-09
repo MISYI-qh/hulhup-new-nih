@@ -181,7 +181,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     if (bad) { Row(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.BrokenImage, null, Modifier.size(22.dp), tint = sub()); HText(host, 15f, FontWeight.Bold, sub(), Modifier.padding(start = 10.dp), maxLines = 1) }; return }
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
-    val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .7f
+    val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
     BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp)) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
@@ -216,7 +216,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var show by remember { mutableStateOf(true) }; var tick by remember { mutableStateOf(0) }
     var fs by remember { mutableStateOf(false) }
     val r = (ratio ?: (16f / 9f)).coerceIn(.3f, 3f)
-    val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .7f
+    val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
     fun fmt(ms: Long): String { val s = (ms / 1000).toInt().coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
 
     @Composable fun Ctl(p: ExoPlayer, full: Boolean) {

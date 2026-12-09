@@ -52,7 +52,9 @@ object Plat {
             val cred = cm.getCredential(a, req).credential
             if (cred is androidx.credentials.CustomCredential && cred.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
                 return com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(cred.data).idToken
-        } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { throw GoogleCancel()
+        } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+            // Di sebagian HP, gagal setelah memilih akun (mis. sidik jari app belum terdaftar di Google) dilaporkan sebagai "batal" tanpa pesan. Jangan diam: lanjut ke cadangan tab browser.
+            android.util.Log.w("Hulhup", "Google asli batal/gagal, pakai tab browser")
         } catch (e: kotlinx.coroutines.CancellationException) { throw e
         } catch (e: Throwable) { android.util.Log.w("Hulhup", "Google asli gagal, pakai tab browser: ${e.javaClass.simpleName}") }
         // 2) Cadangan: tab browser bawaan.
