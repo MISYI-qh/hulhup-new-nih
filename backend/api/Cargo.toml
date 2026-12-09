@@ -1,0 +1,29 @@
+[package]
+name = "hulhup-api"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+vercel_runtime = { version = "2" }
+serde_json = "1.0"
+tokio-postgres = "0.7"
+tokio-postgres-rustls = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
+sha2 = "0.10"
+hex = "0.4"
+
+[lib]
+name = "hulhup_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "badges"
+path = "api/badges.rs"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = 3
+strip = true
