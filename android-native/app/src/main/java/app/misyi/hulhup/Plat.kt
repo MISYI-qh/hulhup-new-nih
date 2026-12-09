@@ -31,6 +31,7 @@ object Plat {
     private var galL: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
 
     class GoogleCancel : Exception("cancel")
+    private const val WEB_CLIENT_ID = "555376760197-5hp95ao1asjbq2j5pvkc3j9b0iea3agm.apps.googleusercontent.com"
     private var gWait: CompletableDeferred<String?>? = null
     private var gOpened = false
     /** Dipanggil MainActivity saat tab browser mengembalikan kode lewat hulhup://google?code=... */
@@ -43,7 +44,20 @@ object Plat {
     /** Masuk dengan Google lewat tab browser bawaan Android (Chrome Custom Tab): Google melarang login di WebView. Mengembalikan ID token untuk diperiksa backend. */
     suspend fun googleToken(intent: String = "login"): String {
         val a = act ?: throw Exception("google")
-        // Credential Manager sengaja tidak dipakai: butuh sidik jari (SHA-1) app terdaftar di Google; tanpa itu pilih akun tidak berbuat apa-apa. Pakai tab browser (halaman web Firebase).
+        // 1) Jalur asli (Credential Manager + Google Play services): tanpa browser, jalan di HP lama (Android 7) yang browsernya sudah usang.
+        try {
+            val cm = androidx.credentials.CredentialManager.create(a)
+            val req = androidx.credentials.GetCredentialRequest.Builder()
+                .addCredentialOption(com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build()).build()
+            val cred = cm.getCredential(a, req).credential
+            if (cred is androidx.credentials.CustomCredential && cred.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
+                return com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(cred.data).idToken
+        } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) {
+            // Di sebagian HP, gagal setelah memilih akun (mis. sidik jari app belum terdaftar di Google) dilaporkan sebagai "batal" tanpa pesan. Jangan diam: lanjut ke cadangan tab browser.
+            android.util.Log.w("Hulhup", "Google asli batal/gagal, pakai tab browser")
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e
+        } catch (e: Throwable) { android.util.Log.w("Hulhup", "Google asli gagal, pakai tab browser: ${e.javaClass.simpleName}") }
+        // 2) Cadangan: tab browser bawaan.
         val b = ByteArray(18); java.security.SecureRandom().nextBytes(b)
         val state = android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
         val w = CompletableDeferred<String?>(); gWait = w; gOpened = false
