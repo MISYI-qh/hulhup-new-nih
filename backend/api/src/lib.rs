@@ -18,11 +18,15 @@ pub async fn connect() -> Result<tokio_postgres::Client, String> {
 
 pub fn now_ms() -> i64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0) }
 
-/// id pengguna dari header Authorization: Bearer; None bila sesi tidak sah.
-pub async fn session_user(c: &tokio_postgres::Client, auth: &str) -> Option<i64> {
-    let t = auth.strip_prefix("Bearer ")?;
-    if t.is_empty() || t.len() > 200 { return None; }
+/// Hasil cek sesi: id pengguna, atau respons galat siap kirim (401 tanpa sesi, 403 bila akun diblokir).
+pub async fn session_user(c: &tokio_postgres::Client, auth: &str) -> Result<i64, vercel_runtime::Response<vercel_runtime::ResponseBody>> {
+    let un = || json(401, r#"{"error":"unauthorized"}"#.into());
+    let t = match auth.strip_prefix("Bearer ") { Some(t) if !t.is_empty() && t.len() <= 200 => t, _ => return Err(un()) };
     let h = hex::encode(Sha256::digest(t.as_bytes()));
-    let r = c.query_opt("select u.id from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires>$2 and u.status='active'", &[&h, &now_ms()]).await.ok()??;
-    Some(r.get::<_, i64>(0))
+    let r = match c.query_opt("select u.id, u.status from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires>$2", &[&h, &now_ms()]).await {
+        Ok(Some(r)) => r, Ok(None) => return Err(un()), Err(_) => return Err(json(500, r#"{"error":"server"}"#.into())),
+    };
+    let st: String = r.get(1);
+    if st != "active" { return Err(json(403, r#"{"error":"banned"}"#.into())); }
+    Ok(r.get::<_, i64>(0))
 }

@@ -22,6 +22,10 @@ path = "src/lib.rs"
 name = "badges"
 path = "api/badges.rs"
 
+[[bin]]
+name = "stats"
+path = "api/stats.rs"
+
 [profile.release]
 codegen-units = 1
 lto = "fat"
