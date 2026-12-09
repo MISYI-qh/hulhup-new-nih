@@ -24,6 +24,10 @@ Audio (MP3/ID3, M4A/MP4, WAV/RIFF, Ogg/Opus, FLAC, WebM): `c2pa`, `iptc-xmp`, da
 
 Pencocokan memakai kata utuh ("audio" tidak dikira "udio") dan mengabaikan kalimat yang dinegasikan ("not AI generated"). "Dibuat" = generator; "diedit" = penanda `compositeWithTrainedAlgorithmicMedia` atau pernyataan edit AI. Jenis AI-murni menang bila keduanya ada.
 
+## Lapisan ke-2: AI multimodal (sedikit saja)
+
+Bila Deks tidak menemukan bukti metadata, satu panggilan AI multimodal menilai media (`judgeAvatar` untuk foto profil, `judgePost` untuk post foto/video/audio, di latar belakang setelah unggah). Ditandai "dibuat AI" hanya bila AI menjawab `ai=true` dengan `bukti_kuat` dan keyakinan ≥ 0,8 (atau ≥ 0,95 tanpa bukti kuat). Ragu = bukan AI. Satu panggilan per unggahan; gagal/kuota habis = tidak ditandai.
+
 ## Yang sengaja TIDAK dipakai untuk menuduh
 
 Sudah diukur di korpus uji (korpus ada di sandbox pengembangan, skrip di `tools/`):

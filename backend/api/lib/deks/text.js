@@ -5,7 +5,7 @@
 export const IMG_MAKERS = [
   /\bmidjourney\b/, /\bdall[-·.\s]?e\b/, /\bstable[\s-]?diffusion\b/, /\bsdxl\b/, /\bcomfy\s?ui\b/, /\bautomatic1111\b/, /\bnovel\s?ai\b/, /\binvoke\s?ai\b/, /\bfooocus\b/,
   /\bswarm\s?ui\b/, /\bleonardo\.ai\b/, /\bleonardo ai\b/, /\bideogram\b/, /\bflux\.1\b/, /\bnano banana\b/, /\badobe firefly\b/, /\bbing image creator\b/, /\bgpt-image\b/,
-  /\bimagen ?[0-9]\b/, /\bdreamstudio\b/, /\bcivitai\b/, /\bplayground ?ai\b/, /\bkrea\.ai\b/, /\bcraiyon\b/, /\bnightcafe\b/, /\bdraw things\b/, /\bimage playground\b/, /\bgrok imagine\b/, /\bseedream\b/, /\bqwen[- ]image\b/, /\bhidream\b/, /\bfirefly image\b/, /\bcanva (magic|ai)\b/, /\bphotoroom ai\b/, /\bgemini 2\.[0-9] flash image\b/,  /\bmeta ai\b.{0,30}\bimagine/,
+  /\bimagen ?[0-9]\b/, /\bdreamstudio\b/, /\bcivitai\b/, /\bplayground ?ai\b/, /\bkrea\.ai\b/, /\bcraiyon\b/, /\bnightcafe\b/, /\bdraw things\b/, /\bimage playground\b/, /\bgrok imagine\b/, /\bseedream\b/, /\bqwen[- ]image\b/, /\bhidream\b/, /\bfirefly image\b/, /\bcanva (magic|ai)\b/, /\bphotoroom ai\b/, /\bgemini 2\.[0-9] flash image\b/, /\bgemini [0-9](\.[0-9])? (flash|pro) image\b/, /\brecraft\b/, /\bflux[ .-]?(1|2)?[ .-]?(kontext|dev|schnell|pro)\b/, /\bkontext\b.{0,15}\bblack forest/, /\bblack forest labs\b/, /\bhunyuan ?image\b/, /\bz-image\b/, /\bseededit\b/, /\bwhisk\b.{0,15}\bgoogle\b/, /\bimagefx\b/, /\bmagnific\b/, /\bhiggsfield\b/, /\blovart\b/, /\bvheer\b/, /\bmeta imagine\b/, /\bmidjourney v[0-9]/, /\bniji\b/, /\bsora image\b/,  /\bmeta ai\b.{0,30}\bimagine/,
 ];
 /** Alat pembuat suara/musik. */
 export const AUD_MAKERS = [

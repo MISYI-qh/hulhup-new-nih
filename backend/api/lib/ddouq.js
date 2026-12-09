@@ -7,6 +7,7 @@ import { q, one, many } from './db.js';
 import { ApiErr, now } from './util.js';
 import { getAudio } from './blobs.js';
 import * as T from './phtools.js';
+const OFFICIAL_NAMES = ['hulhup', 'ddouq', 'misyi'];
 
 export const PH_USER = 'ddouq';
 export const PH_WINDOW = 24 * 3600 * 1000; // jendela 24 jam, dihitung sejak masukan pertama; jatah dalam 'jam' (disimpan setengah-jam)
@@ -105,13 +106,22 @@ async function judgePost(id) {
   if (!m.parts?.length) return;
   const v = await judge(m.parts.map(toPart), 'judge:' + id);
   console.log('deks-mm', id, JSON.stringify(v));
-  if (v && v.ai && v.strong && v.conf >= 0.9) await q("update audios set ai=true, ai_kind='made', deks=$2 where id=$1", [id, JSON.stringify({ v: 2, t: r.kind || 'audio', ai: true, k: 'made', h: [{ layer: 'multimodal', kind: 'made', why: v.why }], n: ['Deks tidak menemukan bukti metadata; AI multimodal membantu'], r: ['mm'] })]);
+  if (v && v.ai && ((v.strong && v.conf >= 0.8) || v.conf >= 0.95)) await q("update audios set ai=true, ai_kind='made', deks=$2 where id=$1", [id, JSON.stringify({ v: 2, t: r.kind || 'audio', ai: true, k: 'made', h: [{ layer: 'multimodal', kind: 'made', why: v.why }], n: ['Deks tidak menemukan bukti metadata; AI multimodal membantu'], r: ['mm'] })]);
+}
+/** Foto profil: Deks (metadata) tidak menemukan bukti -> AI multimodal ikut menilai, ditandai hanya bila yakin dan ada bukti kuat. */
+export async function judgeAvatar(uid) {
+  const u = await one("select u.id, u.username, u.av_ver, u.av_ai, p.mime, p.data from users u join photos p on p.user_id=u.id and p.kind='avatar' where u.id=$1", [uid]);
+  if (!u || u.av_ai || !(u.av_ver > 0) || !u.data || OFFICIAL_NAMES.includes(u.username)) return;
+  const v = await judge([{ inlineData: { mimeType: u.mime || 'image/jpeg', data: Buffer.from(u.data).toString('base64') } }], 'judge-av:' + uid);
+  console.log('deks-mm avatar', uid, JSON.stringify(v));
+  if (v && v.ai && ((v.strong && v.conf >= 0.8) || v.conf >= 0.95)) await q("update users set av_ai=true, av_ai_kind='made', av_deks=$3 where id=$1 and av_ver=$2 and not av_ai", [uid, u.av_ver, JSON.stringify({ v: 2, t: 'image', ai: true, k: 'made', h: [{ layer: 'multimodal', kind: 'made', why: v.why }], n: ['Deks tidak menemukan bukti metadata; AI multimodal membantu'], r: ['mm'] })]);
 }
 /** Dipanggil di latar belakang tepat setelah post dibuat: audio post dan link media diperiksa, hasilnya disimpan. */
 export async function watchPost(id) {
   const r = await one('select id, media, store, blob_key, n_audio, ai_view from audios where id=$1', [id]);
-  if (!r || !r.ai_view) return;
-  await judgePost(id).catch(() => {});
+  if (!r) return;
+  await judgePost(id).catch(() => {}); // label AI berlaku untuk semua post, tidak bergantung izin lihat Ddouq
+  if (!r.ai_view) return;
   const env = { step() {}, link() {}, sources: [] };
   const targets = [];
   if ((r.store && r.blob_key) || Number(r.n_audio) > 0) targets.push(T.postUrl(id));

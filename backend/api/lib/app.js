@@ -862,6 +862,7 @@ route('POST', /^\/me\/(avatar|cover)$/, async (c, m) => {
     if (dk) await t.query('update users set av_ver=$2, av_ai=$3, av_ai_kind=$4, av_deks=$5 where id=$1', [u.id, now(), dk.ai, dk.kind, brief(dk)]);
     else await t.query(`update users set ${col}=$2 where id=$1`, [u.id, now()]);
   });
+  if (m[1] === 'avatar' && dk && !dk.ai) await PH.later(PH.judgeAvatar(Number(u.id))); // Deks menyerah: AI ikut menilai di latar belakang
   return { ok: true };
 });
 
