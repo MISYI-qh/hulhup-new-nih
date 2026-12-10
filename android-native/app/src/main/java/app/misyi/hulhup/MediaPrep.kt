@@ -46,6 +46,13 @@ class MediaClip(val kind: String, val bytes: ByteArray, val ext: String, val sec
 
 /** Foto: FFmpeg Kit (Kompres.kt), cadangan maks sisi 1280px JPEG ~q72. Video (maks 10 dtk, ~640p H.264 700kbps + AAC 64kbps, target <3MB). */
 object MediaPrep {
+    /** Gambar buram mungil (lebar 20 px, ±500 byte, base64) yang ikut tersimpan di data post agar tampil seketika sebelum foto tajam datang. */
+    fun blur(bmp: Bitmap): String = try {
+        val w = 20; val h = maxOf(1, Math.round(w * bmp.height / bmp.width.toFloat()))
+        val s = Bitmap.createScaledBitmap(bmp, w, h, true); val bo = ByteArrayOutputStream(); s.compress(Bitmap.CompressFormat.JPEG, 50, bo)
+        android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP)
+    } catch (_: Throwable) { "" }
+
     suspend fun image(ctx: Context, uri: Uri): MediaClip? = withContext(Dispatchers.IO) {
         try {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }

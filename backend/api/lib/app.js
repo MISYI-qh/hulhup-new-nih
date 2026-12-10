@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
+const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -146,7 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
+    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -1268,7 +1268,8 @@ route('POST', /^\/posts$/, async (c) => {
       const pid = Number(r.rows[0].id);
       if (src) await t.query('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, pending=false, bgm=true, bgm_src=$6 where id=$1', [pid, src.store, src.key, src.mime, src.secs, Number(b.bgm_src)]);
       if (topic) await t.query('update audios set topic=$2 where id=$1', [pid, topic]);
-      if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2, jeyp_title=$3 where id=$1', [pid, now(), jtitle]);
+      if (mk === 'image' && /^[A-Za-z0-9+/=]{20,1600}$/.test(String(b.blur ?? ''))) await t.query('update audios set blur=$2 where id=$1', [pid, b.blur]);
+    if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2, jeyp_title=$3 where id=$1', [pid, now(), jtitle]);
       if (charge) await PL.recordUse(t, pid, u.id);
       if (expAt) await t.query('update audios set expires_at=$2 where id=$1', [pid, expAt]);
       if (unlockAt) await t.query('update audios set unlock_at=$2, lock_parts=$3, unlock_done=false where id=$1', [pid, unlockAt, lockParts.join(',')]);

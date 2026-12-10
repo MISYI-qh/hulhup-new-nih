@@ -175,7 +175,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     })
 }
 
-@Composable private fun ImageEmbed(url: String, orig: String, quiet: Boolean = false) {
+@Composable private fun ImageEmbed(url: String, orig: String, quiet: Boolean = false, blur: String = "") {
     var bad by remember(url) { mutableStateOf(false) }
     val host = try { Uri.parse(orig.ifEmpty { url }).host ?: "" } catch (_: Exception) { "" }
     if (bad && quiet) return
@@ -183,10 +183,12 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
-    BoxWithConstraints(Modifier.embedPad().visTrack { v -> if (autoplay && v && !started && !failed) { auto = true; muted = true; started = true } }) {
+    BoxWithConstraints(Modifier.embedPad()) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
+                val bb = remember(blur) { if (blur.isEmpty()) null else runCatching { val by = android.util.Base64.decode(blur, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() }.getOrNull() }
+                if (bb != null) androidx.compose.foundation.Image(bb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 ImgR(url, Modifier.fillMaxSize(), onErr = { bad = true }) { ratio = it }
             }
         }
@@ -195,7 +197,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
 
 /** Video dari URL: tidak diunduh sampai diketuk (hemat kuota), lalu diputar di tempat dengan kontrol buatan sendiri. Kotak mengikuti rasio asli video. */
 @Composable fun PostVideo(fileUri: String) = VideoEmbed(fileUri, autoplay = true)
-@Composable fun PostImage(fileUri: String) = ImageEmbed(fileUri, "")
+@Composable fun PostImage(fileUri: String, blur: String = "") = ImageEmbed(fileUri, "", blur = blur)
 
 @Composable private fun VideoEmbed(url: String, poster: String? = null, tall: Boolean = false, orig: String? = null, silent: Boolean = false, autoplay: Boolean = false) {
     var started by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }; var auto by remember { mutableStateOf(false) }
@@ -250,7 +252,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         }
     }
 
-    BoxWithConstraints(Modifier.embedPad()) {
+    BoxWithConstraints(Modifier.embedPad().visTrack { v -> if (autoplay && v && !started && !failed) { auto = true; muted = true; started = true } }) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (poster != null && (player == null || failed)) ImgR(proxied(poster), Modifier.fillMaxSize()) { ratio = it }

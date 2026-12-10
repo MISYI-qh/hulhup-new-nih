@@ -338,7 +338,7 @@ import org.json.JSONObject
                 val rep = c != null || mc != null
                 val b = JSONObject().put("text", t).put("media", JSONArray(media.toList())).put("pprof", pprof).put("rand", JSONArray(audSplit(rand))).put("in_rand", inR).put("in_hups", inH).put("to", JSONArray(picked.keys.toList()))
                 b.put("file", if (rep) "replace" else if (fileRemoved) "remove" else "keep")
-                if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) }
+                if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) else mc.bmp?.let { bm -> MediaPrep.blur(bm).takeIf { it.isNotEmpty() }?.let { b.put("blur", it) } } }
                 if (c != null) b.put("bgm", bgm)
                 if (pd != null) b.put("poll", pd.json())
                 b.put("expires_at", if (exp.custom && exp.at > 0) exp.at else JSONObject.NULL)
@@ -359,7 +359,7 @@ import org.json.JSONObject
             b.put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
             val js = jeypSrc
             if (js != null) { b.put("bgm", true).put("bgm_src", js.id) } else if (c != null) { b.put("bgm", bgm); if (toJeyp && audSplit(rand) == listOf("public")) b.put("in_jeyp", true).put("jeyp_title", jtitle.trim()) }
-            if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) }
+            if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) else mc.bmp?.let { bm -> MediaPrep.blur(bm).takeIf { it.isNotEmpty() }?.let { b.put("blur", it) } } }
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
             if (exp.custom && exp.ms() > 0) { if (exp.at > 0) b.put("expires_at", exp.at) else b.put("expires_in", exp.ms()) }

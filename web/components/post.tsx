@@ -132,7 +132,7 @@ export function MediaView({ a }: { a: A }) {
   useEffect(() => { if (a.gone) return; let u = ''; let live = true; Api.bytes(a.files[0]?.url ?? a.url).then((b) => { if (!live) return; if (b) { u = URL.createObjectURL(b); setSrc(u); } else setErr(true); }).catch(() => live && setErr(true)); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [a.id]);
   if (a.gone) return <div className="embed" style={{ display: 'grid', placeItems: 'center', minHeight: 90, marginRight: 8, padding: 14, textAlign: 'center', color: 'var(--sub)', fontWeight: 600, fontSize: 14 }}>{store.t('video_gone')}</div>;
   if (err) return <div className="embed" style={{ display: 'grid', placeItems: 'center', height: 120, marginRight: 8, color: 'var(--sub)' }}><Icon n="broken_image_outlined" size={28} /></div>;
-  if (!src) return <div className="embed" style={{ marginRight: 8, aspectRatio: '4/3', background: 'var(--soft)' }} />;
+  if (!src) return <div className="embed" style={{ marginRight: 8, aspectRatio: '4/3', overflow: 'hidden', background: a.blur ? `url(data:image/jpeg;base64,${a.blur}) center/cover` : 'var(--soft)', filter: a.blur ? 'blur(6px)' : undefined }} />;
   return <div>{a.kind === 'video' ? <VideoEmbed url={src} /> : <ImageEmbed src={src} orig="" />}
     {a.ai ? <AiTag label={store.t(a.kind === 'video' ? (a.aiKind === 'edited' ? 'ai_video_edit' : 'ai_video') : (a.aiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo'))} /> : null}</div>;
 }

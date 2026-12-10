@@ -1,5 +1,5 @@
 /** Kompres foto/video di perangkat sebelum diunggah (server maks 4 MB). */
-export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> {
+export async function prepImage(f: File): Promise<{ blob: Blob; secs: number; blur?: string }> {
   const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' } as any);
   const k = Math.min(1, 1080 / bmp.width); // lebar maks 1080px, sama dengan aplikasi
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
@@ -10,7 +10,10 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> 
   for (let i = 0; i < 6; i++) { b = await new Promise<Blob | null>((r) => c.toBlob(r, mime, q)); if (b && b.size <= 400 * 1024) break; q -= 0.1; }
   if (b && b.size > 1024 * 1024) throw new Error('too_big');
   if (!b) throw new Error('bad_file');
-  return { blob: b, secs: 1 };
+  // gambar buram mungil (lebar 20px, ±500 byte) yang ikut tersimpan di data post: tampil seketika sebelum foto tajam datang
+  let blur = '';
+  try { const tc = document.createElement('canvas'); tc.width = 20; tc.height = Math.max(1, Math.round(20 * c.height / c.width)); tc.getContext('2d')!.drawImage(c, 0, 0, tc.width, tc.height); blur = tc.toDataURL('image/jpeg', 0.5).split(',')[1] || ''; } catch {}
+  return { blob: b, secs: 1, blur };
 }
 
 /** Video: ambil maks 20 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */

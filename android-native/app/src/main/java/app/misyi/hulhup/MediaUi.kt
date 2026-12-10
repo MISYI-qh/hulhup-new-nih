@@ -86,7 +86,7 @@ import org.json.JSONObject
     val shape = RoundedCornerShape(20.dp)
     val f = file
     Column { when {
-        f != null -> if (a.kind == "image") PostImage(f) else PostVideo(f)
+        f != null -> if (a.kind == "image") PostImage(f, a.blur) else PostVideo(f)
         else -> Box(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().aspectRatio(4f / 3f).clip(shape).background(soft()), contentAlignment = Alignment.Center) {
             if (failed) Icon(Icons.Rounded.BrokenImage, null, Modifier.size(30.dp), tint = sub()) else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = ink(), strokeWidth = 2.dp)
         }
