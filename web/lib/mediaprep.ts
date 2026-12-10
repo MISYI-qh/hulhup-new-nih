@@ -14,8 +14,8 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> 
 }
 
 /** Video: ambil maks 20 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */
-export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 20): Promise<{ blob: Blob; secs: number }> {
-  if (f.size > 15 * 1024 * 1024) throw new Error('video_big_input');
+export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 20): Promise<{ blob: Blob; secs: number; srcSecs?: number }> {
+  if (f.size > 60 * 1024 * 1024) throw new Error('video_big_input');
   const url = URL.createObjectURL(f);
   try {
     const v = document.createElement('video'); v.src = url; v.playsInline = true; v.muted = false; v.preload = 'auto';
@@ -38,7 +38,7 @@ export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSe
     await done; cancelAnimationFrame(raf);
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
     if (blob.size > 4 * 1024 * 1024) throw new Error('too_big');
-    return { blob, secs };
+    return { blob, secs, srcSecs: Math.ceil(v.duration || secs) };
   } finally { URL.revokeObjectURL(url); }
 }
 

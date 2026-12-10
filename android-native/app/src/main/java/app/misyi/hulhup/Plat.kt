@@ -31,7 +31,7 @@ object Plat {
     private var pickL: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
     private var galL: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
 
-    class GoogleCancel : Exception("cancel")
+    class GoogleCancel(m: String = "cancel") : Exception(m)
     private const val WEB_CLIENT_ID = "555376760197-5hp95ao1asjbq2j5pvkc3j9b0iea3agm.apps.googleusercontent.com"
     private var gWait: CompletableDeferred<String?>? = null
     private var gOpened = false
@@ -57,7 +57,7 @@ object Plat {
                     if (cred is androidx.credentials.CustomCredential && cred.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
                         Result.success(com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(cred.data).idToken)
                     else Result.failure(Exception("kredensial tak dikenal: ${cred.type}"))
-                } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { Result.failure(GoogleCancel())
+                } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { Result.failure(GoogleCancel("${e.type}: ${e.message}"))
                 } catch (e: Throwable) { android.util.Log.w("Hulhup", "Google asli gagal", e); Result.failure(e) }
             }.await()
             return r.getOrThrow()

@@ -42,7 +42,7 @@ fun packMeta(meta: ByteArray, stored: ByteArray): ByteArray {
     h.put(0x44).put(0x4b).put(0x53).put(0x31).put(1).putInt(meta.size)
     return h.array() + meta + stored
 }
-class MediaClip(val kind: String, val bytes: ByteArray, val ext: String, val secs: Int, val bmp: Bitmap? = null, val orig: ByteArray? = null)
+class MediaClip(val kind: String, val bytes: ByteArray, val ext: String, val secs: Int, val bmp: Bitmap? = null, val orig: ByteArray? = null, val src: Int = 0)
 
 /** Foto: FFmpeg Kit (Kompres.kt), cadangan maks sisi 1280px JPEG ~q72. Video (maks 10 dtk, ~640p H.264 700kbps + AAC 64kbps, target <3MB). */
 object MediaPrep {
@@ -70,7 +70,7 @@ object MediaPrep {
     /** Null bila gagal; error "too_big" dilempar lewat ApiErr bila hasil tetap terlalu besar. */
     suspend fun video(ctx: Context, uri: Uri, maxSecs: Int = 10): MediaClip? {
         val sz = try { ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L } catch (_: Throwable) { 0L }
-        if (sz > 15L * 1024 * 1024) throw ApiErr("video_big_input")
+        if (sz > 60L * 1024 * 1024) throw ApiErr("video_big_input")
         val capMs = maxSecs.coerceIn(1, 45) * 1000L
         var durMs = 0L; var w = 0; var h = 0
         try {
@@ -107,7 +107,7 @@ object MediaPrep {
                 if (!ok || !out.exists()) null else {
                     val b = out.readBytes()
                     if (b.size > 4_000_000) throw ApiErr("media_big")
-                    MediaClip("video", b, "mp4", Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1))
+                    MediaClip("video", b, "mp4", Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1), null, null, Math.ceil(durMs / 1000.0).toInt())
                 }
             } finally { out.delete() }
         }

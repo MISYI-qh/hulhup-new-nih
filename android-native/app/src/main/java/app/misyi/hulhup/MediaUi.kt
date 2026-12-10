@@ -35,7 +35,7 @@ import org.json.JSONObject
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 HText(s.t(if (mclip.kind == "image") "media_photo" else "media_video"), 15f, FontWeight.ExtraBold)
-                HText((if (mclip.kind == "video") "${mclip.secs} dtk · " else "") + "${mclip.bytes.size / 1024} KB", 12.5f, color = sub())
+                HText((if (mclip.kind == "video") (if (mclip.src > mclip.secs) "${mclip.secs} dtk (dipotong dari ${mclip.src}) · " else "${mclip.secs} dtk · ") else "") + "${mclip.bytes.size / 1024} KB", 12.5f, color = sub())
             }
             IconBtn(Icons.Rounded.Close, color = sub()) { onClear() }
         }

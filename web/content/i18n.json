@@ -2460,7 +2460,11 @@
 "This video was removed automatically"
 ],
 "e_video_big_input": [
-"Video terlalu besar, maksimal 15 MB.",
-"Video is too big, 15 MB at most."
+"Video terlalu besar, maksimal 60 MB.",
+"Video is too big, 60 MB at most."
+],
+"video_cut": [
+"Video berdurasi {n} detik. Hanya 20 detik pertama yang dipakai.",
+"The video is {n} seconds long. Only the first 20 seconds are used."
 ]
 }

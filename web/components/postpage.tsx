@@ -269,8 +269,9 @@ export function ComposeScreen() {
       const url = URL.createObjectURL(r.blob);
       // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
       const blob = kind === 'image' ? new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]) : new Blob([packMeta(await mp4Meta(f), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
-      setPm({ kind, blob, secs: r.secs, url }); setMediaOpen(false); }
-    catch (e: any) { toast(e?.message === 'too_big' ? s.t('mp_big') : e?.message === 'video_big_input' ? s.t('e_video_big_input') : s.t('mp_fail'), { bad: true }); }
+      setPm({ kind, blob, secs: r.secs, url }); setMediaOpen(false);
+      if (kind === 'video' && (r as any).srcSecs > 20) toast(s.t('video_cut').replace('{n}', String((r as any).srcSecs)), { bad: true }); }
+    catch (e: any) { setMediaOpen(false); toast(e?.message === 'too_big' ? s.t('mp_big') : e?.message === 'video_big_input' ? s.t('e_video_big_input') : s.t('mp_fail'), { bad: true }); }
     setPrep(false);
   };
   const lockParts = [text.trim() || cq ? 'text' : '', clip ? 'audio' : '', pm || media.length ? 'media' : '', poll ? 'poll' : ''].filter(Boolean);
@@ -322,7 +323,7 @@ export function ComposeScreen() {
       <b style={{ fontSize: 13.5 }}>{mmss(clip.secs)}</b><IconBtn n="refresh_rounded" color="var(--sub)" onClick={add} /><IconBtn n="close_rounded" color="var(--sub)" onClick={() => { au.current?.pause(); setClip(null); setPlaying(false); setBgm(false); }} /></div>
       <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('bgm_label')}<small>{s.t('bgm_note')}</small></div><Toggle v={bgm} on={setBgm} /></div></div> : null}
     {pm ? <div style={{ position: 'relative', borderRadius: 22, overflow: 'hidden', background: 'var(--soft)', marginTop: 12 }}>
-      {pm.kind === 'image' ? <img src={pm.url} alt="" style={{ width: '100%', display: 'block', maxHeight: 380, objectFit: 'cover' }} /> : <video src={pm.url} muted loop autoPlay playsInline style={{ width: '100%', display: 'block', maxHeight: 380 }} />}
+      {pm.kind === 'image' ? <img src={pm.url} alt="" style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: 'rgba(0,0,0,.06)' }} /> : <video src={pm.url} muted loop autoPlay playsInline style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: '#000' }} />}
       <button className="tap" aria-label="Hapus" onClick={() => { URL.revokeObjectURL(pm.url); setPm(null); }} style={{ position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={19} /></button></div> : null}
     {mediaOpen && !pm && !clip ? <div className="cp-att">
       <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>{photoNone ? s.t('mp_photo_none') : slot?.photo ? s.t('mp_photo_left').replace('{n}', `${slot.photo.left}`) : s.t('mp_note')}{videoTaken ? ' ' + s.t('mp_taken').replace('{u}', slot!.holder ? `@${slot!.holder}` : '').replace('{d}', new Date(slot!.reset_at).toLocaleDateString()) : ''}</div>
