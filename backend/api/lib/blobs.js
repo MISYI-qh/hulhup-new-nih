@@ -2,6 +2,7 @@
 // Tanpa konfigurasi (tes lokal) memakai memori.
 import { randomBytes } from 'node:crypto';
 import { kunci, buka, terkunci } from './filter.js';
+import { one } from './db.js';
 
 /** Kunci utama (96 byte, base64) dari env HULHUP_KUNCI. Belum diisi = berkas baru disimpan biasa. */
 function seed() {
@@ -72,8 +73,12 @@ export async function getAudio(store, key) {
   return opened(mem.get(`${store}:${key}`) ?? null, key);
 }
 
+/** Berkas yang masih dipakai post lain (backsound dari Jeyp dipakai bersama, bukan disalin) tidak boleh dihapus. */
+async function dipakai(store, key) { try { return !!(await one('select 1 x from audios where store=$1 and blob_key=$2 limit 1', [store, key])); } catch { return false; } }
+
 export async function delAudio(store, key) {
   try {
+    if (await dipakai(store, key)) return;
     if (store === 'mongo' && process.env.MONGODB_URI) await (await coll()).deleteOne({ _id: key });
     else if (store === 'supabase' && process.env.SUPABASE_URL) await sb('DELETE', key);
     else mem.delete(`${store}:${key}`);

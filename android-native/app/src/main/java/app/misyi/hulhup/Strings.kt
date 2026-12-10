@@ -557,6 +557,7 @@ object Strings {
         "google_cancel_link" to listOf("Menghubungkan Google dibatalkan atau tab ditutup sebelum selesai. Coba lagi.", "Linking Google was cancelled or the tab was closed. Try again."),
         "topic" to listOf("Topik", "Topic"),
         "topic_ph" to listOf("Tambah topik (maks 200 karakter)", "Add a topic (max 200 characters)"),
+        "jeyp_search" to listOf("Cari nama atau waktu (mis. 10/12 atau kemarin)", "Search name or time (e.g. 10/12 or yesterday)"),
         "no_hups" to listOf("Belum ada Hups di sini", "No Hups here yet"),
         "empty_saved" to listOf("Belum ada yang disimpan", "Nothing saved yet"),
         "empty_cmt" to listOf("Belum ada komentar. Jadilah yang pertama.", "No comments yet. Be the first."),

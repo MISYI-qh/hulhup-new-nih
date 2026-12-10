@@ -2498,5 +2498,6 @@
 "jeyp_pick": ["Pilih dari Jeyp", "Pick from Jeyp"],
 "jeyp_src": ["Backsound dari Jeyp", "Backsound from Jeyp"],
 "topic": ["Topik", "Topic"],
-"topic_ph": ["Tambah topik (maks 200 karakter)", "Add a topic (max 200 characters)"]
+"topic_ph": ["Tambah topik (maks 200 karakter)", "Add a topic (max 200 characters)"],
+"jeyp_search": ["Cari nama atau waktu (mis. 10/12 atau kemarin)", "Search name or time (e.g. 10/12 or yesterday)"]
 }

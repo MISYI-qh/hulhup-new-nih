@@ -1234,16 +1234,13 @@ route('POST', /^\/posts$/, async (c) => {
     if (!to.length) throw new ApiErr('need_accounts');
   }
   const { body, key } = await putText(text, perluKunci(rnd, unlockAt));
-  // Backsound dari Jeyp: berkas sumber disalin (bukan dibagi), jadi tetap ada walau sumbernya dihapus.
+  // Backsound dari Jeyp: memakai berkas yang sama (tanpa salinan); berkas baru dihapus hanya bila tak ada yang memakainya lagi.
   let src = null;
   if (b.bgm_src !== undefined) {
     if (n !== 1 || mk) throw new ApiErr('bad_request');
-    const o = await one(`select id, store, blob_key, mime, secs from audios where id=$1 and in_jeyp and not pending and rand='public' and n_audio>0 and store is not null`, [b.bgm_src]);
+    const o = await one(`select store, blob_key, mime, secs from audios where id=$1 and in_jeyp and not pending and rand='public' and n_audio>0 and store is not null and blob_key is not null`, [b.bgm_src]);
     if (!o) throw new ApiErr('not_found', 404);
-    const buf = await getAudio(o.store, o.blob_key);
-    if (!buf) throw new ApiErr('not_found', 404);
-    const st = storeFor(o.secs);
-    src = { store: st, key: await putAudio(st, buf, o.mime, perluKunci(rnd, unlockAt)), mime: o.mime, secs: o.secs };
+    src = { store: o.store, key: o.blob_key, mime: o.mime, secs: o.secs };
   }
   const topic = String(b.topic ?? '').replace(/\s+/g, ' ').trim();
   if ([...topic].length > 200) throw new ApiErr('too_long', 413);
@@ -1267,7 +1264,7 @@ route('POST', /^\/posts$/, async (c) => {
       }
       return pid;
     });
-  } catch (e) { if (key) await delAudio('mongo', key); if (src) await delAudio(src.store, src.key); throw e; }
+  } catch (e) { if (key) await delAudio('mongo', key); throw e; }
   if (n === 0 && !unlockAt) await mentionNotify(id, u.id);
   if (mk && !charge) {
     const got = await one('update media_slot set started=$1, owner=$2, post=$3 where id=1 and (started=0 or $1 - started >= $4) returning id', [now(), u.id, id, MEDIA_WINDOW]);
@@ -1383,10 +1380,35 @@ route('POST', /^\/audios\/(\d+)\/jeyp$/, async (c, m) => {
   return { ok: true, in_jeyp: on };
 });
 
+const BLN = { jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5, jul: 6, agu: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11 };
+/** Waktu dalam kata-kata → rentang ms (WIB). Mengerti 2026-12-10, 10/12/2026, 10/12, 2026-12, 12/2026, "10 des 2026", "des 2026", "hari ini", "kemarin". */
+export function parseWhen(s0, now = Date.now()) {
+  const s = String(s0).trim().toLowerCase(), W = 7 * 3600e3, wib = new Date(now + W), Y = wib.getUTCFullYear();
+  const day = (y, m, d) => { const f = Date.UTC(y, m, d) - W, g = new Date(Date.UTC(y, m, d)); return g.getUTCMonth() === m && g.getUTCDate() === d ? { from: f, to: f + 864e5 } : null; };
+  const mon = (y, m) => (m >= 0 && m <= 11 ? { from: Date.UTC(y, m, 1) - W, to: Date.UTC(y, m + 1, 1) - W } : null);
+  let r;
+  if (s === 'hari ini' || s === 'today') return day(Y, wib.getUTCMonth(), wib.getUTCDate());
+  if (s === 'kemarin' || s === 'yesterday') { const y = new Date(now + W - 864e5); return day(y.getUTCFullYear(), y.getUTCMonth(), y.getUTCDate()); }
+  if ((r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s))) return day(+r[1], +r[2] - 1, +r[3]);
+  if ((r = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s))) return day(+r[3], +r[2] - 1, +r[1]);
+  if ((r = /^(\d{1,2})[/-](\d{1,2})$/.exec(s))) return day(Y, +r[2] - 1, +r[1]);
+  if ((r = /^(\d{4})-(\d{1,2})$/.exec(s))) return mon(+r[1], +r[2] - 1);
+  if ((r = /^(\d{1,2})[/-](\d{4})$/.exec(s))) return mon(+r[2], +r[1] - 1);
+  if ((r = /^(?:(\d{1,2})\s+)?([a-z]{3,9})\s*(\d{4})?$/.exec(s)) && BLN[r[2].slice(0, 3)] !== undefined) return r[1] ? day(+(r[3] || Y), BLN[r[2].slice(0, 3)], +r[1]) : mon(+(r[3] || Y), BLN[r[2].slice(0, 3)]);
+  return null;
+}
+
 route('GET', /^\/jeyp$/, async (c) => {
   const vid = c.me ? Number(c.me.id) : 0;
   const off = Math.max(0, parseInt(c.query.off, 10) || 0);
-  const rows = await many(`${AUD_SQL} where a.in_jeyp and not a.pending and a.rand='public' and a.n_audio>0 and a.file_gone is not true and u.status='active' order by a.jeyp_at desc, a.id desc offset ${off} limit 21`, [vid]);
+  const qs = String(c.query.q || '').trim().slice(0, 60), ps = [vid]; let ex = '';
+  if (qs) {
+    const w = parseWhen(qs); ps.push(`%${qs.replace(/^@/, '').toLowerCase().replace(/[\\%_]/g, '\\$&')}%`);
+    const cond = ['lower(u.username) like $2', 'lower(u.name) like $2', 'lower(a.descr) like $2'];
+    if (w) { ps.push(w.from, w.to); cond.push('(a.jeyp_at >= $3 and a.jeyp_at < $4)'); }
+    ex = ` and (${cond.join(' or ')})`;
+  }
+  const rows = await many(`${AUD_SQL} where a.in_jeyp and not a.pending and a.rand='public' and a.n_audio>0 and a.file_gone is not true and u.status='active'${ex} order by a.jeyp_at desc, a.id desc offset ${off} limit 21`, ps);
   const items = await addTo(rows.slice(0, 20).map(av), c.me);
   return { items, next: rows.length > 20 ? off + 20 : 0 };
 });

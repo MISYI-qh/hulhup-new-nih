@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { A, Api, store, useStore } from '@/lib/store';
-import { HIcon } from './Icon';
+import { HIcon, Icon } from './Icon';
 import { Avatar } from './rich';
 import { FileBar } from './post';
 import { sheet } from './ui';
@@ -27,16 +27,17 @@ function Row({ a, onPick }: { a: A; onPick?: (a: A) => void }) {
 /** Jeyp: galeri audio. Audio yang pemiliknya izinkan muncul di sini dan boleh dipakai siapa pun sebagai backsound. */
 export function JeypFeed({ onPick }: { onPick?: (a: A) => void }) {
   const s = useStore();
-  const [items, setItems] = useState<A[]>([]); const [loading, setLoading] = useState(true); const [failed, setFailed] = useState(false);
-  const next = useRef(0); const more = useRef(false);
+  const [q, setQ] = useState(''); const [items, setItems] = useState<A[]>([]); const [loading, setLoading] = useState(true); const [failed, setFailed] = useState(false);
+  const qRef = useRef(''); const next = useRef(0); const more = useRef(false);
   const load = useCallback(async (off: number) => {
     try {
-      const j = await Api.req('GET', `/jeyp?off=${off}`); const got = (Array.isArray(j.items) ? j.items : []).map((e: unknown) => new A(e));
+      const j = await Api.req('GET', `/jeyp?off=${off}${qRef.current.trim() ? `&q=${encodeURIComponent(qRef.current.trim())}` : ''}`); const got = (Array.isArray(j.items) ? j.items : []).map((e: unknown) => new A(e));
       setItems((cur) => off === 0 ? got : [...cur, ...got.filter((n: A) => !cur.some((o) => o.id === n.id))]); next.current = Number(j.next) || 0; setFailed(false);
     } catch { if (off === 0) setFailed(true); }
     setLoading(false); more.current = false;
   }, []);
-  useEffect(() => { load(0); return () => { store.stop(); }; }, [load]);
+  useEffect(() => { qRef.current = q; const t = setTimeout(() => load(0), q ? 350 : 0); return () => clearTimeout(t); }, [q, load]);
+  useEffect(() => () => { store.stop(); }, []);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = end.current; if (!el) return;
@@ -48,6 +49,7 @@ export function JeypFeed({ onPick }: { onPick?: (a: A) => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 800, fontSize: 26, letterSpacing: -.6 }}><HIcon k="jeyp" size={26} />{s.t('jeyp')}</div>
       <div style={{ color: 'var(--sub)', fontSize: 13.5, marginTop: 4, lineHeight: 1.4 }}>{s.t('jeyp_sub')}</div>
     </div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--soft)', borderRadius: 24, padding: '11px 14px' }}><Icon n="search_rounded" size={19} color="var(--sub)" /><input value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} placeholder={s.t('jeyp_search')} style={{ flex: 1, minWidth: 0, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit' }} />{q ? <button className="tap" aria-label="Hapus" onClick={() => setQ('')} style={{ display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={18} color="var(--sub)" /></button> : null}</div>
     {!loading && !items.length ? <div style={{ textAlign: 'center', color: 'var(--sub)', padding: '50px 0' }}>{s.t(failed ? 'e_server' : 'jeyp_empty')}</div> : null}
     {items.map((a) => <Row key={a.id} a={a} onPick={onPick} />)}
     <div ref={end} style={{ height: 1 }} />
