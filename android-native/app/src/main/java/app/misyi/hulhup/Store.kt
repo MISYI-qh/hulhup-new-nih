@@ -470,9 +470,14 @@ object Store {
     fun delSearch(q: String) { searches.remove(q); saveSearches(); poke() }
     fun clearSearches() { searches = mutableListOf(); try { sp.edit().remove("search_hist").apply() } catch (_: Exception) {}; poke() }
 
+    private val likeLock = HashMap<Int, Long>()
+    /** Sorot optimis: angka dan tombol berubah seketika, dikunci 500 ms; bila server gagal, kembali ke semula. */
     suspend fun like(a: A) {
-        val j = Api.req("POST", "/audios/${a.id}/like")
-        a.liked = j.bool("liked"); a.likes = j.int("likes"); poke()
+        val now = System.currentTimeMillis(); if (now - (likeLock[a.id] ?: 0L) < 500) return; likeLock[a.id] = now
+        val l0 = a.liked; val n0 = a.likes
+        a.liked = !l0; a.likes = (n0 + if (l0) -1 else 1).coerceAtLeast(0); poke()
+        try { val j = Api.req("POST", "/audios/${a.id}/like"); a.liked = j.bool("liked"); a.likes = j.int("likes"); poke() }
+        catch (e: Exception) { a.liked = l0; a.likes = n0; poke(); toast(t("like_fail"), true) }
     }
 
     val kApkUrl: String get() {

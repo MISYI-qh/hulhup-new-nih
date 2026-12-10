@@ -541,6 +541,8 @@ object Strings {
         "share" to listOf("Bagikan", "Share"),
         "saved_post" to listOf("Disimpan", "Saved"),
         "unsaved_post" to listOf("Dihapus dari simpanan", "Removed from saved"),
+        "new_hups" to listOf("Ada {n} Hups baru · Ketuk untuk lihat", "{n} new Hups · Tap to view"),
+        "like_fail" to listOf("Gagal menyorot", "Couldn't spotlight"),
         "no_hups" to listOf("Belum ada Hups di sini", "No Hups here yet"),
         "empty_saved" to listOf("Belum ada yang disimpan", "Nothing saved yet"),
         "empty_cmt" to listOf("Belum ada komentar. Jadilah yang pertama.", "No comments yet. Be the first."),

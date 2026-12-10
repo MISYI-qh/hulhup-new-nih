@@ -183,7 +183,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().embedPad()) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
@@ -250,7 +250,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().embedPad()) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (poster != null && (player == null || failed)) ImgR(proxied(poster), Modifier.fillMaxSize()) { ratio = it }

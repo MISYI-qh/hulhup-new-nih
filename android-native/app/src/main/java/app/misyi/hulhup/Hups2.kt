@@ -230,6 +230,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     var refreshing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    var newN by remember { mutableIntStateOf(0) }
     val fed = cached != null
     val owner = remember { Any() }
     val ictx = androidx.compose.ui.platform.LocalContext.current
@@ -268,6 +269,8 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
                 var chg = false
                 for (f in fresh) for (o in items) if (o.id == f.id && (o.likes != f.likes || o.comments != f.comments || o.liked != f.liked || o.saved != f.saved)) { o.likes = f.likes; o.comments = f.comments; o.liked = f.liked; o.saved = f.saved; o.poll = f.poll; chg = true }
                 if (chg) s.poke()
+                val top = items.maxOfOrNull { it.created } ?: 0L
+                newN = fresh.count { f -> items.none { it.id == f.id } && f.created > top }
             } catch (_: Exception) {}
             busy = false
         }
@@ -310,6 +313,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
                     if (i < 4 && !fed) In(i) { PostCard(a, scope = owner, onDeleted = del) } else PostCard(a, scope = owner, onDeleted = del)
                 }
             }
+            if (newN > 0) Box(Modifier.align(Alignment.TopCenter).padding(top = 8.dp).background(ink(), RoundedCornerShape(50)).clickable { newN = 0; sc.launch { load(); ls.scrollToItem(0) } }.padding(16.dp, 10.dp)) { HText(s.t("new_hups").replace("{n}", newN.toString()), 14f, FontWeight.Bold, color = cardC()) }
             PinPill(pins.size) { sc.launch { sheet<Unit>(full = true) { done -> PinSheet(pins.toList(), owner) } } }
         }
     }
