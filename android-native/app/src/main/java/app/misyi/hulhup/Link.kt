@@ -183,7 +183,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
-    BoxWithConstraints(Modifier.fillMaxWidth().embedPad()) {
+    BoxWithConstraints(Modifier.embedPad()) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
@@ -250,7 +250,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().embedPad()) {
+    BoxWithConstraints(Modifier.embedPad()) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (poster != null && (player == null || failed)) ImgR(proxied(poster), Modifier.fillMaxSize()) { ratio = it }
@@ -308,8 +308,8 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (order.size == 1) LinkEmbed(order[0]) else {
             val w = maxWidth * .82f
-            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(order, key = { it }) { u -> Box(Modifier.width(w)) { LinkEmbed(u) } }
+            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                items(order, key = { it }) { u -> Box(Modifier.widthIn(max = w)) { androidx.compose.runtime.CompositionLocalProvider(LocalStrip provides true) { LinkEmbed(u) } } }
             }
         }
     }
@@ -590,4 +590,6 @@ object FrameCache {
 
 /** Di dalam kartu kutipan, media tidak diberi ruang kanan tambahan (itu yang membuatnya keluar dari bingkai). */
 val LocalQuoted = androidx.compose.runtime.compositionLocalOf { false }
-@Composable fun Modifier.embedPad(): Modifier = this.padding(top = 6.dp, end = if (LocalQuoted.current) 10.dp else 8.dp)
+@Composable fun Modifier.embedPad(): Modifier = this.padding(top = 6.dp, end = if (LocalStrip.current) 0.dp else if (LocalQuoted.current) 10.dp else 8.dp)
+
+val LocalStrip = androidx.compose.runtime.compositionLocalOf { false }

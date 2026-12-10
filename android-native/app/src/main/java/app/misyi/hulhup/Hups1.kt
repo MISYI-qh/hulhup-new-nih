@@ -277,11 +277,11 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
     if (Store.me == null) return
     val s = Store; val sc = rememberCoroutineScope(); s.rev
     val live = s.bgmKey == a.id && !s.bgmMuted
-    Row(Modifier.padding(top = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(14.dp, 8.dp, 6.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.MusicNote, null, Modifier.size(18.dp), tint = if (live) acc() else sub()); Spacer(Modifier.width(8.dp))
-        HText(s.t("bgm_tag"), 13.5f, FontWeight.Bold, if (live) ink() else sub(), Modifier.weight(1f))
+    Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.MusicNote, null, Modifier.size(18.dp), tint = if (live) acc() else sub()); Spacer(Modifier.width(6.dp))
+        HText(s.t("bgm_tag"), 14f, if (live) FontWeight.Bold else FontWeight.Medium, if (live) ink() else sub(), Modifier.weight(1f), maxLines = 1)
         Tap(onTap = { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey != a.id && !s.bgmMuted && a.files.isNotEmpty()) sc.launch { s.playBgm(a.id, bgmUrl(a)) } }) {
-            Icon(if (s.bgmMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(8.dp).size(20.dp), tint = if (s.bgmMuted) sub() else ink())
+            Icon(if (s.bgmMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(6.dp).size(20.dp), tint = if (s.bgmMuted) sub() else ink())
         }
     }
 }
