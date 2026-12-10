@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import kotlinx.coroutines.launch
@@ -33,7 +34,7 @@ suspend fun loadJeyp(by: String?, q: String, off: Int): Pair<List<JeypItem>, Int
 }
 
 /** Buka halaman buat dengan audio Jeyp ini sebagai backsound. */
-fun useJeyp(it: JeypItem) { Store.pendingJeyp = it; Nav.go("new") }
+fun useJeyp(it: JeypItem) { Store.pendingJeyp = it; Nav.go(Screen("/new") { ComposePage() }) }
 
 /** Jeyp: galeri audio. Setiap audio yang pemiliknya izinkan muncul di sini dan boleh dipakai siapa pun sebagai backsound. */
 @Composable fun JeypFeed(onPick: ((JeypItem) -> Unit)? = null) {
