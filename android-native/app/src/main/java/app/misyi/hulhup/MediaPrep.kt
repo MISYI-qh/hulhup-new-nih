@@ -68,7 +68,9 @@ object MediaPrep {
     }
 
     /** Null bila gagal; error "too_big" dilempar lewat ApiErr bila hasil tetap terlalu besar. */
-    suspend fun video(ctx: Context, uri: Uri, maxSecs: Int = 10): MediaClip? {
+    /** Durasi video (ms), 0 bila tidak terbaca. */
+    fun duration(ctx: Context, uri: Uri): Long = try { val r = MediaMetadataRetriever(); r.setDataSource(ctx, uri); val d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L; r.release(); d } catch (_: Throwable) { 0L }
+    suspend fun video(ctx: Context, uri: Uri, maxSecs: Int = 10, startMs: Long = 0L): MediaClip? {
         val sz = try { ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: 0L } catch (_: Throwable) { 0L }
         if (sz > 60L * 1024 * 1024) throw ApiErr("video_big_input")
         val capMs = maxSecs.coerceIn(1, 45) * 1000L
@@ -83,11 +85,12 @@ object MediaPrep {
             r.release()
         } catch (_: Throwable) { return null }
         if (durMs <= 0) return null
+        val srcMs = durMs; val st = startMs.coerceIn(0L, (srcMs - 1000L).coerceAtLeast(0L)); durMs = (srcMs - st).coerceAtLeast(1000L)
         val out = File(ctx.cacheDir, "up_${System.nanoTime()}.mp4")
         val done = CompletableDeferred<Boolean>()
         withContext(Dispatchers.Main) {
             try {
-                val mi = MediaItem.Builder().setUri(uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(capMs).build()).build()
+                val mi = MediaItem.Builder().setUri(uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(st).setEndPositionMs(st + minOf(capMs, durMs)).build()).build()
                 val tall = h >= w
                 val edited = EditedMediaItem.Builder(mi).setEffects(Effects(emptyList(), listOf(Presentation.createForHeight(if (tall) 640 else 360)))).build()
                 val enc = DefaultEncoderFactory.Builder(ctx)
@@ -107,7 +110,7 @@ object MediaPrep {
                 if (!ok || !out.exists()) null else {
                     val b = out.readBytes()
                     if (b.size > 4_000_000) throw ApiErr("media_big")
-                    MediaClip("video", b, "mp4", Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1), null, null, Math.ceil(durMs / 1000.0).toInt())
+                    MediaClip("video", b, "mp4", Math.min(maxSecs, Math.ceil(durMs / 1000.0).toInt()).coerceAtLeast(1), null, null, Math.ceil(srcMs / 1000.0).toInt())
                 }
             } finally { out.delete() }
         }

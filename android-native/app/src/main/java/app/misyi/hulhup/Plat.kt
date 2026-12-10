@@ -31,6 +31,7 @@ object Plat {
     private var pickL: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
     private var galL: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
 
+    @Volatile private var nativeGagal = false // setelah jalur asli gagal sekali, ketukan berikutnya lewat tab browser
     class GoogleCancel(m: String = "cancel") : Exception(m)
     private const val WEB_CLIENT_ID = "555376760197-5hp95ao1asjbq2j5pvkc3j9b0iea3agm.apps.googleusercontent.com"
     private var gWait: CompletableDeferred<String?>? = null
@@ -47,7 +48,7 @@ object Plat {
         val a = act ?: throw Exception("google")
         // Jalur asli (Credential Manager + Google Play services). Dijalankan di MainScope supaya tidak ikut batal bila layar dibuat ulang saat jendela pilih akun menutup.
         // Hasil/galat ditampilkan apa adanya (tanpa diam), supaya penyebabnya kelihatan.
-        run {
+        if (!nativeGagal) run {
             val r = kotlinx.coroutines.MainScope().async {
                 try {
                     val cm = androidx.credentials.CredentialManager.create(a.applicationContext)
@@ -57,8 +58,8 @@ object Plat {
                     if (cred is androidx.credentials.CustomCredential && cred.type == com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
                         Result.success(com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.createFrom(cred.data).idToken)
                     else Result.failure(Exception("kredensial tak dikenal: ${cred.type}"))
-                } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { Result.failure(GoogleCancel("${e.type}: ${e.message}"))
-                } catch (e: Throwable) { android.util.Log.w("Hulhup", "Google asli gagal", e); Result.failure(e) }
+                } catch (e: androidx.credentials.exceptions.GetCredentialCancellationException) { nativeGagal = true; Result.failure(GoogleCancel("${e.type}: ${e.message}. Ketuk Google sekali lagi: lewat browser."))
+                } catch (e: Throwable) { android.util.Log.w("Hulhup", "Google asli gagal", e); nativeGagal = true; Result.failure(e) }
             }.await()
             return r.getOrThrow()
         }

@@ -14,13 +14,14 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number }> 
 }
 
 /** Video: ambil maks 20 detik, skala ke tinggi ~640, rekam ulang ~700 kbps. */
-export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 20): Promise<{ blob: Blob; secs: number; srcSecs?: number }> {
+export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSecs = 20, start = 0): Promise<{ blob: Blob; secs: number; srcSecs?: number }> {
   if (f.size > 60 * 1024 * 1024) throw new Error('video_big_input');
   const url = URL.createObjectURL(f);
   try {
     const v = document.createElement('video'); v.src = url; v.playsInline = true; v.muted = false; v.preload = 'auto';
     await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error('bad_file')); });
-    const secs = Math.min(maxSecs, Math.max(1, Math.ceil(v.duration || maxSecs)));
+    const srcLen = Math.ceil(v.duration || maxSecs); const st = Math.max(0, Math.min(start, Math.max(0, (v.duration || 0) - 1)));
+    const secs = Math.min(maxSecs, Math.max(1, Math.ceil((v.duration || maxSecs) - st)));
     const k = Math.min(1, 640 / Math.max(1, Math.min(v.videoWidth, v.videoHeight)));
     const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k / 2) * 2; c.height = Math.round(v.videoHeight * k / 2) * 2;
     const g = c.getContext('2d')!;
@@ -33,12 +34,13 @@ export async function prepVideo(f: File, onProgress?: (p: number) => void, maxSe
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise<void>((r) => { rec.onstop = () => r(); });
     let raf = 0;
-    const draw = () => { g.drawImage(v, 0, 0, c.width, c.height); onProgress?.(Math.min(1, v.currentTime / secs)); if (v.currentTime >= secs || v.ended) { v.pause(); rec.stop(); } else raf = requestAnimationFrame(draw); };
+    const draw = () => { g.drawImage(v, 0, 0, c.width, c.height); onProgress?.(Math.min(1, (v.currentTime - st) / secs)); if (v.currentTime >= st + secs || v.ended) { v.pause(); rec.stop(); } else raf = requestAnimationFrame(draw); };
+    if (st > 0) { await new Promise<void>((ok) => { v.onseeked = () => ok(); v.currentTime = st; }); }
     rec.start(500); await v.play(); raf = requestAnimationFrame(draw);
     await done; cancelAnimationFrame(raf);
     const blob = new Blob(chunks, { type: mime.split(';')[0] });
     if (blob.size > 4 * 1024 * 1024) throw new Error('too_big');
-    return { blob, secs, srcSecs: Math.ceil(v.duration || secs) };
+    return { blob, secs, srcSecs: srcLen };
   } finally { URL.revokeObjectURL(url); }
 }
 

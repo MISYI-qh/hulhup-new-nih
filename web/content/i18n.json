@@ -2466,5 +2466,17 @@
 "video_cut": [
 "Video berdurasi {n} detik. Hanya 20 detik pertama yang dipakai.",
 "The video is {n} seconds long. Only the first 20 seconds are used."
+],
+"trim_title": [
+"Pilih 20 detik",
+"Pick 20 seconds"
+],
+"trim_note": [
+"Video berdurasi {n} detik. Geser untuk memilih bagian 20 detik yang dipakai.",
+"The video is {n} seconds long. Slide to pick the 20 seconds to use."
+],
+"trim_use": [
+"Pakai bagian ini",
+"Use this part"
 ]
 }

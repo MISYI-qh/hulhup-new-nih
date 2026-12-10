@@ -217,6 +217,15 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
 }
 
 // ---------- pilih akun ----------
+function TrimPick({ dur, close }: { dur: number; close: (v: number | null) => void }) {
+  const s = useStore(); const max = Math.max(0, Math.floor(dur - 20)); const [a, setA] = useState(0);
+  const t = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
+  return <div><div className="sh-t" style={{ marginBottom: 6 }}>{s.t('trim_title')}</div>
+    <div style={{ color: 'var(--sub)', fontSize: 14, marginBottom: 14 }}>{s.t('trim_note').replace('{n}', String(Math.round(dur)))}</div>
+    <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>{t(a)} – {t(a + 20)}</div>
+    <input type="range" min={0} max={max} step={1} value={a} onChange={(e) => setA(+e.target.value)} style={{ width: '100%' }} />
+    <div style={{ display: 'flex', gap: 10, marginTop: 16 }}><PBtn ghost onClick={() => close(null)}>{s.t('cancel')}</PBtn><PBtn onClick={() => close(a)}>{s.t('trim_use')}</PBtn></div></div>;
+}
 function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: Record<string, any>) => void }) {
   const s = useStore(); const [sel, setSel] = useState<Record<string, any>>({ ...init }); const [q, setQ] = useState(''); const [found, setFound] = useState<any[]>([]); const seq = useRef(0);
   const search = async (v: string) => { setQ(v); const id = ++seq.current; if (!v.trim()) { setFound([]); return; } try { const j = await Api.req('GET', `/search?q=${encodeURIComponent(v.trim())}`); if (id === seq.current) setFound(arr(j.users).filter((u) => u.username !== s.me?.username)); } catch {} };
@@ -264,13 +273,19 @@ export function ComposeScreen() {
   };
   useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); }, []);
   const pickMedia = async (kind: 'image' | 'video', f?: File | null) => {
-    if (!f) return; setPrep(true);
-    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f, undefined, 20); if (pm) URL.revokeObjectURL(pm.url);
+    if (!f) return;
+    let start = 0;
+    if (kind === 'video') {
+      const d = await new Promise<number>((ok) => { const v = document.createElement('video'), u = URL.createObjectURL(f); v.preload = 'metadata'; v.onloadedmetadata = () => { ok(v.duration || 0); URL.revokeObjectURL(u); }; v.onerror = () => { ok(0); URL.revokeObjectURL(u); }; v.src = u; });
+      if (d > 20.5) { setMediaOpen(false); const st = await sheet<number | null>((close) => <TrimPick dur={d} close={close as any} />); if (st == null) return; start = st; }
+    }
+    setPrep(true);
+    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f, undefined, 20, start); if (pm) URL.revokeObjectURL(pm.url);
       const url = URL.createObjectURL(r.blob);
       // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
       const blob = kind === 'image' ? new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]) : new Blob([packMeta(await mp4Meta(f), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
       setPm({ kind, blob, secs: r.secs, url }); setMediaOpen(false);
-      if (kind === 'video' && (r as any).srcSecs > 20) toast(s.t('video_cut').replace('{n}', String((r as any).srcSecs)), { bad: true }); }
+      if (kind === 'video' && start === 0 && (r as any).srcSecs > 20) toast(s.t('video_cut').replace('{n}', String((r as any).srcSecs)), { bad: true }); }
     catch (e: any) { setMediaOpen(false); toast(e?.message === 'too_big' ? s.t('mp_big') : e?.message === 'video_big_input' ? s.t('e_video_big_input') : s.t('mp_fail'), { bad: true }); }
     setPrep(false);
   };
