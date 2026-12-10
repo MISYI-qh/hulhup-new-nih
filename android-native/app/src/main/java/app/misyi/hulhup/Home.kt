@@ -115,7 +115,7 @@ val kBuild get() = BuildConfig.BUILD
                             Spacer(Modifier.height(16.dp))
                             filterChip(false)
                         }
-                    } else Column(Modifier.fillMaxSize()) {
+                    } else if (m == 2) JeypFeed() else Column(Modifier.fillMaxSize()) {
                         Box(Modifier.padding(bottom = 8.dp).align(Alignment.CenterHorizontally)) { filterChip(true) }
                         val f = if (s.me == null) "public" else s.hupsFilter
                         Box(Modifier.weight(1f)) {
@@ -130,10 +130,10 @@ val kBuild get() = BuildConfig.BUILD
                 }
             }
             // pengalih Acak / Hups
-            Box(Modifier.navigationBarsPadding().padding(60.dp, 6.dp, 60.dp, 12.dp)) {
+            Box(Modifier.navigationBarsPadding().padding(24.dp, 6.dp, 24.dp, 12.dp)) {
                 Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
-                    for ((i, k, label) in listOf(Triple(0, HK.acak, s.t("rand_tab")), Triple(1, HK.hups, s.t("hups")))) {
-                        if (i == 1 && s.me?.username == "hulhup") Tap(onTap = { go("/admin") }) { Box(Modifier.height(44.dp).width(46.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shield, null, Modifier.size(21.dp), tint = sub()) } }
+                    for ((i, k, label) in listOf(Triple(0, HK.acak, s.t("rand_tab")), Triple(1, HK.hups, s.t("hups")), Triple(2, HK.jeyp, s.t("jeyp")))) {
+                        if (i == 2 && s.me?.username == "hulhup") Tap(onTap = { go("/admin") }) { Box(Modifier.height(44.dp).width(46.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shield, null, Modifier.size(21.dp), tint = sub()) } }
                         val on = mode == i
                         val bg by animateColorAsState(if (on) ink() else Color.Transparent, tween(260), label = "seg")
                         Tap(Modifier.weight(1f), .97f, onTap = { if (i == 1 && !s.needNet()) return@Tap; if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n } }) {

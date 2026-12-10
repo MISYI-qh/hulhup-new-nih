@@ -275,6 +275,7 @@ import org.json.JSONObject
     var pprof by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var bgm by remember { mutableStateOf(false) }
+    var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<A?>(null) }
     var rand by remember { mutableStateOf("public") }
     var picked by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
     val media = remember { mutableStateListOf<String>() }
@@ -313,7 +314,7 @@ import org.json.JSONObject
     suspend fun send() {
         val t = withQuote(text.trim(), quote); val c = clip; val mc = mclip
         val pd = poll
-        if (c == null && mc == null && t.isEmpty() && media.isEmpty() && pd == null) { toast(s.t("e_empty"), true); return }
+        if (c == null && mc == null && jeypSrc == null && t.isEmpty() && media.isEmpty() && pd == null) { toast(s.t("e_empty"), true); return }
         if (pd != null && pd.bad()) { toast(s.t("poll_need"), true); return }
         if (pd != null && pd.ends.custom && pd.ends.ms() <= 0) { toast(s.t("exp_bad"), true); return }
         if (exp.custom && exp.ms() <= 0) { toast(s.t("exp_bad"), true); expOpen = true; return }
@@ -347,8 +348,9 @@ import org.json.JSONObject
         busy = true
         var id: Int? = null
         try {
-            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null) 0 else 1).put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
-            if (c != null) b.put("bgm", bgm)
+            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null && jeypSrc == null) 0 else 1).put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
+            val js = jeypSrc
+            if (js != null) { b.put("bgm", true).put("bgm_src", js.id) } else if (c != null) { b.put("bgm", bgm); if (toJeyp && audSplit(rand) == listOf("public")) b.put("in_jeyp", true) }
             if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) }
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
@@ -380,15 +382,15 @@ import org.json.JSONObject
         runMedia(kind, u, 0L)
     }
     @Composable fun Row2(label: String, v: Boolean, on: ((Boolean) -> Unit)?, note: String? = null) {
-        Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { HText(label, 16f, FontWeight.SemiBold); if (note != null) HText(note, 12.5f, color = sub()) }
+        Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { HText(label, 15f, FontWeight.SemiBold) }
             Box(Modifier.alpha2(if (on == null) .4f else 1f)) { Toggle(v) { on?.invoke(it) } }
         }
     }
     val hasAcc = audSplit(rand).contains("accounts")
     @Composable fun ToolBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, enabled: Boolean = true, click: () -> Unit) =
         Tap(scale = .9f, onTap = if (enabled && !busy) click else null) {
-            Box(Modifier.size(46.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(22.dp), tint = if (on) bgOf() else ink()) }
+            Box(Modifier.size(38.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(19.dp), tint = if (on) bgOf() else ink()) }
         }
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(back = true, title = s.t(if (editId != null) "edit_post" else "new_post"))
@@ -409,11 +411,20 @@ import org.json.JSONObject
                 Column {
                     AudioSlot(clip, playing, { sc.launch { play() } }, if (busy) null else ({ sc.launch { add() } })) { Store.stop(); clip = null; playing = false; bgm = false }
                     Row(Modifier.padding(10.dp, 8.dp, 6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { HText(s.t("bgm_label"), 15.5f, FontWeight.SemiBold); HText(s.t("bgm_note"), 12.5f, color = sub()) }
+                        Column(Modifier.weight(1f)) { HText(s.t("bgm_label"), 15f, FontWeight.SemiBold) }
                         Toggle(bgm) { bgm = it }
+                    }
+                    if (audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 4.dp, 6.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) { HText(s.t("jeyp_toggle"), 15f, FontWeight.SemiBold); HText(s.t("jeyp_toggle_d"), 12f, color = sub()) }
+                        Toggle(toJeyp) { toJeyp = it }
                     }
                 }
             }
+            jeypSrc?.let { js -> Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                HIcon(HK.jeyp, size = 20.dp, color = ink()); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) { HText(s.t("jeyp_src"), 14.5f, FontWeight.ExtraBold); HText("${s.t("jeyp_by")} @${js.owner}", 12.5f, color = sub()) }
+                Tap(onTap = { jeypSrc = null; bgm = false }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+            } }
             trimReq?.let { (tu, td) ->
                 val maxStart = ((td - 20_000L).coerceAtLeast(0L)) / 1000f
                 androidx.compose.ui.window.Dialog(onDismissRequest = { trimReq = null }) {
@@ -438,16 +449,19 @@ import org.json.JSONObject
             if (expOpen) ExpiryEditor(exp, { expOpen = false }, min = if (sch.custom && sch.at > 0) sch.at + 60000 else 0L)
             else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)
-            Row(Modifier.padding(top = 14.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(top = 8.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ToolBtn(Icons.Rounded.Mic, clip != null, mclip == null) { sc.launch { add() } }
                 ToolBtn(Icons.Rounded.Image, mediaOpen || mclip != null, clip == null) { mediaOpen = !mediaOpen }
                 ToolBtn(Icons.Rounded.Poll, poll != null) { poll = if (poll == null) PollDraft() else null }
                 ToolBtn(Icons.Rounded.Event, schOpen || (sch.custom && sch.ms() > 0)) { schOpen = !schOpen }
                 ToolBtn(Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0)) { expOpen = !expOpen }
                 ToolBtn(Icons.Rounded.Link, linkOpen || media.isNotEmpty()) { linkOpen = !linkOpen }
+                Tap(scale = .9f, onTap = if (clip == null && mclip == null && !busy) ({ sc.launch { val a = pickJeyp(); if (a != null) { jeypSrc = a; bgm = true } } }) else null) {
+                    Box(Modifier.size(38.dp).alpha(if (clip == null && mclip == null) 1f else .35f).background(if (jeypSrc != null) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { HIcon(HK.jeyp, size = 20.dp, color = if (jeypSrc != null) bgOf() else ink()) }
+                }
             }
-            Box(Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp).background(ink().copy(alpha = .07f)))
-            Spacer(Modifier.height(12.dp))
+            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(ink().copy(alpha = .07f)))
+            Spacer(Modifier.height(10.dp))
             Pick(s.t("who_see"), rand, withLabels(uploadAud)) { v -> rand = v; if (audSplit(v).contains("accounts") && picked.isEmpty()) sc.launch { pickAcc() } }
             if (hasAcc) Box(Modifier.padding(top = 10.dp)) {
                 Tap(scale = .98f, onTap = { sc.launch { pickAcc() } }) {
@@ -458,7 +472,7 @@ import org.json.JSONObject
                 }
             }
             Tap(Modifier.fillMaxWidth(), .99f, onTap = { more = !more }) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Tune, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("cp_more"), 15f, FontWeight.Bold, modifier = Modifier.weight(1f))
                     Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(22.dp), tint = ink())
                 }
@@ -467,8 +481,8 @@ import org.json.JSONObject
             Row2(s.t("in_hups"), inH, { inH = it })
             if (more) {
                 Row2(s.t("pprof"), pprof, { pprof = it })
-                Row2(s.t("ai_see"), aiV, { aiV = it; if (!it) aiC = false }, s.t("ai_see_d"))
-                Row2(s.t("ai_cmt"), aiC && aiV, if (aiV) ({ aiC = it }) else null, s.t("ai_cmt_d"))
+                Row2(s.t("ai_see"), aiV, { aiV = it; if (!it) aiC = false })
+                Row2(s.t("ai_cmt"), aiC && aiV, if (aiV) ({ aiC = it }) else null)
             }
             Spacer(Modifier.height(18.dp))
             PBtn(s.t(if (editId != null) "edit_save" else "upload"), { sc.launch { send() } }, loading = busy, icon = if (editId != null) Icons.Rounded.Check else Icons.Rounded.ArrowUpward)

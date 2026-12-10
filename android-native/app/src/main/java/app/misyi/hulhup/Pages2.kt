@@ -457,11 +457,11 @@ fun sidecar(b: ByteArray): ByteArray {
                     LaunchedEffect(Unit) { g = try { Api.req("GET", "/me/google") } catch (_: Exception) { JSONObject().put("linked", false) } }
                     val linked = g?.optBoolean("linked") == true
                     Tap(Modifier.fillMaxWidth(), .98f, onTap = {
-                        if (g != null) sc.launch {
+                        if (g != null) kotlinx.coroutines.MainScope().launch {
                             try {
                                 if (linked) { if (confirm(s.t("google_unlink"), s.t("google_unlink_q"), s.t("google_unlink"), true)) { g = Api.req("DELETE", "/me/google"); toast(s.t("saved")) } }
                                 else { val tk = Plat.googleToken("link"); g = Api.req("POST", "/me/google", JSONObject().put("token", tk)); toast(s.t("google_linked")) }
-                            } catch (e: Plat.GoogleCancel) {} catch (e: Exception) { toast(if (e is ApiErr) s.err(e) + " (" + e.code + ")" else s.t("e_bad_google") + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(90) + ")", true) }
+                            } catch (e: Plat.GoogleCancel) { toast(s.t("google_cancel_link"), true) } catch (e: Exception) { toast(if (e is ApiErr) s.err(e) + " (" + e.code + ")" else s.t("e_bad_google") + " (" + e.javaClass.simpleName + ": " + (e.message ?: "").take(90) + ")", true) }
                         }
                     }) {
                         Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -432,7 +432,7 @@ fun officialUser(u: String?) = u == "ddouq" || u == "misyi" || u == "hulhup"
     }
 }
 
-enum class HK { sorot, comment, hups, acak, save, share, add, menu }
+enum class HK { sorot, comment, hups, acak, save, share, add, menu, jeyp }
 
 /** Ikon buatan sendiri, garis tipis berujung bulat (padanan _HPainter). */
 @Composable fun HIcon(k: HK, filled: Boolean = false, size: Dp = 24.dp, color: Color, burst: Float = 1f) {
@@ -450,6 +450,10 @@ enum class HK { sorot, comment, hups, acak, save, share, add, menu }
                         fun r(a: Offset, b: Offset) = drawLine(color, a, Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), 1.6f, StrokeCap.Round)
                         r(Offset(12f, 5.6f), Offset(12f, 1.6f)); r(Offset(6.6f, 5.4f), Offset(3.4f, 2.2f)); r(Offset(17.4f, 5.4f), Offset(20.6f, 2.2f))
                     } else { drawRoundRect(color, hp, hs, hr, style = st); drawPath(beam, color, style = st) }
+                }
+                HK.jeyp -> {
+                    drawRoundRect(color, Offset(3.2f, 3.2f), Size(17.6f, 17.6f), CornerRadius(5.6f), style = st)
+                    line(Offset(8.2f, 10f), Offset(8.2f, 14f)); line(Offset(12f, 7.6f), Offset(12f, 16.4f)); line(Offset(15.8f, 9.6f), Offset(15.8f, 14.4f))
                 }
                 HK.save -> {
                     val bm = Path().apply {

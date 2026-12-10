@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
+const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -146,6 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
+    in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -1233,6 +1234,18 @@ route('POST', /^\/posts$/, async (c) => {
     if (!to.length) throw new ApiErr('need_accounts');
   }
   const { body, key } = await putText(text, perluKunci(rnd, unlockAt));
+  // Backsound dari Jeyp: berkas sumber disalin (bukan dibagi), jadi tetap ada walau sumbernya dihapus.
+  let src = null;
+  if (b.bgm_src !== undefined) {
+    if (n !== 1 || mk) throw new ApiErr('bad_request');
+    const o = await one(`select id, store, blob_key, mime, secs from audios where id=$1 and in_jeyp and not pending and rand='public' and n_audio>0 and store is not null`, [b.bgm_src]);
+    if (!o) throw new ApiErr('not_found', 404);
+    const buf = await getAudio(o.store, o.blob_key);
+    if (!buf) throw new ApiErr('not_found', 404);
+    const st = storeFor(o.secs);
+    src = { store: st, key: await putAudio(st, buf, o.mime, perluKunci(rnd, unlockAt)), mime: o.mime, secs: o.secs };
+  }
+  const inJeyp = !src && n === 1 && !mk && b.in_jeyp === true && rnd === 'public' && !unlockAt;
   let id;
   try {
     id = await tx(async (t) => {
@@ -1240,6 +1253,8 @@ route('POST', /^\/posts$/, async (c) => {
         [u.id, cutPreview(text), rnd, b.pprof !== false, now(), body, key, text.length, inRand, inHups, n, n > 0, bgm, mentions.join(','), bgmIdx, JSON.stringify(media)]);
       for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
       const pid = Number(r.rows[0].id);
+      if (src) await t.query('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, pending=false, bgm=true where id=$1', [pid, src.store, src.key, src.mime, src.secs]);
+      if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2 where id=$1', [pid, now()]);
       if (charge) await PL.recordUse(t, pid, u.id);
       if (expAt) await t.query('update audios set expires_at=$2 where id=$1', [pid, expAt]);
       if (unlockAt) await t.query('update audios set unlock_at=$2, lock_parts=$3, unlock_done=false where id=$1', [pid, unlockAt, lockParts.join(',')]);
@@ -1249,7 +1264,7 @@ route('POST', /^\/posts$/, async (c) => {
       }
       return pid;
     });
-  } catch (e) { if (key) await delAudio('mongo', key); throw e; }
+  } catch (e) { if (key) await delAudio('mongo', key); if (src) await delAudio(src.store, src.key); throw e; }
   if (n === 0 && !unlockAt) await mentionNotify(id, u.id);
   if (mk && !charge) {
     const got = await one('update media_slot set started=$1, owner=$2, post=$3 where id=1 and (started=0 or $1 - started >= $4) returning id', [now(), u.id, id, MEDIA_WINDOW]);
@@ -1352,6 +1367,25 @@ route('GET', /^\/hups$/, async (c) => {
   const out = { items, pins, next: rows.length > 20 ? off + 20 : 0, seed };
   if (gk) { if (HUPS_CACHE.size > 200) HUPS_CACHE.clear(); HUPS_CACHE.set(gk, { t: Date.now() + 15000, v: out }); }
   return out;
+});
+
+route('POST', /^\/audios\/(\d+)\/jeyp$/, async (c, m) => {
+  const u = c.need();
+  await hit(`jeyp:${u.id}`, 60, 3600);
+  const a = await one('select id, owner, n_audio, kind, rand, pending, unlock_at from audios where id=$1', [m[1]]);
+  if (!a || Number(a.owner) !== Number(u.id)) throw new ApiErr('not_found', 404);
+  const on = c.body.on === true;
+  if (on && (a.n_audio < 1 || (a.kind && a.kind !== 'audio') || a.rand !== 'public' || a.pending || Number(a.unlock_at || 0) > 0)) throw new ApiErr('bad_request');
+  await q('update audios set in_jeyp=$2, jeyp_at=$3 where id=$1', [a.id, on, on ? now() : 0]);
+  return { ok: true, in_jeyp: on };
+});
+
+route('GET', /^\/jeyp$/, async (c) => {
+  const vid = c.me ? Number(c.me.id) : 0;
+  const off = Math.max(0, parseInt(c.query.off, 10) || 0);
+  const rows = await many(`${AUD_SQL} where a.in_jeyp and not a.pending and a.rand='public' and a.n_audio>0 and a.file_gone is not true and u.status='active' order by a.jeyp_at desc, a.id desc offset ${off} limit 21`, [vid]);
+  const items = await addTo(rows.slice(0, 20).map(av), c.me);
+  return { items, next: rows.length > 20 ? off + 20 : 0 };
 });
 
 route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {

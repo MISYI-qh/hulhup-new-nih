@@ -30,7 +30,7 @@ class A(val j: JSONObject) {
     val ownerAvatarAi = j.bool("owner_avatar_ai")
     val aiKind = if (j.has("ai_kind") && !j.isNull("ai_kind")) j.optString("ai_kind") else if (j.bool("ai")) "made" else ""
     val ownerAvatarAiKind = if (j.has("owner_avatar_ai_kind") && !j.isNull("owner_avatar_ai_kind")) j.optString("owner_avatar_ai_kind") else if (j.bool("owner_avatar_ai")) "made" else ""
-    val bgmIdx = j.int("bgm_idx")
+    val bgmIdx = j.int("bgm_idx"); val inJeyp = j.bool("in_jeyp"); val jeypAt = j.optLong("jeyp_at", 0L)
     var text: String? = j.strN("text")
     val to: List<String> = (j.optJSONArray("to") ?: JSONArray()).objects().map { it.optString("username") }
     val kind: String = j.optString("kind", "audio").ifEmpty { "audio" }

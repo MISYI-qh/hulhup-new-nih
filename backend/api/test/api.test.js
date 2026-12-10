@@ -791,3 +791,22 @@ test('check-in streak: sekali sehari, bertambah bila berurutan', async () => {
   assert.deepEqual([a.streak, a.days, a.new], [1, 1, true]);
   assert.deepEqual([b.streak, b.days, b.new], [1, 1, false]);
 });
+
+test('Jeyp: audio boleh masuk galeri, siapa pun bisa memakainya sebagai backsound', async () => {
+  const a = await reg('jeypa'), b = await reg('jeypb');
+  const p = await mkpost(a, 'lagu', { rand: ['public'], in_jeyp: true });
+  const g = await call('GET', '/jeyp', { token: b });
+  assert.deepEqual(g.items.map((x) => x.id), [p.id]);
+  assert.ok(g.items[0].in_jeyp && g.items[0].jeyp_at > 0 && g.items[0].owner === 'jeypa');
+  // dipakai sebagai backsound oleh orang lain: berkas disalin, tanpa unggah
+  const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: p.id } });
+  assert.ok(n.id, JSON.stringify(n));
+  assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
+  assert.equal((await call('GET', '/jeyp', { token: b })).items.some((x) => x.id === n.id), false); // salinan tidak otomatis masuk Jeyp
+  // sumber yang tidak ada di Jeyp ditolak
+  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'x', audios: 1, bgm: true, bgm_src: n.id } })).error, 'not_found');
+  // hanya pemilik yang boleh mengeluarkan dari Jeyp
+  assert.equal((await call('POST', `/audios/${p.id}/jeyp`, { token: b, body: { on: false } })).error, 'not_found');
+  assert.equal((await call('POST', `/audios/${p.id}/jeyp`, { token: a, body: { on: false } })).in_jeyp, false);
+  assert.equal((await call('GET', '/jeyp', { token: b })).items.length, 0);
+});
