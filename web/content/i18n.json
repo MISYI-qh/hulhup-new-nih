@@ -1392,8 +1392,8 @@
 "Invalid file"
 ],
 "e_too_big": [
-"File terlalu besar (maks 1 MB)",
-"File too large (max 1 MB)"
+"File terlalu besar (maks 25 MB)",
+"File too large (max 25 MB)"
 ],
 "e_not_found": [
 "Tidak ditemukan",
@@ -2478,5 +2478,13 @@
 "trim_use": [
 "Pakai bagian ini",
 "Use this part"
+],
+"trim_title_a": [
+"Pilih 15 detik",
+"Pick 15 seconds"
+],
+"trim_note_a": [
+"Audiomu {n} detik. Geser untuk memilih bagian 15 detik yang dipakai.",
+"Your audio is {n} seconds. Slide to choose the 15 seconds to use."
 ]
 }

@@ -194,12 +194,13 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
   };
   const pick = async () => {
     const f = await new Promise<File | null>((res) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*'; i.onchange = () => res(i.files?.[0] ?? null); i.oncancel = () => res(null); i.click(); });
-    if (!f) return; if (f.size > 1024 * 1024) { toast(s.t('e_too_big'), { bad: true }); return; }
+    if (!f) return; if (f.size > 25 * 1024 * 1024) { toast(s.t('e_too_big'), { bad: true }); return; }
     const secs = await new Promise<number | null>((res) => { const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; a.onloadedmetadata = () => { URL.revokeObjectURL(u); res(isFinite(a.duration) ? Math.round(a.duration) : null); }; a.onerror = () => res(null); a.src = u; setTimeout(() => res(null), 4000); });
-    if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; } if (secs > 15) { toast(s.t('too_long'), { bad: true }); return; }
-    au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.max(1, secs) * 1000); setSibuk(true);
-    const kecil = await prepAudio(f); setSibuk(false);
-    asli.current = kecil ? f : undefined;
+    if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; } let from = 0; if (secs > 15) { const st = await sheet<number | null>((close) => <TrimPick dur={secs} len={15} aud close={close as any} />); if (st == null) return; from = st; }
+    au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.min(15, Math.max(1, secs)) * 1000); setSibuk(true);
+    const kecil = await prepAudio(f, from, secs > 15 ? 15 : 0); setSibuk(false);
+    if (secs > 15 && !kecil) { toast(s.t('e_bad_file'), { bad: true }); return; }
+    asli.current = kecil && secs <= 15 ? f : undefined;
     setBlob(kecil?.blob ?? f); setExt(kecil?.ext ?? (f.name.split('.').pop() || 'm4a').toLowerCase());
   };
   const preview = () => {
@@ -217,12 +218,12 @@ function RecordSheet({ close }: { close: (c?: Clip) => void }) {
 }
 
 // ---------- pilih akun ----------
-function TrimPick({ dur, close }: { dur: number; close: (v: number | null) => void }) {
-  const s = useStore(); const max = Math.max(0, Math.floor(dur - 20)); const [a, setA] = useState(0);
+function TrimPick({ dur, close, len = 20, aud = false }: { dur: number; close: (v: number | null) => void; len?: number; aud?: boolean }) {
+  const s = useStore(); const max = Math.max(0, Math.floor(dur - len)); const [a, setA] = useState(0);
   const t = (x: number) => `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`;
-  return <div><div className="sh-t" style={{ marginBottom: 6 }}>{s.t('trim_title')}</div>
-    <div style={{ color: 'var(--sub)', fontSize: 14, marginBottom: 14 }}>{s.t('trim_note').replace('{n}', String(Math.round(dur)))}</div>
-    <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>{t(a)} – {t(a + 20)}</div>
+  return <div><div className="sh-t" style={{ marginBottom: 6 }}>{s.t(aud ? 'trim_title_a' : 'trim_title')}</div>
+    <div style={{ color: 'var(--sub)', fontSize: 14, marginBottom: 14 }}>{s.t(aud ? 'trim_note_a' : 'trim_note').replace('{n}', String(Math.round(dur)))}</div>
+    <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>{t(a)} – {t(Math.min(a + len, dur))}</div>
     <input type="range" min={0} max={max} step={1} value={a} onChange={(e) => setA(+e.target.value)} style={{ width: '100%' }} />
     <div style={{ display: 'flex', gap: 10, marginTop: 16 }}><PBtn ghost onClick={() => close(null)}>{s.t('cancel')}</PBtn><PBtn onClick={() => close(a)}>{s.t('trim_use')}</PBtn></div></div>;
 }

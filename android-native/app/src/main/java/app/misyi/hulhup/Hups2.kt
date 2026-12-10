@@ -197,12 +197,12 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val tm = rememberTextMeasurer()
     val st = TextStyle(fontSize = 15.5.sp, lineHeight = (15.5 * 1.45).sp, fontFamily = Outfit)
     Tap(modifier, .99f, onTap = { openPost(a) }) {
-        Column(Modifier.padding(bottom = 12.dp).shadow(9.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(.10f), spotColor = Color.Black.copy(.14f))
-            .background(cardC(), RoundedCornerShape(28.dp)).border(1.dp, ink().copy(alpha = .07f), RoundedCornerShape(28.dp)).padding(16.dp, 14.dp, 8.dp, 4.dp)) {
+        Column(Modifier.padding(bottom = 10.dp).shadow(9.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(.10f), spotColor = Color.Black.copy(.14f))
+            .background(cardC(), RoundedCornerShape(28.dp)).border(1.dp, ink().copy(alpha = .07f), RoundedCornerShape(28.dp)).padding(16.dp, 12.dp, 8.dp, 2.dp)) {
             OwnerRow(a, more = { sc.launch { postMenu(a, onDeleted) } })
-            Box(Modifier.padding(top = 8.dp, end = 8.dp)) { AudChip(a.rand, a.to) }
+            Box(Modifier.padding(top = 4.dp, end = 8.dp)) { AudChip(a.rand, a.to) }
             // Di daftar Hups dan profil, teks post tampil penuh (pemotongan + Selengkapnya hanya di popup Acak).
-            if (text.isNotEmpty()) Box(Modifier.padding(0.dp, 10.dp, 8.dp, 0.dp)) { MentionText(text, st, hideQuote = true, ptag = a.ptag) }
+            if (text.isNotEmpty()) Box(Modifier.padding(0.dp, 6.dp, 8.dp, 0.dp)) { MentionText(text, st, hideQuote = true, ptag = a.ptag) }
             val qr = quoteRef(text)
             if (qr != null) QuoteCard(qr.id)
             MediaStrip(postMedia(text, a.media))
@@ -210,7 +210,6 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             PollView(a)
             if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a) else AudioBars(a, scope) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
-            Spacer(Modifier.height(4.dp))
             PostActions(a)
         }
     }
@@ -231,7 +230,14 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     var refreshing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
+    val fed = cached != null
     val owner = remember { Any() }
+    val ictx = androidx.compose.ui.platform.LocalContext.current
+    // Muat gambar post berikutnya lebih dulu supaya tidak abu-abu saat digulir.
+    LaunchedEffect(items.size) {
+        val il = coil.Coil.imageLoader(ictx)
+        for (a in items.take(items.size)) for (u in postMedia((a.text ?: a.desc).trim(), a.media)) if (kindOfUrl(u) == UrlKind.Image) il.enqueue(coil.request.ImageRequest.Builder(ictx).data(if (u.startsWith("/")) Api.base + u else u).build())
+    }
     val ls = rememberLazyListState(cached?.idx ?: 0, cached?.off ?: 0)
     DisposableEffect(filter) { onDispose { if (items.isNotEmpty()) HupsCache.m[filter] = HupsCache.E(System.currentTimeMillis(), items.toList(), next, ls.firstVisibleItemIndex, ls.firstVisibleItemScrollOffset, top) } }
     val screen = remember { top }
@@ -251,16 +257,17 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     // Real-time: segarkan diam-diam; di paling atas diganti utuh, di bawahnya hanya angka sorot/komentar yang diperbarui.
     LaunchedEffect(filter) {
         while (true) {
-            delay(6000)
+            delay(20000)
             if (Nav.stack.lastOrNull() !== screen || loading || busy || more) continue
             busy = true
             try {
                 val j = Api.req("GET", "/hups?f=$filter&seed=$seed")
                 val fresh = (j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { A(it) }
-                j.optJSONArray("pins")?.let { pa -> pins.clear(); pins.addAll(pa.objects().map { A(it) }) }
-                if (ls.firstVisibleItemIndex == 0 && ls.firstVisibleItemScrollOffset < 60) { items.clear(); items.addAll(fresh); next = j.optInt("next") }
-                else for (f in fresh) for (o in items) if (o.id == f.id) { o.likes = f.likes; o.comments = f.comments; o.liked = f.liked; o.saved = f.saved; o.poll = f.poll }
-                s.poke()
+                j.optJSONArray("pins")?.let { pa -> val np = pa.objects().map { A(it) }; if (np.map { it.id } != pins.map { it.id }) { pins.clear(); pins.addAll(np) } }
+                // Daftar tidak pernah diganti sendiri (tarik ke bawah untuk konten baru); hanya angka yang diperbarui.
+                var chg = false
+                for (f in fresh) for (o in items) if (o.id == f.id && (o.likes != f.likes || o.comments != f.comments || o.liked != f.liked || o.saved != f.saved)) { o.likes = f.likes; o.comments = f.comments; o.liked = f.liked; o.saved = f.saved; o.poll = f.poll; chg = true }
+                if (chg) s.poke()
             } catch (_: Exception) {}
             busy = false
         }
@@ -299,7 +306,8 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
         else Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(16.dp, if (pins.isEmpty()) 6.dp else 50.dp, 16.dp, 110.dp)) {
                 itemsIndexed(items, key = { _, a -> a.id }) { i, a ->
-                    In(if (i < 8) i else 0) { PostCard(a, scope = owner, onDeleted = { items.removeAll { it.id == a.id }; s.poke() }) }
+                    val del = { items.removeAll { it.id == a.id }; s.poke(); Unit }
+                    if (i < 4 && !fed) In(i) { PostCard(a, scope = owner, onDeleted = del) } else PostCard(a, scope = owner, onDeleted = del)
                 }
             }
             PinPill(pins.size) { sc.launch { sheet<Unit>(full = true) { done -> PinSheet(pins.toList(), owner) } } }

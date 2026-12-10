@@ -1,5 +1,6 @@
 package app.misyi.hulhup
 
+import kotlinx.coroutines.sync.withPermit
 import android.annotation.SuppressLint
 import android.net.Uri
 import android.webkit.WebChromeClient
@@ -182,7 +183,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp)) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
@@ -207,7 +208,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     LaunchedEffect(url, poster) {
         if (poster != null) return@LaunchedEffect
         val net = if (url.startsWith("/")) Api.base + url else url
-        val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { val m = android.media.MediaMetadataRetriever(); try { m.setDataSource(net, HashMap<String, String>()); m.getFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC) } finally { m.release() } } catch (_: Throwable) { null } }
+        val b = FrameCache.m.get(net) ?: FrameCache.sem.withPermit { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { val m = android.media.MediaMetadataRetriever(); try { m.setDataSource(net, HashMap<String, String>()); val f = m.getFrameAtTime(400_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC); if (f != null && f.width > 480) { val k = 480f / f.width; android.graphics.Bitmap.createScaledBitmap(f, 480, (f.height * k).toInt().coerceAtLeast(1), true).also { if (it !== f) f.recycle() } } else f } finally { m.release() } } catch (_: Throwable) { null } } }?.also { FrameCache.m.put(net, it) }
         if (b != null) { frame = b; if (b.height > 0) ratio = b.width.toFloat() / b.height }
     }
     var playing by remember { mutableStateOf(false) }; var buffering by remember { mutableStateOf(true) }
@@ -249,7 +250,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp, end = 8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 6.dp, end = 8.dp)) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (poster != null && (player == null || failed)) ImgR(proxied(poster), Modifier.fillMaxSize()) { ratio = it }
@@ -579,4 +580,10 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
             Column { HText(Store.t("guest_title"), 14.5f, FontWeight.ExtraBold); HText(Store.t("guest_sub"), 13f, color = sub()) }
         }
     }
+}
+
+/** Bingkai awal video: disimpan di memori dan diambil paling banyak 2 sekaligus, supaya menggulir tidak tersendat. */
+object FrameCache {
+    val m = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: android.graphics.Bitmap) = v.byteCount }
+    val sem = kotlinx.coroutines.sync.Semaphore(2)
 }

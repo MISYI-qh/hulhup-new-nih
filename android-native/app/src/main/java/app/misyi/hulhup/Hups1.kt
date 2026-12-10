@@ -70,6 +70,7 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
     var rec by remember { mutableStateOf<MediaRecorder?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    var trimA by remember { mutableStateOf<Triple<ByteArray, String, Int>?>(null) }; var trimS by remember { mutableFloatStateOf(0f) }
     DisposableEffect(Unit) { onDispose { job?.cancel(); try { rec?.release() } catch (_: Exception) {}; Store.stop() } }
 
     suspend fun stop() {
@@ -99,16 +100,20 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
             job = sc.launch { while (true) { delay(100); ms = (System.currentTimeMillis() - t0).toInt().coerceIn(0, 15000); if (ms >= 15000) { stop(); break } } }
         } catch (_: Exception) { toast(s.t("e_server"), true) }
     }
-    suspend fun pick() {
-        val r = Plat.pickFile(arrayOf("audio/*")) ?: return
-        if (r.first.size > 1024 * 1024) { toast(s.t("e_too_big"), true); return }
-        val secs = Plat.audioSecs(r.first, r.second)
-        if (secs == null) { toast(s.t("e_bad_file"), true); return }
-        if (secs > 15) { toast(s.t("too_long"), true); return }
+    suspend fun useAudio(raw: ByteArray, rext: String, secs: Int) {
+        val r = Pair(raw, rext)
         Store.stop()
         val kecil = Kompres.audio(Store.app, r.first)?.takeIf { it.size < r.first.size } // jangan sampai malah membesar
         asli = if (kecil != null) r.first else null
         bytes = kecil ?: r.first; ext = if (kecil != null) "opus" else r.second.lowercase(); ms = (if (secs < 1) 1 else secs) * 1000; previewing = false
+    }
+    suspend fun pick() {
+        val r = Plat.pickFile(arrayOf("audio/*")) ?: return
+        if (r.first.size > 25 * 1024 * 1024) { toast(s.t("e_too_big"), true); return }
+        val secs = Plat.audioSecs(r.first, r.second)
+        if (secs == null) { toast(s.t("e_bad_file"), true); return }
+        if (secs > 15) { trimA = Triple(r.first, r.second, secs); trimS = 0f; return }
+        useAudio(r.first, r.second, secs)
     }
     suspend fun preview() {
         val b = bytes ?: return
@@ -117,6 +122,24 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         try { Store.playBytes(-777, b, loop = false) { previewing = false } } catch (_: Exception) { previewing = false }
     }
 
+    trimA?.let { (tb, te, td) ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { trimA = null }) {
+            Column(Modifier.fillMaxWidth().background(cardC(), RoundedCornerShape(24.dp)).padding(20.dp)) {
+                HText(s.t("trim_title_a"), 18f, FontWeight.ExtraBold); Spacer(Modifier.height(6.dp))
+                HText(s.t("trim_note_a").replace("{n}", td.toString()), 14f, color = sub()); Spacer(Modifier.height(14.dp))
+                val a = trimS.toInt(); HText("${mmss(a)} – ${mmss(minOf(a + 15, td))}", 16f, FontWeight.Bold)
+                androidx.compose.material3.Slider(value = trimS, onValueChange = { trimS = it }, valueRange = 0f..maxOf((td - 15).toFloat(), 0.1f))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.weight(1f).background(soft(), RoundedCornerShape(50)).clickable { trimA = null }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("cancel"), 15f, FontWeight.Bold) }
+                    Box(Modifier.weight(1f).background(ink(), RoundedCornerShape(50)).clickable {
+                        val st = (trimS * 1000).toLong(); trimA = null
+                        sc.launch { val cut = MediaPrep.audioCut(Store.app, tb, te, st, 15); if (cut == null) toast(s.t("e_bad_file"), true) else useAudio(cut, "m4a", minOf(15, td)) }
+                    }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("trim_use"), 15f, FontWeight.Bold, color = cardC()) }
+                }
+            }
+        }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         HText(s.t("rec_title"), 18f, FontWeight.ExtraBold)
         Spacer(Modifier.height(18.dp))

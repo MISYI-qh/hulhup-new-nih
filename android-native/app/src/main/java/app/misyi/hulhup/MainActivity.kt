@@ -39,6 +39,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { if (isFinishing) { HupsCache.m.clear(); HupsCache.seeds.clear() }; super.onDestroy() }
 
     override fun onCreate(b: Bundle?) {
+        coil.Coil.setImageLoader(coil.ImageLoader.Builder(applicationContext).crossfade(false).allowRgb565(true)
+            .memoryCache { coil.memory.MemoryCache.Builder(applicationContext).maxSizePercent(0.28).build() }
+            .diskCache { coil.disk.DiskCache.Builder().directory(java.io.File(cacheDir, "img")).maxSizeBytes(250L * 1024 * 1024).build() }.build())
         val splash = installSplashScreen()
         super.onCreate(b)
         // Splash sistem polos (tanpa bingkai); logo penuh tampil lewat Intro Compose yang langsung menutupi layar.

@@ -53,13 +53,12 @@ export function HupsFeed({ filter, base = '/hups', header, initial }: { filter: 
     busy.current = true;
     try {
       const j = await Api.req('GET', path()); const fresh = arr(j.items).map((e) => new A(e)); if (!alive.current) return; if (j.pins) { const np = arr(j.pins).map((e) => new A(e)); setPins(np); pinCache.set(ck, np); }
-      const atTop = window.scrollY < 60;
-      if (atTop) { setItems(fresh); next.current = Number(j.next) || 0; }
-      else { for (const f of fresh) for (const o of itemsRef.current) if (o.id === f.id) { o.likes = f.likes; o.comments = f.comments; o.liked = f.liked; o.saved = f.saved; o.poll = f.poll; } store.poke(); }
+      let chg = false; for (const f of fresh) for (const o of itemsRef.current) if (o.id === f.id && (o.likes !== f.likes || o.comments !== f.comments || o.liked !== f.liked || o.saved !== f.saved)) { o.likes = f.likes; o.comments = f.comments; o.liked = f.liked; o.saved = f.saved; o.poll = f.poll; chg = true; }
+      if (chg) store.poke();
     } catch {}
     busy.current = false;
   }, [filter, base, loading]);
-  useEffect(() => { const t = setInterval(silent, 6000); return () => clearInterval(t); }, [silent]);
+  useEffect(() => { const t = setInterval(silent, 20000); return () => clearInterval(t); }, [silent]);
 
   const loadMore = useCallback(async () => {
     if (more.current || !next.current || loading) return;

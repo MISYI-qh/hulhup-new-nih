@@ -69,7 +69,7 @@ export function packMeta(meta: Uint8Array, stored: Uint8Array): Uint8Array {
 
 /** Audio dari berkas: rekam ulang jadi mono 32 kbps (Opus bila browser bisa). Berjalan selama durasi audio (maks 15 dtk).
  *  Mengembalikan null bila gagal atau hasilnya tidak lebih kecil, supaya berkas asli yang dipakai. */
-export async function prepAudio(f: Blob): Promise<{ blob: Blob; ext: string } | null> {
+export async function prepAudio(f: Blob, start = 0, cut = 0): Promise<{ blob: Blob; ext: string } | null> {
   const mt = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => (window as any).MediaRecorder?.isTypeSupported?.(t));
   if (!mt) return null;
   let ctx: AudioContext | null = null;
@@ -83,9 +83,9 @@ export async function prepAudio(f: Blob): Promise<{ blob: Blob; ext: string } | 
     const chunks: Blob[] = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     const done = new Promise<void>((r) => { rec.onstop = () => r(); });
     src.onended = () => setTimeout(() => rec.state === 'recording' && rec.stop(), 150);
-    rec.start(); src.start(ctx.currentTime + 0.15); // jeda kecil supaya awal audio tidak terpotong
-    await Promise.race([done, new Promise((_, bad) => setTimeout(() => bad(new Error('timeout')), buf.duration * 1000 + 5000))]);
+    rec.start(); if (cut > 0) src.start(ctx.currentTime + 0.15, Math.min(start, Math.max(0, buf.duration - 1)), cut); else src.start(ctx.currentTime + 0.15); // jeda kecil supaya awal audio tidak terpotong
+    await Promise.race([done, new Promise((_, bad) => setTimeout(() => bad(new Error('timeout')), (cut > 0 ? Math.min(cut, buf.duration) : buf.duration) * 1000 + 5000))]);
     const blob = new Blob(chunks, { type: mt.split(';')[0] });
-    return blob.size > 0 && blob.size < f.size ? { blob, ext: mt.includes('ogg') ? 'ogg' : mt.includes('mp4') ? 'm4a' : 'webm' } : null;
+    return blob.size > 0 && (cut > 0 || blob.size < f.size) ? { blob, ext: mt.includes('ogg') ? 'ogg' : mt.includes('mp4') ? 'm4a' : 'webm' } : null;
   } catch { return null; } finally { ctx?.close().catch(() => {}); }
 }

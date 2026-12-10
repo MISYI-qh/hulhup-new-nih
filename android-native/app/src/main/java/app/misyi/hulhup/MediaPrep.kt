@@ -115,4 +115,26 @@ object MediaPrep {
             } finally { out.delete() }
         }
     }
+
+    /** Potong audio [startMs, startMs+maxSecs) jadi m4a (AAC mono 64 kbps). Null bila gagal. */
+    suspend fun audioCut(ctx: Context, src: ByteArray, ext: String, startMs: Long, maxSecs: Int): ByteArray? {
+        val inF = File(ctx.cacheDir, "ac_${System.nanoTime()}.${ext.ifEmpty { "bin" }}"); val out = File(ctx.cacheDir, "ao_${System.nanoTime()}.m4a")
+        return try {
+            withContext(Dispatchers.IO) { inF.writeBytes(src) }
+            val done = CompletableDeferred<Boolean>()
+            withContext(Dispatchers.Main) {
+                try {
+                    val mi = MediaItem.Builder().setUri(Uri.fromFile(inF)).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(startMs + maxSecs * 1000L).build()).build()
+                    val edited = EditedMediaItem.Builder(mi).setRemoveVideo(true).build()
+                    val enc = DefaultEncoderFactory.Builder(ctx).setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(64_000).build()).build()
+                    val t = Transformer.Builder(ctx).setAudioMimeType(MimeTypes.AUDIO_AAC).setEncoderFactory(enc).addListener(object : Transformer.Listener {
+                        override fun onCompleted(composition: Composition, exportResult: ExportResult) { done.complete(true) }
+                        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) { done.complete(false) }
+                    }).build()
+                    t.start(edited, out.absolutePath)
+                } catch (_: Throwable) { done.complete(false) }
+            }
+            if (done.await() && out.exists()) withContext(Dispatchers.IO) { out.readBytes() } else null
+        } catch (_: Throwable) { null } finally { inF.delete(); out.delete() }
+    }
 }
