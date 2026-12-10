@@ -364,12 +364,6 @@ import org.json.JSONObject
             if (e is ApiErr && e.code == "media_slot_taken") { mclip = null; try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {} }
         }
     }
-    suspend fun pickMedia(kind: String) {
-        val cam = kind.startsWith("cam_"); val kind = kind.removePrefix("cam_")
-        val u = (if (cam) Plat.capture(kind == "video") else Plat.pickGallery(kind == "video")) ?: return
-        if (kind == "video") { val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MediaPrep.duration(Store.app, u) }; if (d > 20_500L) { mediaOpen = false; trimReq = Pair(u, d); trimStart = 0f; return } }
-        runMedia(kind, u, 0L)
-    }
     suspend fun runMedia(kind: String, u: android.net.Uri, startMs: Long) {
         prep = true
         try {
@@ -378,6 +372,12 @@ import org.json.JSONObject
             if (cm == null) { mediaOpen = false; toast(s.t("media_fail"), true) } else { Store.stop(); clip = null; playing = false; bgm = false; mclip = cm; mediaOpen = false; if (kind == "video" && cm.src > 20 && startMs == 0L && trimReq == null) toast(s.t("video_cut").replace("{n}", cm.src.toString()), true) }
         } catch (e: ApiErr) { mediaOpen = false; toast(if (e.code == "media_big") s.t("media_big") else if (e.code == "video_big_input") s.t("e_video_big_input") else s.err(e), true) }
         prep = false
+    }
+    suspend fun pickMedia(kind: String) {
+        val cam = kind.startsWith("cam_"); val kind = kind.removePrefix("cam_")
+        val u = (if (cam) Plat.capture(kind == "video") else Plat.pickGallery(kind == "video")) ?: return
+        if (kind == "video") { val d = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MediaPrep.duration(Store.app, u) }; if (d > 20_500L) { mediaOpen = false; trimReq = Pair(u, d); trimStart = 0f; return } }
+        runMedia(kind, u, 0L)
     }
     @Composable fun Row2(label: String, v: Boolean, on: ((Boolean) -> Unit)?, note: String? = null) {
         Row(Modifier.padding(bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -424,8 +424,8 @@ import org.json.JSONObject
                         androidx.compose.material3.Slider(value = trimStart, onValueChange = { trimStart = it }, valueRange = 0f..maxOf(maxStart, 0.1f))
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(soft()).clickable { trimReq = null }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("cancel"), 15f, FontWeight.Bold) }
-                            Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(ink()).clickable { val st = (trimStart * 1000).toLong(); trimReq = null; sc.launch { runMedia("video", tu, st) } }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("trim_use"), 15f, FontWeight.Bold, color = cardC()) }
+                            Box(Modifier.weight(1f).background(soft(), RoundedCornerShape(50)).clickable { trimReq = null }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("cancel"), 15f, FontWeight.Bold) }
+                            Box(Modifier.weight(1f).background(ink(), RoundedCornerShape(50)).clickable { val st = (trimStart * 1000).toLong(); trimReq = null; sc.launch { runMedia("video", tu, st) } }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("trim_use"), 15f, FontWeight.Bold, color = cardC()) }
                         }
                     }
                 }
