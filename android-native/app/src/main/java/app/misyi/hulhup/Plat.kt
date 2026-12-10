@@ -31,7 +31,7 @@ object Plat {
     private var pickL: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
     private var galL: androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest>? = null
 
-    @Volatile private var nativeGagal = false // setelah jalur asli gagal sekali, ketukan berikutnya lewat tab browser
+    @Volatile private var nativeGagal = true // setelah jalur asli gagal sekali, ketukan berikutnya lewat tab browser
     class GoogleCancel(m: String = "cancel") : Exception(m)
     private const val WEB_CLIENT_ID = "555376760197-5hp95ao1asjbq2j5pvkc3j9b0iea3agm.apps.googleusercontent.com"
     private var gWait: CompletableDeferred<String?>? = null

@@ -152,7 +152,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
 @Composable private fun PageCard(url: String, p: JSONObject) {
     val img = proxied(p.optString("image")); val icon = proxied(p.optString("icon")); val title = p.optString("title"); val desc = p.optString("desc")
     val host = p.optString("host"); val site = p.optString("site").ifEmpty { host }
-    Tap(Modifier.padding(top = 10.dp, end = 8.dp), .985f, onTap = { openLink(url) }) {
+    Tap(Modifier.embedPad(), .985f, onTap = { openLink(url) }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp))) {
             if (img.isNotEmpty() && img != Api.base) Img(img, Modifier.fillMaxWidth().aspectRatio(1.91f))
             Column(Modifier.padding(14.dp, 10.dp, 14.dp, 12.dp)) {
@@ -179,7 +179,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var bad by remember(url) { mutableStateOf(false) }
     val host = try { Uri.parse(orig.ifEmpty { url }).host ?: "" } catch (_: Exception) { "" }
     if (bad && quiet) return
-    if (bad) { Row(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.BrokenImage, null, Modifier.size(22.dp), tint = sub()); HText(host, 15f, FontWeight.Bold, sub(), Modifier.padding(start = 10.dp), maxLines = 1) }; return }
+    if (bad) { Row(Modifier.embedPad().fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.BrokenImage, null, Modifier.size(22.dp), tint = sub()); HText(host, 15f, FontWeight.Bold, sub(), Modifier.padding(start = 10.dp), maxLines = 1) }; return }
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
@@ -308,7 +308,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (order.size == 1) LinkEmbed(order[0]) else {
             val w = maxWidth * .82f
-            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(order, key = { it }) { u -> Box(Modifier.width(w)) { LinkEmbed(u) } }
             }
         }
@@ -443,9 +443,9 @@ private suspend fun fetchQuote(id: Int): A? {
     LaunchedEffect(id, s.me?.username) { a = fetchQuote(id); done = true }
     val shape = RoundedCornerShape(20.dp)
     val q = a
-    if (!done) { Box(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().height(112.dp).clip(shape).background(soft())); return }
+    if (!done) { Box(Modifier.embedPad().fillMaxWidth().height(112.dp).clip(shape).background(soft())); return }
     if (q == null) {
-        Row(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().clip(shape).background(soft()).border(1.dp, ink().copy(alpha = .1f), shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.embedPad().fillMaxWidth().clip(shape).background(soft()).border(1.dp, ink().copy(alpha = .1f), shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp)); HText(s.t("quote_na"), 14f, FontWeight.SemiBold, sub())
         }
         return
@@ -453,7 +453,7 @@ private suspend fun fetchQuote(id: Int): A? {
     val raw = (q.text ?: q.desc).trim()
     val text = remember(raw) { hiddenRanges(raw).sortedByDescending { it.at }.fold(raw) { acc, r -> acc.substring(0, r.at).trimEnd() + acc.substring(r.at + r.len).trimStart().let { x -> if (x.isEmpty()) "" else "\n$x" } }.trim() }
     val qMedia = remember(raw, q.media) { postMedia(raw, q.media).filter { quoteRef(it) == null } }
-    Tap(Modifier.padding(top = 10.dp, end = 8.dp), .99f, onTap = { openPost(q) }) {
+    Tap(Modifier.embedPad(), .99f, onTap = { openPost(q) }) {
         Column(Modifier.fillMaxWidth().wrapContentHeight().clip(shape).border(1.dp, ink().copy(alpha = .14f), shape).padding(14.dp, 12.dp, 14.dp, 10.dp)) {
             if (q.pprof) Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(q.ownerAvatar, q.ownerName, 26.dp); Spacer(Modifier.width(8.dp))
@@ -462,7 +462,7 @@ private suspend fun fetchQuote(id: Int): A? {
                 HText("  ${q.owner} · ${s.`when`(q.created)}", 13f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             if (text.isNotEmpty()) HText(text.trimEnd(), 15f, modifier = Modifier.padding(top = 8.dp), maxLines = 6, overflow = TextOverflow.Ellipsis, lh = 21f)
-            if (qMedia.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 8.dp).wrapContentHeight().clipToBounds()) { MediaStrip(qMedia) }
+            if (qMedia.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 6.dp).wrapContentHeight().clipToBounds()) { androidx.compose.runtime.CompositionLocalProvider(LocalQuoted provides true) { MediaStrip(qMedia) } }
             if (q.kind != "audio" && q.files.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 2.dp)) { PostMediaFile(q) }
             if (q.kind == "audio" && q.files.isNotEmpty() && !q.bgm) Box(Modifier.padding(top = 4.dp)) { FileBar(fileKey(q, 0), q.files[0].optString("url"), q.files[0].optInt("secs")) { Store.countPlay(q) } }
             LockedParts(q)
@@ -520,7 +520,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
     val yt = if (e.host == "YouTube") Regex("/embed/([\\w-]+)").find(e.src)?.groupValues?.get(1) else null
     var go by remember { mutableStateOf(yt == null) }
     val shape = RoundedCornerShape(20.dp)
-    val base = Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().let { if (yt != null && go) it.background(Color.Black, shape) else it.clip(shape).background(soft()) }
+    val base = Modifier.embedPad().fillMaxWidth().let { if (yt != null && go) it.background(Color.Black, shape) else it.clip(shape).background(soft()) }
     val sized = if (e.ratio != null) base.aspectRatio(e.ratio) else base.height(e.h!!.dp)
     val html = remember(e.src) { "<!doctype html><html><head><meta name=viewport content=\"width=device-width,initial-scale=1\"><style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}iframe{border:0;width:100%;height:100%}</style></head><body><iframe src=\"${e.src}\" allow=\"autoplay; encrypted-media; fullscreen; picture-in-picture\" allowfullscreen referrerpolicy=\"strict-origin-when-cross-origin\"></iframe></body></html>" }
     Box(sized) {
@@ -556,7 +556,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
 /** Cadangan bila pratinjau situs sosial tidak bisa diambil: kartu kecil yang membuka tautan aslinya. */
 @Composable private fun OpenCard(url: String, host: String) {
     val shape = RoundedCornerShape(20.dp)
-    Tap(Modifier.padding(top = 10.dp, end = 8.dp), .99f, onTap = { openLink(url) }) {
+    Tap(Modifier.embedPad(), .99f, onTap = { openLink(url) }) {
         Row(Modifier.fillMaxWidth().clip(shape).border(1.dp, ink().copy(alpha = .1f), shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.OpenInNew, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp)); HText(host, 14.5f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -568,7 +568,7 @@ fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.
     if (Store.me != null) return
     val has = a.media.isNotEmpty() || a.files.isNotEmpty() || a.url.isNotEmpty() || a.poll != null || a.hidden.isNotEmpty() || a.kind == "image" || a.kind == "video" || Regex("https?://|www\\.", RegexOption.IGNORE_CASE).containsMatchIn(text)
     if (!has) return
-    Tap(Modifier.padding(top = 10.dp, end = 8.dp), .98f, onTap = { go("/login") }) {
+    Tap(Modifier.embedPad(), .98f, onTap = { go("/login") }) {
         val dash = ink().copy(alpha = .22f)
         Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).drawBehind {
             val w = 1.dp.toPx()
@@ -587,3 +587,7 @@ object FrameCache {
     val m = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) { override fun sizeOf(k: String, v: android.graphics.Bitmap) = v.byteCount }
     val sem = kotlinx.coroutines.sync.Semaphore(2)
 }
+
+/** Di dalam kartu kutipan, media tidak diberi ruang kanan tambahan (itu yang membuatnya keluar dari bingkai). */
+val LocalQuoted = androidx.compose.runtime.compositionLocalOf { false }
+@Composable fun Modifier.embedPad(): Modifier = this.padding(top = 6.dp, end = if (LocalQuoted.current) 0.dp else 8.dp)
