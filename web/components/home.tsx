@@ -10,6 +10,7 @@ import { IconBtn, PBtn, TopBar, confirmDlg, sheet, toast } from './ui';
 import { audIcon, audSplit, audText, filterAud, multiSheet, withLabels, reportSheet } from './aud';
 import { HupsFeed, keepFeed } from './feed';
 import { LinkEmbed, PostMedia, QuoteCard, MentionText, Avatar, Verified, firstUrl, quoteRef } from './rich';
+import { JeypFeed } from './jeyp';
 import { PostActions, toggleOfflinePost } from './post';
 import { postCode } from '@/lib/links';
 import { ProgBar, TimeText } from './post';
@@ -104,13 +105,13 @@ export function FilterChip({ hups = false }: { hups?: boolean }) {
     <Icon n={audIcon(audSplit(f)[0], true)} size={16} /><span style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{audText(f, true)}</span><Icon n="keyboard_arrow_down_rounded" size={18} color="var(--sub)" /></button>;
 }
 
-export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1; initial?: unknown[] }) {
+export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?: unknown[] }) {
   const s = useStore(); const n = useNav();
-  const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 ? 1 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
+  const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 ? 1 : mode0 === 2 ? 2 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
   useEffect(() => { if (s.ready && !s.online && mode === 1) setMode(0); }, [s.online, s.ready]);
-  const setTab = (i: number) => { if (i === 1 && !s.needNet()) return; if (mode !== i) { if (i === 1) keepFeed(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
+  const setTab = (i: number) => { if ((i === 1 || i === 2) && !s.needNet()) return; if (mode !== i) { if (i === 1) keepFeed(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;
@@ -124,24 +125,24 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1; initial?: un
     } catch (e) { toast(s.err(e), { bad: true }); } finally { busy.current = false; }
   };
   const f = !s.me ? 'public' : s.hupsFilter;
-  const seg = (i: number, k: 'acak' | 'hups', label: string) => <button className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 14, background: mode === i ? 'var(--ink)' : 'transparent', color: mode === i ? 'var(--bg)' : 'var(--sub)', transition: 'all .26s' }}><HIcon k={k} size={19} />{label}</button>;
+  const seg = (i: number, k: 'acak' | 'hups' | 'jeyp', label: string) => <button className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 14, background: mode === i ? 'var(--ink)' : 'transparent', color: mode === i ? 'var(--bg)' : 'var(--sub)', transition: 'all .26s' }}><HIcon k={k} size={19} />{label}</button>;
 
   return <div className="app" style={{ position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, minHeight: 0, height: 'auto' }}>
     <TopBar lead={<button className="tap ibtn" onClick={() => setMenu(true)} aria-label="Menu"><HIcon k="menu" size={26} /></button>} center={<Brand />}
       actions={<><IconBtn n="search_rounded" label="Cari" onClick={() => { if (s.needNet()) n.push('/search'); }} /><IconBtn n="person_outline_rounded" label="Profil" dot={s.unread > 0} onClick={() => n.push(s.me ? `/@${s.me.username}` : '/me')} /></>} />
-    <div style={{ flex: 1, minHeight: 0, overflow: mode === 1 ? 'auto' : 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ flex: 1, minHeight: 0, overflow: mode >= 1 ? 'auto' : 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
       {mode === 0 ? <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <TapButton onTap={tap} />
         <div key={s.taps} className="bignum rise" style={{ marginTop: 20 }}>{s.fmt(s.taps)}</div>
         <div style={{ marginTop: 16 }}><FilterChip /></div>
         <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
-      </div> : <>
+      </div> : mode === 2 ? <JeypFeed /> : <>
         <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip hups /></div>
         <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
       </>}
     </div>
-    <div style={{ padding: '6px 60px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{seg(1, 'hups', s.t('hups'))}</div></div>
+    <div style={{ padding: '6px 24px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{seg(1, 'hups', s.t('hups'))}{seg(2, 'jeyp', s.t('jeyp'))}</div></div>
     <SideMenu open={menu} close={() => setMenu(false)} />
   </div>;
 }

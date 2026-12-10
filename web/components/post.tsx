@@ -123,6 +123,7 @@ export function FileBar({ keyId, url, secs, scope, onStart }: { keyId: number; u
     <button className="tap rate" onClick={() => s.cycleRate()} style={{ color: s.rate === 1 ? 'var(--sub)' : 'var(--acc)' }}>{rateText(s.rate)}</button>
   </div>;
 }
+export const TopicTag = ({ t }: { t: string }) => t ? <div style={{ padding: '8px 8px 0 0' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: '100%', background: 'var(--soft)', borderRadius: 12, padding: '4px 10px', fontSize: 12.5, fontWeight: 700, color: 'var(--sub)' }}><Icon n="label_outline_rounded" size={14} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span></span></div> : null;
 export const fileKey = (a: A, i: number) => (i === 0 ? a.id : -(a.id * 20 + i));
 export const bgmUrl = (a: A) => a.files[Math.min(a.files.length - 1, Math.max(0, a.bgmIdx))].url;
 /** Foto/video post (upload langsung): berkas diambil dengan sesi login, lalu tampil PERSIS seperti media dari URL (ImageEmbed / VideoEmbed). */
@@ -230,6 +231,7 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     itemScope itemType="https://schema.org/SocialMediaPosting">
     <OwnerRow a={a} more={() => postMenu(a, onDeleted)} />
     <div style={{ padding: '8px 8px 0 0' }}><AudChip rand={a.rand} to={a.to} /></div>
+    <TopicTag t={a.topic} />
     {text ? <div style={{ padding: '10px 8px 0 0' }}><MentionText text={text} hideQuote ptag={a.ptag} /></div> : null}
     <PostMedia text={text} media={a.media} />
     <LockedParts a={a} /><GuestCover a={a} text={text} />

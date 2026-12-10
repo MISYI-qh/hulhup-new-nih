@@ -1,4 +1,5 @@
 'use client';
+import { pickJeyp } from './jeyp';
 import { useEffect, useRef, useState } from 'react';
 import { GuestCover } from './guest';
 import { Icon, HIcon } from './Icon';
@@ -6,7 +7,7 @@ import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast } from './ui';
 import { Pick, askLabel, reportSheet, uploadAud, audSplit, withLabels } from './aud';
 import { Avatar, LinkEmbed, PostMedia, QuoteCard, MentionBar, MentionText, PhRun, QuoteSlot, pullQuote, firstUrl, quoteRef, badgeColor } from './rich';
-import { ActBtn, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
+import { ActBtn, TopicTag, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
 import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
 import { mp4Meta, packMeta, prepAudio, prepImage, prepVideo } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
@@ -146,6 +147,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
       <div style={{ display: 'flex' }}>{p ? <IconBtn n="more_horiz_rounded" label="Menu" onClick={() => postMenu(p, () => n.back())} /> : null}</div></div>
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', minHeight: 0 }}>{loading && !p ? <Loader k="post" /> : err && !p ? <Empty icon="lock_outline_rounded" text={err} /> : p ? <div style={{ padding: '4px 18px 24px' }}>
       <OwnerRow a={p} />
+      <TopicTag t={p.topic} />
       {shown ? <div style={{ paddingTop: 14, userSelect: 'text' }}><MentionText text={shown} hideQuote ptag={p.ptag} style={{ fontSize: 17, lineHeight: 1.55 }} /></div> : null}
       <PostMedia text={shown} media={p.media} />
       <LockedParts a={p} /><GuestCover a={p} text={shown} />
@@ -244,7 +246,7 @@ function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: R
 // ---------- tulis post ----------
 export function ComposeScreen() {
   const s = useStore(); const n = useNav();
-  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
+  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [toJeyp, setToJeyp] = useState(false), [jsrc, setJsrc] = useState<A | null>(null), [topic, setTopic] = useState(''), [topicOpen, setTopicOpen] = useState(false), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
   const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [sch, setSch] = useState<ExpDraft>(newExp()), [schOpen, setSchOpen] = useState(false), [expOpen, setExpOpen] = useState(false);
   useEffect(() => { try { const u = new URLSearchParams(location.search).get('quote'); if (u && quoteRef(u)) setCq(u); } catch {} }, []);
   const onText = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setText(r.text); return; } } setText(v); };
@@ -294,7 +296,7 @@ export function ComposeScreen() {
   const lockSel = lockParts.filter((k) => !lockOff.includes(k));
   const submit = async () => {
     if (lock.current) return; const t = (text.trim() + (cq ? `${text.trim() ? '\n' : ''}${cq}` : '')).trim();
-    if (!clip && !pm && !t && !media.length && !poll) { toast(s.t('e_empty'), { bad: true }); return; }
+    if (!clip && !pm && !jsrc && !t && !media.length && !poll) { toast(s.t('e_empty'), { bad: true }); return; }
     if (poll && pollError(poll)) { toast(s.t('poll_need'), { bad: true }); return; }
     if (poll && poll.ends.custom && !expMs(poll.ends)) { toast(s.t('exp_bad'), { bad: true }); return; }
     const em = expMs(exp); if (exp.custom && !em) { toast(s.t('exp_bad'), { bad: true }); setExpOpen(true); return; }
@@ -317,7 +319,7 @@ export function ComposeScreen() {
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
-      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm ? 1 : 0, ...(clip ? { bgm } : {}), ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
+      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm || jsrc ? 1 : 0, ...(topic.trim() ? { topic: topic.trim() } : {}), ...(jsrc ? { bgm: true, bgm_src: jsrc.id } : clip ? { bgm, ...(toJeyp && audSplit(rand).join() === 'public' ? { in_jeyp: true } : {}) } : {}), ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
       id = Number(j.id);
       if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, await clipBody(clip), 'application/octet-stream');
       else if (pm) await Api.send(`/posts/${id}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream');
@@ -337,7 +339,10 @@ export function ComposeScreen() {
       <button className="tap" aria-label={playing ? 'Jeda' : 'Putar'} onClick={play} style={{ width: 44, height: 44, borderRadius: playing ? 13 : 22, background: playing ? 'var(--brand)' : 'var(--btn)', color: playing ? '#fff' : 'var(--cream)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n={playing ? 'pause_rounded' : 'play_arrow_rounded'} size={24} /></button>
       <div style={{ flex: 1, minWidth: 0 }}><Wave seed={clip.blob.size} height={34} /></div>
       <b style={{ fontSize: 13.5 }}>{mmss(clip.secs)}</b><IconBtn n="refresh_rounded" color="var(--sub)" onClick={add} /><IconBtn n="close_rounded" color="var(--sub)" onClick={() => { au.current?.pause(); setClip(null); setPlaying(false); setBgm(false); }} /></div>
-      <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('bgm_label')}<small>{s.t('bgm_note')}</small></div><Toggle v={bgm} on={setBgm} /></div></div> : null}
+      <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('bgm_label')}</div><Toggle v={bgm} on={setBgm} /></div>
+      {audSplit(rand).join() === 'public' ? <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('jeyp_toggle')}<small>{s.t('jeyp_toggle_d')}</small></div><Toggle v={toJeyp} on={setToJeyp} /></div> : null}</div> : null}
+    {jsrc ? <div className="cp-att row2" style={{ gap: 10 }}><HIcon k="jeyp" size={20} /><div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 14.5 }}>{s.t('jeyp_src')}</b><div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{s.t('jeyp_by')} @{jsrc.owner}</div></div><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setJsrc(null)} /></div> : null}
+    {topicOpen || topic ? <div className="cp-att" style={{ padding: '8px 14px' }}><div className="row2" style={{ gap: 8 }}><Icon n="label_outline_rounded" size={18} color="var(--sub)" /><input value={topic} maxLength={200} onChange={(e) => setTopic(e.target.value)} placeholder={s.t('topic_ph')} style={{ flex: 1, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 }} /><small style={{ color: 'var(--sub)' }}>{topic.length}/200</small></div></div> : null}
     {pm ? <div style={{ position: 'relative', borderRadius: 22, overflow: 'hidden', background: 'var(--soft)', marginTop: 12 }}>
       {pm.kind === 'image' ? <img src={pm.url} alt="" style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: 'rgba(0,0,0,.06)' }} /> : <video src={pm.url} muted loop autoPlay playsInline style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: '#000' }} />}
       <button className="tap" aria-label="Hapus" onClick={() => { URL.revokeObjectURL(pm.url); setPm(null); }} style={{ position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={19} /></button></div> : null}
@@ -359,6 +364,8 @@ export function ComposeScreen() {
       {tool('schedule_rounded', s.t('cp_time'), expOpen || (exp.custom && !!expMs(exp)), () => setExpOpen((v) => !v))}
       {tool('lock_rounded', s.t('cp_sched'), schOpen || (sch.custom && !!expMs(sch)), () => setSchOpen((v) => !v))}
       {tool('link_rounded', s.t('cp_link'), linkOpen || media.length > 0, () => setLinkOpen((v) => !v))}
+      {tool('label_outline_rounded', s.t('topic'), topicOpen || !!topic, () => setTopicOpen((v) => !v))}
+      <button className={`tap cp-t${jsrc ? ' on' : ''}`} aria-label={s.t('jeyp_pick')} title={s.t('jeyp_pick')} disabled={busy || !!clip || !!pm} onClick={async () => { const a = await pickJeyp(); if (a) { setJsrc(a); setBgm(true); } }}><HIcon k="jeyp" size={20} /></button>
     </div>
     <div className="cp-sec">
       <Pick label={s.t('who_see')} value={rand} opts={withLabels(uploadAud)} on={async (v) => { setRand(v); if (audSplit(v).includes('accounts') && !Object.keys(picked).length) { const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (r) { setPicked(r); if (!Object.keys(r).length) { const l = audSplit(v).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); } } } }} />

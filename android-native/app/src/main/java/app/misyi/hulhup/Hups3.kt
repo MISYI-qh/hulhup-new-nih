@@ -275,7 +275,7 @@ import org.json.JSONObject
     var pprof by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var bgm by remember { mutableStateOf(false) }
-    var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<A?>(null) }
+    var topic by remember { mutableStateOf("") }; var topicOpen by remember { mutableStateOf(false) }; var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<A?>(null) }
     var rand by remember { mutableStateOf("public") }
     var picked by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
     val media = remember { mutableStateListOf<String>() }
@@ -348,7 +348,8 @@ import org.json.JSONObject
         busy = true
         var id: Int? = null
         try {
-            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null && jeypSrc == null) 0 else 1).put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
+            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null && jeypSrc == null) 0 else 1); if (topic.isNotBlank()) b.put("topic", topic.trim())
+            b.put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
             val js = jeypSrc
             if (js != null) { b.put("bgm", true).put("bgm_src", js.id) } else if (c != null) { b.put("bgm", bgm); if (toJeyp && audSplit(rand) == listOf("public")) b.put("in_jeyp", true) }
             if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) }
@@ -420,6 +421,14 @@ import org.json.JSONObject
                     }
                 }
             }
+            if (editId == null && (topicOpen || topic.isNotEmpty())) Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Label, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (topic.isEmpty()) HText(s.t("topic_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
+                    BasicTextField(topic, { if (it.length <= 200 && !it.contains('\n')) topic = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
+                }
+                HText("${topic.length}/200", 11.5f, color = sub())
+            }
             jeypSrc?.let { js -> Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 HIcon(HK.jeyp, size = 20.dp, color = ink()); Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) { HText(s.t("jeyp_src"), 14.5f, FontWeight.ExtraBold); HText("${s.t("jeyp_by")} @${js.owner}", 12.5f, color = sub()) }
@@ -456,6 +465,7 @@ import org.json.JSONObject
                 ToolBtn(Icons.Rounded.Event, schOpen || (sch.custom && sch.ms() > 0)) { schOpen = !schOpen }
                 ToolBtn(Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0)) { expOpen = !expOpen }
                 ToolBtn(Icons.Rounded.Link, linkOpen || media.isNotEmpty()) { linkOpen = !linkOpen }
+                if (editId == null) ToolBtn(Icons.Outlined.Label, topicOpen || topic.isNotEmpty()) { topicOpen = !topicOpen }
                 Tap(scale = .9f, onTap = if (clip == null && mclip == null && !busy) ({ sc.launch { val a = pickJeyp(); if (a != null) { jeypSrc = a; bgm = true } } }) else null) {
                     Box(Modifier.size(38.dp).alpha(if (clip == null && mclip == null) 1f else .35f).background(if (jeypSrc != null) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { HIcon(HK.jeyp, size = 20.dp, color = if (jeypSrc != null) bgOf() else ink()) }
                 }

@@ -2486,5 +2486,17 @@
 "trim_note_a": [
 "Audiomu {n} detik. Geser untuk memilih bagian 15 detik yang dipakai.",
 "Your audio is {n} seconds. Slide to choose the 15 seconds to use."
-]
+],
+"jeyp": ["Jeyp", "Jeyp"],
+"jeyp_sub": ["Audio dari pengguna yang bebas dipakai siapa pun sebagai backsound.", "Audio from users that anyone can use as a backsound."],
+"jeyp_use": ["Pakai", "Use"],
+"jeyp_in": ["Masuk Jeyp", "Added to Jeyp"],
+"jeyp_by": ["oleh", "by"],
+"jeyp_empty": ["Belum ada audio di Jeyp", "No audio in Jeyp yet"],
+"jeyp_toggle": ["Masukkan ke Jeyp", "Add to Jeyp"],
+"jeyp_toggle_d": ["Siapa pun boleh memakai audio ini sebagai backsound.", "Anyone may use this audio as a backsound."],
+"jeyp_pick": ["Pilih dari Jeyp", "Pick from Jeyp"],
+"jeyp_src": ["Backsound dari Jeyp", "Backsound from Jeyp"],
+"topic": ["Topik", "Topic"],
+"topic_ph": ["Tambah topik (maks 200 karakter)", "Add a topic (max 200 characters)"]
 }

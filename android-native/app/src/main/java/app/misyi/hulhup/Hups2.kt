@@ -202,7 +202,8 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             OwnerRow(a, more = { sc.launch { postMenu(a, onDeleted) } })
             Box(Modifier.padding(top = 4.dp, end = 8.dp)) { AudChip(a.rand, a.to) }
             // Di daftar Hups dan profil, teks post tampil penuh (pemotongan + Selengkapnya hanya di popup Acak).
-            if (text.isNotEmpty()) Box(Modifier.padding(0.dp, 6.dp, 8.dp, 0.dp)) { MentionText(text, st, hideQuote = true, ptag = a.ptag) }
+            if (text.isNotEmpty()) TopicChip(a.topic)
+            Box(Modifier.padding(0.dp, 6.dp, 8.dp, 0.dp)) { MentionText(text, st, hideQuote = true, ptag = a.ptag) }
             val qr = quoteRef(text)
             if (qr != null) QuoteCard(qr.id)
             MediaStrip(postMedia(text, a.media))
@@ -331,5 +332,14 @@ object HupsCache {
     Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .72f).dp).verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 22.dp)) {
         HText(Store.t("pin_title"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp, bottom = 12.dp))
         for (a in pins) PostCard(a, scope = owner)
+    }
+}
+
+/** Topik post: label kecil di atas tulisan. */
+@Composable fun TopicChip(t: String) {
+    if (t.isEmpty()) return
+    Row(Modifier.padding(top = 6.dp, end = 8.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Label, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp))
+        HText(t, 12.5f, FontWeight.Bold, sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

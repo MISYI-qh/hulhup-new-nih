@@ -3,7 +3,7 @@ export function Icon({ n, size = 24, color, style }: { n: string; size?: number;
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={color || 'currentColor'} aria-hidden="true" style={{ flex: 'none', ...style }} dangerouslySetInnerHTML={{ __html: ICONS[n] || '' }} />;
 }
 
-export type HK = 'sorot' | 'comment' | 'hups' | 'acak' | 'save' | 'share' | 'add' | 'menu';
+export type HK = 'sorot' | 'comment' | 'hups' | 'acak' | 'save' | 'share' | 'add' | 'menu' | 'jeyp';
 /** Ikon buatan sendiri (terjemahan _HPainter): garis tipis berujung bulat. */
 export function HIcon({ k, filled, size = 24, color = 'currentColor', burst = 1 }: { k: HK; filled?: boolean; size?: number; color?: string; burst?: number }) {
   const st = { stroke: color, strokeWidth: 1.7, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -25,6 +25,7 @@ export function HIcon({ k, filled, size = 24, color = 'currentColor', burst = 1 
         </g> : null}
       </>; break;
     }
+    case 'jeyp': body = <><rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5.6" {...st} />{L(8.2, 10, 8.2, 14)}{L(12, 7.6, 12, 16.4)}{L(15.8, 9.6, 15.8, 14.4)}</>; break;
     case 'save': body = <path d="M7.5 3.6H16.5A1.5 1.5 0 0 1 18 5.1V20.4L12 16.2L6 20.4V5.1A1.5 1.5 0 0 1 7.5 3.6Z" {...(filled ? fl : st)} />; break;
     case 'comment': body = <><path d="M6.5 4H17.5A3.5 3.5 0 0 1 21 7.5V13A3.5 3.5 0 0 1 17.5 16.5H12.4L8 20.4V16.5H6.5A3.5 3.5 0 0 1 3 13V7.5A3.5 3.5 0 0 1 6.5 4Z" {...st} />{L(8, 9, 16, 9)}{L(8, 12.2, 13, 12.2)}</>; break;
     case 'hups': body = <><circle cx="5.6" cy="6" r="2.4" {...st} /><circle cx="5.6" cy="17.4" r="2.4" {...st} />{L(5.6, 8.4, 5.6, 15)}{L(10.6, 5, 20, 5)}{L(10.6, 8.4, 16.4, 8.4)}{L(10.6, 16.4, 20, 16.4)}{L(10.6, 19.8, 15.4, 19.8)}</>; break;
