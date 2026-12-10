@@ -308,7 +308,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (order.size == 1) LinkEmbed(order[0]) else {
             val w = maxWidth * .82f
-            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(order, key = { it }) { u -> Box(Modifier.width(w)) { LinkEmbed(u) } }
             }
         }
@@ -368,7 +368,7 @@ fun postMedia(text: String, media: List<String>): List<String> {
                     Tap(Modifier.align(Alignment.TopEnd), onTap = if (enabled) ({ media.removeAt(i) }) else null) {
                         Box(Modifier.padding(6.dp).size(24.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(15.dp), tint = Color.White) }
                     }
-                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (i > 0) Tap(onTap = { val t = media[i]; media[i] = media[i - 1]; media[i - 1] = t }) { Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronLeft, null, Modifier.size(18.dp), tint = Color.White) } }
                         if (i < media.size - 1) Tap(onTap = { val t = media[i]; media[i] = media[i + 1]; media[i + 1] = t }) { Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = Color.White) } }
                     }
@@ -454,7 +454,7 @@ private suspend fun fetchQuote(id: Int): A? {
     val text = remember(raw) { hiddenRanges(raw).sortedByDescending { it.at }.fold(raw) { acc, r -> acc.substring(0, r.at).trimEnd() + acc.substring(r.at + r.len).trimStart().let { x -> if (x.isEmpty()) "" else "\n$x" } }.trim() }
     val qMedia = remember(raw, q.media) { postMedia(raw, q.media).filter { quoteRef(it) == null } }
     Tap(Modifier.embedPad(), .99f, onTap = { openPost(q) }) {
-        Column(Modifier.fillMaxWidth().wrapContentHeight().clip(shape).border(1.dp, ink().copy(alpha = .14f), shape).padding(14.dp, 12.dp, 14.dp, 10.dp)) {
+        Column(Modifier.fillMaxWidth().wrapContentHeight().clip(shape).border(1.dp, ink().copy(alpha = .14f), shape).padding(16.dp, 14.dp, 16.dp, 12.dp)) {
             if (q.pprof) Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(q.ownerAvatar, q.ownerName, 26.dp); Spacer(Modifier.width(8.dp))
                 HText(q.ownerName, 14.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
@@ -590,4 +590,4 @@ object FrameCache {
 
 /** Di dalam kartu kutipan, media tidak diberi ruang kanan tambahan (itu yang membuatnya keluar dari bingkai). */
 val LocalQuoted = androidx.compose.runtime.compositionLocalOf { false }
-@Composable fun Modifier.embedPad(): Modifier = this.padding(top = 6.dp, end = if (LocalQuoted.current) 0.dp else 8.dp)
+@Composable fun Modifier.embedPad(): Modifier = this.padding(top = 6.dp, end = if (LocalQuoted.current) 10.dp else 8.dp)

@@ -197,7 +197,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val tm = rememberTextMeasurer()
     val st = TextStyle(fontSize = 15.5.sp, lineHeight = (15.5 * 1.45).sp, fontFamily = Outfit)
     Tap(modifier, .99f, onTap = { openPost(a) }) {
-        Column(Modifier.padding(bottom = 10.dp).shadow(9.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(.10f), spotColor = Color.Black.copy(.14f))
+        Column(Modifier.padding(bottom = 12.dp).shadow(9.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(.10f), spotColor = Color.Black.copy(.14f))
             .background(cardC(), RoundedCornerShape(28.dp)).border(1.dp, ink().copy(alpha = .07f), RoundedCornerShape(28.dp)).padding(16.dp, 12.dp, 8.dp, 2.dp)) {
             OwnerRow(a, more = { sc.launch { postMenu(a, onDeleted) } })
             Box(Modifier.padding(top = 4.dp, end = 8.dp)) { AudChip(a.rand, a.to) }
