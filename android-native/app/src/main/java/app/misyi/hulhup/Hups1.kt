@@ -273,14 +273,15 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
 }
 
 /** Penanda backsound: audio post yang terputar otomatis saat post terlihat. Pembaca bisa mematikannya. */
-@Composable fun BgmBar(a: A) {
+@Composable fun BgmBar(a: A, scope: Any? = null) {
     if (Store.me == null) return
     val s = Store; val sc = rememberCoroutineScope(); s.rev
     val live = s.bgmKey == a.id && !s.bgmMuted
-    Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    DisposableEffect(a.id) { onDispose { if (Store.bgmKey == a.id) Store.stopBgm() } }
+    Row(Modifier.visTrack { v -> if (!v && Store.bgmKey == a.id) Store.stopBgm() }.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.MusicNote, null, Modifier.size(15.dp), tint = if (live) ink() else sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp))
-        HText(s.t("bgm_tag") + (if (a.bgmBy.isNotEmpty()) " · @" + a.bgmBy else ""), 14f, if (live) FontWeight.Bold else FontWeight.Medium, if (live) ink() else sub(), Modifier.weight(1f), maxLines = 1)
-        Tap(onTap = { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey != a.id && !s.bgmMuted && a.files.isNotEmpty()) sc.launch { s.playBgm(a.id, bgmUrl(a)) } }) {
+        HText(if (a.bgmSrc > 0) s.t("jeyp_from") + " · @" + a.bgmBy + " · #" + a.bgmSrc else s.t("bgm_tag"), 14f, if (live) FontWeight.Bold else FontWeight.Medium, if (live) ink() else sub(), Modifier.weight(1f), maxLines = 1)
+        Tap(onTap = { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey != a.id && !s.bgmMuted && a.files.isNotEmpty()) sc.launch { s.playBgm(a.id, bgmUrl(a), scope = scope) } }) {
             Icon(if (s.bgmMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(6.dp).size(20.dp), tint = if (s.bgmMuted) sub() else ink())
         }
     }

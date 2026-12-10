@@ -83,7 +83,7 @@ export function HupsFeed({ filter, base = '/hups', header, initial }: { filter: 
     }, 600);
     const vis = () => { if (document.visibilityState !== 'visible') store.leaveBgm(scope.current); };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); store.leaveBgm(scope.current); };
   }, []);
 
   if (loading) return <Loader />;

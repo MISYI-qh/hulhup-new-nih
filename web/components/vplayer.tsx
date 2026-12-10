@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { store } from '@/lib/store';
 
 const SPEEDS = [1, 1.5, 2];
 const fmt = (n: number) => { if (!isFinite(n) || n < 0) n = 0; const m = Math.floor(n / 60), s = Math.floor(n % 60); return `${m}:${String(s).padStart(2, '0')}`; };
@@ -30,7 +31,7 @@ export function VPlayer({ url, poster, onBad, maxH = 460 }: { url: string; poste
   const shown = ui || !play || drag;
   return <div ref={box} className="vp" style={fs || !ratio ? undefined : { width: `min(100%, ${maxH * ratio}px)` }} onClick={(e) => { e.stopPropagation(); if ((e.target as HTMLElement).closest('.vpc')) return; shown && play ? toggle() : (poke(), play || toggle()); }} onMouseMove={poke}>
     <video ref={v} src={url} poster={poster} autoPlay loop playsInline controlsList="nodownload noplaybackrate noremoteplayback" disablePictureInPicture disableRemotePlayback onContextMenu={(e) => e.preventDefault()}
-      onError={onBad} onPlay={() => setPlay(true)} onPause={() => setPlay(false)} onWaiting={() => setWait(true)} onPlaying={() => setWait(false)} onCanPlay={() => setWait(false)}
+      onError={onBad} onPlay={() => { setPlay(true); store.stop(); store.claimVideo(() => v.current?.pause()); }} onPause={() => setPlay(false)} onWaiting={() => setWait(true)} onPlaying={() => setWait(false)} onCanPlay={() => setWait(false)}
       onLoadedMetadata={(e) => { const t = e.target as HTMLVideoElement; setDur(t.duration); if (t.videoWidth && t.videoHeight) setRatio(t.videoWidth / t.videoHeight); }} onTimeUpdate={(e) => { if (!drag) setCur((e.target as HTMLVideoElement).currentTime); }} />
     {wait && play ? <div className="vp-spin" /> : null}
     {!play ? <button className="vp-big tap" aria-label="Putar" onClick={(e) => { e.stopPropagation(); toggle(); }}><Icon n="play_arrow_rounded" size={40} /></button> : null}

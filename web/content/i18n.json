@@ -2490,6 +2490,14 @@
 "jeyp": ["Jeyp", "Jeyp"],
 "jeyp_sub": ["Audio dari pengguna yang bebas dipakai siapa pun sebagai backsound.", "Audio from users that anyone can use as a backsound."],
 "jeyp_use": ["Pakai", "Use"],
+"jeyp_posted": ["Masuk ke Jeyp", "Added to Jeyp"],
+"jeyp_title_ph": ["Judul audio (maks 50 karakter)", "Audio title (max 50 characters)"],
+"jeyp_need_title": ["Isi judul audio untuk Jeyp", "Add a title for the Jeyp audio"],
+"jeyp_deleted": ["Dihapus dari Jeyp", "Removed from Jeyp"],
+"jeyp_del_q": ["Audio ini hilang dari Jeyp, dan backsound di post lain yang memakainya ikut hilang. Postmu sendiri tidak terhapus.", "This audio leaves Jeyp, and the backsound in other posts using it disappears. Your own posts are not deleted."],
+"jeyp_del": ["Hapus dari Jeyp", "Remove from Jeyp"],
+"jeyp_from": ["Audio dari Jeyp", "Audio from Jeyp"],
+"jeyp_use2": ["Pakai backsound ini", "Use this backsound"],
 "jeyp_in": ["Masuk Jeyp", "Added to Jeyp"],
 "jeyp_by": ["oleh", "by"],
 "jeyp_empty": ["Belum ada audio di Jeyp", "No audio in Jeyp yet"],
@@ -2498,6 +2506,6 @@
 "jeyp_pick": ["Pilih dari Jeyp", "Pick from Jeyp"],
 "jeyp_src": ["Backsound dari Jeyp", "Backsound from Jeyp"],
 "topic": ["Topik", "Topic"],
-"topic_ph": ["Tambah topik (maks 200 karakter)", "Add a topic (max 200 characters)"],
+"topic_ph": ["Tambah topik (maks 50 karakter)", "Add a topic (max 50 characters)"],
 "jeyp_search": ["Cari nama atau waktu (mis. 10/12 atau kemarin)", "Search name or time (e.g. 10/12 or yesterday)"]
 }

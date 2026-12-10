@@ -8,6 +8,7 @@ import { Empty, Field, IconBtn, Loader, PBtn, Seg, Toggle, confirmDlg, sheet, to
 import { AiTag, Avatar, MentionText, badgeColor } from './rich';
 import { Pick, askLabel, audIcon, chooseSheet, profileAud, relKinds, reportSheet, withLabels } from './aud';
 import { PostCard } from './post';
+import { JeypRow, loadJeyp, removeJeyp, type JeypItem } from './jeyp';
 import LogoRefresh from './LogoRefresh';
 import { BirthField, StreakChip, UserTile } from './screens1';
 import { A, Api, U, arr, store, useStore } from '@/lib/store';
@@ -117,7 +118,9 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
   const switchTab = (v: number) => { setTab(v); history.replaceState(null, '', v === 2 ? '/me/sorot' : v === 3 ? '/me/saved' : `/@${u}`); };
   const stat = (c: number, label: string, href: string, dot = false) => <Link href={href} className="stat tap"><b>{s.fmt(c)}</b>{label}{dot ? <i style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--heart)', marginLeft: 6, alignSelf: 'center' }} /> : null}</Link>;
 
-  const shown = tab === 2 ? liked : tab === 3 ? saved : list;
+  const shown = tab === 2 ? liked : tab === 3 ? saved : tab === 4 ? [] : list;
+  const [jl, setJl] = useState<JeypItem[]>([]); const [jdone, setJdone] = useState(false);
+  useEffect(() => { if (tab === 4) { setJdone(false); loadJeyp(u, '', 0).then((r) => setJl(r.items)).catch(() => {}).finally(() => setJdone(true)); } }, [tab, u]);
   const gone = (id: number) => { setList((c) => c.filter((e) => e.id !== id)); setLiked((c) => c.filter((e) => e.id !== id)); setSaved((c) => c.filter((e) => e.id !== id)); };
   return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : null}>
     {(loading || !s.ready) && !(initial?.user && user) ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>
@@ -140,8 +143,8 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
           <button className="tap row2" style={{ justifyContent: 'center', padding: 10, color: 'var(--sub)', fontSize: 13, fontWeight: 600, gap: 6 }} onClick={() => reportSheet({ user: user.username })}><Icon n="flag_outlined" size={16} />{s.t('report')}</button></div> : null}
         {!mine && !s.me ? <PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login')}</PBtn> : null}
       </div>
-      <div style={{ height: 14 }} /><div style={{ padding: '0 20px' }}><Seg<number> items={[[0, s.t('posts_tab')], ...(mine ? [[2, s.t('sorot_tab')], [3, s.t('saved_tab')]] as [number, string][] : [])]} value={tab} on={switchTab} /></div><div style={{ height: 14 }} />
-      {locked && !mine ? <Empty icon="lock_outline_rounded" text={s.t('locked')} /> : !shown.length ? <Empty icon="graphic_eq_rounded" text={tab === 2 ? s.t('empty_liked') : tab === 3 ? s.t('empty_saved') : s.t('no_posts')} />
+      <div style={{ height: 14 }} /><div style={{ padding: '0 20px' }}><Seg<number> items={[[0, s.t('posts_tab')], [4, s.t('jeyp')], ...(mine ? [[2, s.t('sorot_tab')], [3, s.t('saved_tab')]] as [number, string][] : [])]} value={tab} on={switchTab} /></div><div style={{ height: 14 }} />
+      {locked && !mine ? <Empty icon="lock_outline_rounded" text={s.t('locked')} /> : tab === 4 ? (jl.length ? <div style={{ padding: '0 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>{jl.map((a) => <JeypRow key={a.id} a={a} onDelete={async () => { if (await removeJeyp(a)) setJl((c) => c.filter((x) => x.id !== a.id)); }} />)}</div> : jdone ? <Empty icon="graphic_eq_rounded" text={s.t('jeyp_empty')} /> : null) : !shown.length ? <Empty icon="graphic_eq_rounded" text={tab === 2 ? s.t('empty_liked') : tab === 3 ? s.t('empty_saved') : s.t('no_posts')} />
         : <div style={{ padding: '0 20px' }}>{shown.map((a) => <PostCard key={`${tab}_${a.id}`} a={a} scope={scope.current} onDeleted={() => gone(a.id)} />)}</div>}
       {view && user.avatar ? <ImageViewer url={user.avatar} name={user.name} close={() => setView(false)} /> : null}
     </div></LogoRefresh>}</Screen>;

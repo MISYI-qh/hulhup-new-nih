@@ -39,7 +39,7 @@ export type Poll = { allow_change?: boolean; ended?: boolean; ends_at?: number; 
 export class A {
   id: number; secs: number; created: number; edited: number; comments: number; desc: string; url: string; vis: string; rand: string; owner: string; ownerName: string; to: string[];
   ownerAvatar: string | null; popup: boolean; pprof: boolean; gone: boolean; ownerVerified: boolean; long: boolean; inRand: boolean; inHups: boolean; bgm: boolean; ai: boolean; ownerAvatarAi: boolean;
-  inJeyp = false; jeypAt = 0; topic = ''; bgmBy = '';
+  inJeyp = false; jeypAt = 0; topic = ''; bgmBy = ''; bgmSrc = 0;
   aiKind: string; ownerAvatarAiKind: string; bgmIdx: number; text: string | null; files: File[]; likes: number; plays: number; views: number; liked: boolean; saved: boolean; media: string[]; ptag: boolean; kind: string; poll: Poll | null; expiresAt: number; pinned: boolean; pinUntil: number; unlockAt: number; hidden: string[]; lock: string[];
   constructor(j: any) {
     this.id = j.id; this.secs = j.secs ?? 0; this.created = j.created ?? 0; this.edited = j.edited ?? 0; this.desc = j.desc ?? ''; this.url = j.url ?? ''; this.vis = j.vis ?? 'public'; this.rand = j.rand ?? 'public';
@@ -47,7 +47,7 @@ export class A {
     this.likes = j.likes ?? 0; this.plays = Number(j.plays ?? 0); this.views = Number(j.views ?? 0); this.liked = j.liked === true; this.long = j.long === true; this.inRand = j.in_rand !== false; this.inHups = j.in_hups === true;
     this.comments = j.comments ?? 0; this.saved = j.saved === true; this.bgm = j.bgm === true; this.ai = j.ai === true; this.ownerAvatarAi = j.owner_avatar_ai === true;
     this.aiKind = `${j.ai_kind ?? (j.ai === true ? 'made' : '')}`; this.ownerAvatarAiKind = `${j.owner_avatar_ai_kind ?? (j.owner_avatar_ai === true ? 'made' : '')}`;
-    this.inJeyp = j.in_jeyp === true; this.jeypAt = Number(j.jeyp_at ?? 0); this.topic = `${j.topic ?? ''}`; this.bgmBy = `${j.bgm_by ?? ''}`;
+    this.inJeyp = j.in_jeyp === true; this.jeypAt = Number(j.jeyp_at ?? 0); this.topic = `${j.topic ?? ''}`; this.bgmBy = `${j.bgm_by ?? ''}`; this.bgmSrc = Number(j.bgm_src ?? 0);
     this.bgmIdx = Number(j.bgm_idx ?? 0); this.text = j.text ?? null; this.to = arr(j.to).map((e) => `${e?.username}`);
     this.media = Array.isArray(j.media) ? j.media.map((x: any) => `${x}`) : []; this.ptag = j.ptag === true; this.kind = `${j.kind ?? 'audio'}`; this.gone = j.gone === true; this.poll = j.poll ?? null; this.expiresAt = Number(j.expires_at ?? 0); this.pinned = j.pinned === true; this.pinUntil = Number(j.pin_until ?? 0);
     this.unlockAt = Number(j.unlock_at ?? 0); this.hidden = Array.isArray(j.hidden) ? j.hidden.map(String) : []; this.lock = Array.isArray(j.lock) ? j.lock.map(String) : [];
@@ -324,6 +324,7 @@ export class Store {
     for (const k of ls.json<string[]>('pend_count', [])) this.pend.add(k);
     for (const k of [...this.pend]) { const m = /^(play|view)(\d+)$/.exec(k); if (!m) { this.pend.delete(k); continue; } this.send(null, m[1], Number(m[2])); }
   }
+  pendingJeyp: { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean } | null = null;
   countPlay(a: A) { if (!a.bgm && a.files.length) this.count(a, 'play'); }
   countView(a: A) { this.count(a, 'view'); }
   needNet() { if (this.online) return true; this.banner?.(this.t('need_net')); return false; }
@@ -376,6 +377,7 @@ export class Store {
   async playUrl(key: number, url: string, o: { force?: boolean; loop?: boolean; scope?: unknown } = {}) {
     if (!url) return;
     if (!o.force && this.playing === key) { this.stop(); return; }
+    this.dropVideo();
     this.playing = key; this.scope = o.scope ?? null; this.pos = 0; this.dur = 0; this.notify();
     const p = this.audio(); p.pause();
     p.loop = o.loop ?? true;
@@ -387,6 +389,11 @@ export class Store {
   }
   stop() { this.p?.pause(); this.playing = null; this.scope = null; this.pos = 0; this.notify(); }
   leave(scope: unknown) { if (this.scope === scope && this.playing != null) queueMicrotask(() => this.stop()); }
+
+  // Hanya satu video aktif; audio biasa menghentikan video dan sebaliknya. Backsound tidak ikut terhenti.
+  private vidPause: (() => void) | null = null;
+  claimVideo(pause: () => void) { const o = this.vidPause; this.vidPause = pause; try { o?.(); } catch {} }
+  dropVideo() { const o = this.vidPause; this.vidPause = null; try { o?.(); } catch {} }
 
   // backsound: pemutar kedua, jalan bersamaan, bisa dimatikan
   async playBgm(key: number, url: string, scope?: unknown) {

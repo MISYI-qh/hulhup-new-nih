@@ -792,35 +792,40 @@ test('check-in streak: sekali sehari, bertambah bila berurutan', async () => {
   assert.deepEqual([b.streak, b.days, b.new], [1, 1, false]);
 });
 
-test('Jeyp: audio boleh masuk galeri, siapa pun bisa memakainya sebagai backsound', async () => {
+test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik pegang kendali', async () => {
   const a = await reg('jeypa'), b = await reg('jeypb');
-  const p = await mkpost(a, 'lagu', { rand: ['public'], in_jeyp: true });
+  assert.equal((await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'x', audios: 1, in_jeyp: true } })).error, 'need_title');
+  const p = await mkpost(a, 'lagu', { rand: ['public'], in_jeyp: true, jeyp_title: '  Lagu   santai ' });
   const g = await call('GET', '/jeyp', { token: b });
-  assert.deepEqual(g.items.map((x) => x.id), [p.id]);
-  assert.ok(g.items[0].in_jeyp && g.items[0].jeyp_at > 0 && g.items[0].owner === 'jeypa');
-  // dipakai sebagai backsound oleh orang lain: berkas disalin, tanpa unggah
-  const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: p.id } });
+  assert.equal(g.items.length, 1);
+  const jid = g.items[0].id;
+  assert.ok(g.items[0].title === 'Lagu santai' && g.items[0].owner === 'jeypa' && g.items[0].created > 0);
+  assert.ok((await call('GET', `/jeyp/${jid}/file`, { token: b })).binary);
+  // upload khusus Jeyp: tanpa post
+  const only = await call('POST', '/jeyp?title=Khusus%20jeyp&secs=3', { token: b, raw: mp3() });
+  assert.ok(only.id, JSON.stringify(only));
+  assert.equal((await call('POST', '/jeyp?title=' + 'a'.repeat(51), { token: b, raw: mp3() })).error, 'too_long');
+  assert.equal((await call('POST', '/jeyp?title=', { token: b, raw: mp3() })).error, 'need_title');
+  // dipakai sebagai backsound: menunjuk berkas yang sama, ada nama pemilik
+  const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: jid } });
   assert.ok(n.id, JSON.stringify(n));
   assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
-  assert.equal((await call('GET', `/audios/${n.id}`, { token: b })).audio?.bgm_by ?? 'jeypa', 'jeypa');
-  // pencarian: nama pengunggah dan waktu
-  assert.equal((await call('GET', '/jeyp?q=jeypa', { token: b })).items.length, 1);
-  assert.equal((await call('GET', '/jeyp?q=@zzz', { token: b })).items.length, 0);
-  const d = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-  assert.equal((await call('GET', `/jeyp?q=${d}`, { token: b })).items.length, 1);
-  assert.equal((await call('GET', '/jeyp?q=hari%20ini', { token: b })).items.length, 1);
-  assert.equal((await call('GET', '/jeyp?q=2020-01-01', { token: b })).items.length, 0);
-  assert.equal((await call('GET', '/jeyp', { token: b })).items.some((x) => x.id === n.id), false); // salinan tidak otomatis masuk Jeyp
-  // sumber yang tidak ada di Jeyp ditolak
-  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'x', audios: 1, bgm: true, bgm_src: n.id } })).error, 'not_found');
+  assert.equal((await call('GET', `/posts/${n.id}`, { token: b })).post.bgm_by, 'jeypa');
+  // pencarian: judul, nama, id, waktu
+  const f = async (q) => (await call('GET', '/jeyp?q=' + encodeURIComponent(q), { token: b })).items.length;
+  assert.equal(await f('santai'), 1); assert.equal(await f('jeypa'), 1); assert.equal(await f('@zzz'), 0);
+  assert.equal(await f('#' + jid), 1); assert.equal(await f('hari ini'), 2); assert.equal(await f('2020-01-01'), 0);
+  assert.equal((await call('GET', '/jeyp?by=jeypb', { token: b })).items.length, 1);
+  // menghapus POST tidak menghapus audio Jeyp
+  assert.equal((await call('DELETE', `/audios/${p.id}`, { token: a })).ok, true);
+  assert.equal(await f('santai'), 1);
+  assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
   const tp = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'bertopik', audios: 0, topic: '  Musik   santai ' } });
   assert.equal((await call('GET', `/posts/${tp.id}`, { token: b })).post.topic, 'Musik santai');
-  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, topic: 'a'.repeat(201) } })).error, 'too_long');
-  // hanya pemilik yang boleh mengeluarkan dari Jeyp
-  assert.equal((await call('POST', `/audios/${p.id}/jeyp`, { token: b, body: { on: false } })).error, 'not_found');
-  assert.equal((await call('POST', `/audios/${p.id}/jeyp`, { token: a, body: { on: false } })).in_jeyp, false);
-  assert.equal((await call('GET', '/jeyp', { token: b })).items.length, 0);
-  // pemilik tetap memegang kendali: keluar dari Jeyp -> backsound di post pemakai ikut hilang
+  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, topic: 'a'.repeat(51) } })).error, 'too_long');
+  // hanya pemilik yang boleh menghapus dari Jeyp; setelah itu backsound pemakai hilang
+  assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: b })).error, 'not_found');
+  assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: a })).ok, true);
+  assert.equal(await f('santai'), 0);
   assert.ok(!(await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
-  assert.equal((await call('DELETE', `/audios/${p.id}`, { token: a })).ok, true);
 });

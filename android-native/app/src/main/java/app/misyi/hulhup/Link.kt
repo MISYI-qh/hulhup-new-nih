@@ -183,7 +183,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
-    BoxWithConstraints(Modifier.embedPad()) {
+    BoxWithConstraints(Modifier.embedPad().visTrack { v -> if (autoplay && v && !started && !failed) { auto = true; muted = true; started = true } }) {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
@@ -194,11 +194,11 @@ private suspend fun fetchPreview(url: String): JSONObject? {
 }
 
 /** Video dari URL: tidak diunduh sampai diketuk (hemat kuota), lalu diputar di tempat dengan kontrol buatan sendiri. Kotak mengikuti rasio asli video. */
-@Composable fun PostVideo(fileUri: String) = VideoEmbed(fileUri)
+@Composable fun PostVideo(fileUri: String) = VideoEmbed(fileUri, autoplay = true)
 @Composable fun PostImage(fileUri: String) = ImageEmbed(fileUri, "")
 
-@Composable private fun VideoEmbed(url: String, poster: String? = null, tall: Boolean = false, orig: String? = null, silent: Boolean = false) {
-    var started by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }
+@Composable private fun VideoEmbed(url: String, poster: String? = null, tall: Boolean = false, orig: String? = null, silent: Boolean = false, autoplay: Boolean = false) {
+    var started by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }; var auto by remember { mutableStateOf(false) }
     val host = (try { Uri.parse(orig ?: url).host ?: "" } catch (_: Exception) { "" }).removePrefix("www.")
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val player = remember(started) { if (started) ExoPlayer.Builder(ctx).build() else null }
@@ -221,7 +221,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     fun fmt(ms: Long): String { val s = (ms / 1000).toInt().coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
 
     @Composable fun Ctl(p: ExoPlayer, full: Boolean) {
-        Box(Modifier.fillMaxSize().visTrack { v -> if (!v) { p.pause(); p.volume = 0f; muted = true } else if (silent && !fs) { p.play() } }) {
+        Box(Modifier.fillMaxSize().visTrack { v -> if (!v) { p.pause(); p.volume = 0f; muted = true } else if ((silent || auto) && !fs) { p.play() } }) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { show = !show; tick++ } })
             if (buffering) androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center).size(34.dp), color = Color.White, strokeWidth = 2.5.dp)
             androidx.compose.animation.AnimatedVisibility(show || !playing, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
@@ -229,7 +229,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
                     if (full) Tap(Modifier.align(Alignment.TopStart).statusBarsPadding(), onTap = { fs = false }) { Box(Modifier.padding(12.dp).size(36.dp).background(Color.Black.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = Color.White) } }
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .6f)))).let { if (full) it.navigationBarsPadding() else it }.padding(12.dp, 18.dp, 8.dp, 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Tap(onTap = { tick++; if (playing) p.pause() else p.play() }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.padding(4.dp).size(26.dp), tint = Color.White) }
+                            Tap(onTap = { tick++; if (playing) p.pause() else { Store.stop(); Store.claimVideo { p.pause() }; p.play() } }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.padding(4.dp).size(26.dp), tint = Color.White) }
                             HText(fmt(pos), 11.5f, FontWeight.SemiBold, Color.White, Modifier.padding(start = 4.dp))
                             Box(Modifier.weight(1f).height(28.dp).padding(horizontal = 8.dp)
                                 .pointerInput(dur) { detectTapGestures { o -> if (dur > 0) { p.seekTo((dur * (o.x / size.width)).toLong()); tick++ } } }
@@ -241,7 +241,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
                             Tap(onTap = { tick++; val n = when (speed) { 1f -> 1.5f; 1.5f -> 2f; 2f -> .75f; else -> 1f }; speed = n; p.setPlaybackSpeed(n) }) {
                                 Box(Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .2f)).padding(8.dp, 4.dp)) { HText((if (speed == 1f) "1" else if (speed == 2f) "2" else speed.toString()) + "×", 11.5f, FontWeight.ExtraBold, Color.White) }
                             }
-                            Tap(onTap = { tick++; muted = !muted; p.volume = if (muted) 0f else 1f }) { Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(4.dp).size(22.dp), tint = Color.White) }
+                            Tap(onTap = { tick++; muted = !muted; p.volume = if (muted) 0f else 1f; if (!muted) { Store.stop(); Store.claimVideo { p.pause() } } }) { Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(4.dp).size(22.dp), tint = Color.White) }
                             Tap(onTap = { tick++; fs = !fs }) { Icon(if (full) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, null, Modifier.padding(4.dp).size(24.dp), tint = Color.White) }
                         }
                     }
@@ -260,7 +260,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
                 AndroidView(factory = { PlayerView(it).apply { this.player = player; useController = false; resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM; setShutterBackgroundColor(android.graphics.Color.TRANSPARENT) } },
                     modifier = Modifier.fillMaxSize(), update = { it.player = if (fs) null else player })
                 LaunchedEffect(player) {
-                    try { Store.stop(); player.volume = if (silent) 0f else 1f; player.setMediaItem(MediaItem.fromUri(url)); player.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE; player.prepare(); player.play() } catch (_: Exception) { failed = true }
+                    try { if (!auto) Store.stop(); Store.claimVideo { try { player.pause() } catch (_: Exception) {} }; player.volume = if (silent || auto) 0f else 1f; player.setMediaItem(MediaItem.fromUri(url)); player.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE; player.prepare(); player.play() } catch (_: Exception) { failed = true }
                 }
                 LaunchedEffect(player) { while (true) { pos = player.currentPosition; dur = player.duration.coerceAtLeast(0L); kotlinx.coroutines.delay(250) } }
                 DisposableEffect(player) {

@@ -74,7 +74,7 @@ export async function getAudio(store, key) {
 }
 
 /** Berkas yang masih dipakai post lain (backsound dari Jeyp dipakai bersama, bukan disalin) tidak boleh dihapus. */
-async function dipakai(store, key) { try { return !!(await one('select 1 x from audios where store=$1 and blob_key=$2 limit 1', [store, key])); } catch { return false; } }
+async function dipakai(store, key) { try { return !!(await one('select 1 x from audios where store=$1 and blob_key=$2 union all select 1 from jeyp where store=$1 and blob_key=$2 limit 1', [store, key])); } catch { return false; } }
 
 export async function delAudio(store, key) {
   try {

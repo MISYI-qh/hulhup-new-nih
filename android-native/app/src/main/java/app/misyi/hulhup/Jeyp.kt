@@ -22,18 +22,30 @@ import java.util.Locale
 
 private fun jeypDate(ms: Long): String = try { SimpleDateFormat("d MMM yyyy · HH.mm", Locale(if (Store.lang == "en") "en" else "id")).format(Date(ms)) } catch (_: Exception) { "" }
 
+class JeypItem(j: org.json.JSONObject) {
+    val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine")
+}
+
+/** Muat daftar Jeyp (semua, atau milik satu akun lewat [by]); pasangan (item, offset berikutnya). */
+suspend fun loadJeyp(by: String?, q: String, off: Int): Pair<List<JeypItem>, Int> {
+    val j = Api.req("GET", "/jeyp?off=$off" + (if (!by.isNullOrBlank()) "&by=" + java.net.URLEncoder.encode(by, "UTF-8") else "") + (if (q.isNotBlank()) "&q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else ""))
+    return Pair((j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { JeypItem(it) }, j.optInt("next", 0))
+}
+
+/** Buka halaman buat dengan audio Jeyp ini sebagai backsound. */
+fun useJeyp(it: JeypItem) { Store.pendingJeyp = it; Nav.go("new") }
+
 /** Jeyp: galeri audio. Setiap audio yang pemiliknya izinkan muncul di sini dan boleh dipakai siapa pun sebagai backsound. */
-@Composable fun JeypFeed(onPick: ((A) -> Unit)? = null) {
+@Composable fun JeypFeed(onPick: ((JeypItem) -> Unit)? = null) {
     val s = Store; val sc = rememberCoroutineScope()
-    val items = remember { mutableStateListOf<A>() }
+    val items = remember { mutableStateListOf<JeypItem>() }
     var next by remember { mutableIntStateOf(0) }; var loading by remember { mutableStateOf(true) }; var more by remember { mutableStateOf(false) }; var failed by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     suspend fun load(off: Int) {
         try {
-            val j = Api.req("GET", "/jeyp?off=$off" + if (query.isNotBlank()) "&q=" + java.net.URLEncoder.encode(query.trim(), "UTF-8") else "")
-            val got = (j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { A(it) }
+            val (got, nx) = loadJeyp(null, query, off)
             if (off == 0) items.clear()
-            items.addAll(got.filter { n -> items.none { it.id == n.id } }); next = j.optInt("next", 0); failed = false
+            items.addAll(got.filter { n -> items.none { it.id == n.id } }); next = nx; failed = false
         } catch (_: Exception) { if (off == 0 && items.isEmpty()) failed = true }
         loading = false; more = false
     }
@@ -59,7 +71,7 @@ private fun jeypDate(ms: Long): String = try { SimpleDateFormat("d MMM yyyy · H
             }
             if (!loading && items.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(top = 50.dp), contentAlignment = Alignment.Center) { HText(s.t(if (failed) "e_server" else "jeyp_empty"), 15f, color = sub()) } }
             itemsIndexed(items, key = { _, a -> a.id }) { i, a ->
-                JeypRow(a, onPick)
+                JeypRow(a, onPick, onDelete = { sc.launch { deleteJeyp(a) { items.remove(a) } } })
                 if (i >= items.size - 3 && next > 0 && !more) { more = true; sc.launch { load(next) } }
             }
         }
@@ -67,23 +79,29 @@ private fun jeypDate(ms: Long): String = try { SimpleDateFormat("d MMM yyyy · H
     if (onPick == null) LogoRefresh({ load(0) }, body) else Box(Modifier.fillMaxSize(), content = body)
 }
 
-@Composable private fun JeypRow(a: A, onPick: ((A) -> Unit)?) {
+suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
+    val s = Store
+    if (!confirm(s.t("jeyp_del"), s.t("jeyp_del_q"), s.t("jeyp_del"), true)) return
+    try { Api.req("DELETE", "/jeyp/${a.id}"); done(); toast(s.t("jeyp_deleted")) } catch (e: Exception) { toast(s.err(e), true) }
+}
+
+@Composable fun JeypRow(a: JeypItem, onPick: ((JeypItem) -> Unit)?, onDelete: (() -> Unit)? = null) {
     val s = Store
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp)).padding(14.dp, 12.dp, 14.dp, 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(a.ownerAvatar, a.ownerName, 30.dp); Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                HText("${s.t("jeyp_by")} @${a.owner}", 14.5f, FontWeight.ExtraBold, maxLines = 1)
-                HText("${s.t("jeyp_in")} ${jeypDate(if (a.jeypAt > 0) a.jeypAt else a.created)}", 12.5f, color = sub(), maxLines = 1)
+                HText(a.title, 16f, FontWeight.ExtraBold, maxLines = 2)
+                HText("${s.t("jeyp_by")} @${a.owner} · #${a.id}", 12.5f, color = sub(), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                HText("${s.t("jeyp_in")} ${jeypDate(a.created)}", 12f, color = sub(), maxLines = 1)
             }
-            if (onPick != null) Tap(onTap = { onPick(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t("jeyp_use"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
+            if (onDelete != null && a.mine) Tap(onTap = { onDelete() }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
         }
-        if (a.url.isNotEmpty()) Box(Modifier.padding(top = 0.dp)) { FileBar(a.id, a.url, a.secs) { Store.countPlay(a) } }
-        if (a.desc.isNotBlank()) HText(a.desc.take(120), 13.5f, color = sub(), modifier = Modifier.padding(top = 8.dp), maxLines = 2)
+        FileBar(-a.id, "/jeyp/${a.id}/file", a.secs)
+        Tap(onTap = { if (onPick != null) onPick(a) else useJeyp(a) }) { Box(Modifier.padding(top = 10.dp).background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
     }
 }
 
 /** Pemilih audio dari Jeyp untuk dipakai sebagai backsound. */
-suspend fun pickJeyp(): A? = sheet<A>(full = true) { done ->
+suspend fun pickJeyp(): JeypItem? = sheet<JeypItem>(full = true) { done ->
     Column(Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp)) { JeypFeed { done(it) } }
 }

@@ -164,7 +164,7 @@ import org.json.JSONObject
                             MediaStrip(postMedia(text, p.media))
                             LockedParts(p); GuestCover(p, text)
                             PollView(p)
-                            if (p.files.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { if (p.bgm) BgmBar(p) else AudioBars(p, owner) }
+                            if (p.files.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { if (p.bgm) BgmBar(p, owner) else AudioBars(p, owner) }
                             if (p.pinned || p.expiresAt > 0 || p.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (p.pinned) PinTag(); UnlockChip(p); ExpiryChip(p) }
                             Spacer(Modifier.height(10.dp))
                             PostActions(p) { try { focus.requestFocus() } catch (_: Exception) {} }
@@ -275,7 +275,7 @@ import org.json.JSONObject
     var pprof by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var bgm by remember { mutableStateOf(false) }
-    var topic by remember { mutableStateOf("") }; var topicOpen by remember { mutableStateOf(false) }; var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<A?>(null) }
+    var topic by remember { mutableStateOf("") }; var topicOpen by remember { mutableStateOf(false) }; var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<JeypItem?>(Store.pendingJeyp.also { Store.pendingJeyp = null }) }; var jtitle by remember { mutableStateOf("") }
     var rand by remember { mutableStateOf("public") }
     var picked by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
     val media = remember { mutableStateListOf<String>() }
@@ -323,7 +323,14 @@ import org.json.JSONObject
         val lockSel = lockParts.filter { it !in lockOff }
         if (sch.custom && lockSel.isEmpty()) { toast(s.t("e_need_lock_part"), true); schOpen = true; return }
         if (sch.custom && exp.custom && exp.at <= sch.at + 60000) { toast(s.t("e_expiry_before_unlock"), true); expOpen = true; return }
-        if (!inR && !inH) { toast(s.t("e_need_where"), true); return }
+        val jOnly = toJeyp && c != null && mc == null && editId == null && jeypSrc == null && audSplit(rand) == listOf("public") && !inR && !inH
+        if (toJeyp && c != null && jeypSrc == null && jtitle.isBlank()) { toast(s.t("jeyp_need_title"), true); return }
+        if (!inR && !inH && !jOnly) { toast(s.t("e_need_where"), true); return }
+        if (jOnly) {
+            busy = true
+            try { Api.multi("/jeyp", c!!.paket(), mapOf("secs" to "${c.secs}", "title" to jtitle.trim())); Nav.back(); toast(s.t("jeyp_posted")) } catch (e: Exception) { toast(s.err(e), true); busy = false }
+            return
+        }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
         if (editId != null) {
             busy = true
@@ -351,7 +358,7 @@ import org.json.JSONObject
             val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null && jeypSrc == null) 0 else 1); if (topic.isNotBlank()) b.put("topic", topic.trim())
             b.put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
             val js = jeypSrc
-            if (js != null) { b.put("bgm", true).put("bgm_src", js.id) } else if (c != null) { b.put("bgm", bgm); if (toJeyp && audSplit(rand) == listOf("public")) b.put("in_jeyp", true) }
+            if (js != null) { b.put("bgm", true).put("bgm_src", js.id) } else if (c != null) { b.put("bgm", bgm); if (toJeyp && audSplit(rand) == listOf("public")) b.put("in_jeyp", true).put("jeyp_title", jtitle.trim()) }
             if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) }
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
@@ -419,19 +426,26 @@ import org.json.JSONObject
                         Column(Modifier.weight(1f)) { HText(s.t("jeyp_toggle"), 15f, FontWeight.SemiBold); HText(s.t("jeyp_toggle_d"), 12f, color = sub()) }
                         Toggle(toJeyp) { toJeyp = it }
                     }
+                    if (toJeyp && audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 2.dp, 10.dp, 8.dp).fillMaxWidth().background(bgOf(), RoundedCornerShape(16.dp)).padding(12.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            if (jtitle.isEmpty()) HText(s.t("jeyp_title_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
+                            BasicTextField(jtitle, { if (it.length <= 50 && !it.contains('\n')) jtitle = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
+                        }
+                        HText("${jtitle.length}/50", 11.5f, color = sub())
+                    }
                 }
             }
             if (editId == null && (topicOpen || topic.isNotEmpty())) Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Label, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
                     if (topic.isEmpty()) HText(s.t("topic_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
-                    BasicTextField(topic, { if (it.length <= 200 && !it.contains('\n')) topic = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
+                    BasicTextField(topic, { if (it.length <= 50 && !it.contains('\n')) topic = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
                 }
-                HText("${topic.length}/200", 11.5f, color = sub())
+                HText("${topic.length}/50", 11.5f, color = sub())
             }
             jeypSrc?.let { js -> Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 HIcon(HK.jeyp, size = 20.dp, color = ink()); Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) { HText(s.t("jeyp_src"), 14.5f, FontWeight.ExtraBold); HText("${s.t("jeyp_by")} @${js.owner}", 12.5f, color = sub()) }
+                Column(Modifier.weight(1f)) { HText(js.title, 14.5f, FontWeight.ExtraBold, maxLines = 1); HText("${s.t("jeyp_by")} @${js.owner} · #${js.id}", 12.5f, color = sub()) }
                 Tap(onTap = { jeypSrc = null; bgm = false }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
             } }
             trimReq?.let { (tu, td) ->

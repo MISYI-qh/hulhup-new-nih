@@ -406,6 +406,12 @@ object Store {
         return ProgressiveMediaSource.Factory(f).createMediaSource(MediaItem.fromUri("bytes://a"))
     }
 
+    // Hanya satu video yang boleh aktif; memutar audio biasa menghentikan video (dan sebaliknya). Backsound tidak ikut terhenti.
+    var pendingJeyp: JeypItem? = null
+    private var vidPause: (() -> Unit)? = null
+    fun claimVideo(pause: () -> Unit) { val o = vidPause; vidPause = pause; try { o?.invoke() } catch (_: Exception) {} }
+    fun dropVideo() { val o = vidPause; vidPause = null; try { o?.invoke() } catch (_: Exception) {} }
+
     suspend fun playBgm(key: Int, url: String, scope: Any? = null) {
         if (bgmKey == key) { bg.volume = if (bgmMuted) 0f else 1f; return }
         val tok = ++bgTok
@@ -431,6 +437,7 @@ object Store {
     suspend fun playUrl(key: Int, url: String, force: Boolean = false, loop: Boolean = true, scope: Any? = null) {
         if (url.isEmpty()) return
         if (!force && playing == key) { stop(); return }
+        dropVideo()
         playing = key; playScope = scope; posMs = 0; dur = 0; poke()
         p.stop()
         p.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
@@ -444,6 +451,7 @@ object Store {
     private var onBytesEnd: (() -> Unit)? = null
     /** Putar audio dari memori (pratinjau rekaman); [onEnd] dipanggil saat selesai atau dihentikan. */
     fun playBytes(key: Int, b: ByteArray, loop: Boolean = false, onEnd: () -> Unit = {}) {
+        dropVideo()
         p.stop(); p.removeListener(endListener)
         playing = key; playScope = null; posMs = 0; dur = 0; poke()
         p.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF

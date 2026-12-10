@@ -209,7 +209,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             MediaStrip(postMedia(text, a.media))
             LockedParts(a); GuestCover(a, text)
             PollView(a)
-            if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a) else AudioBars(a, scope) }
+            if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a, scope) else AudioBars(a, scope) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
             PostActions(a)
         }
@@ -280,7 +280,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     LaunchedEffect(filter) {
         while (true) {
             delay(600)
-            if (Nav.stack.lastOrNull() !== screen || items.isEmpty()) continue
+            if (Nav.stack.lastOrNull() !== screen || items.isEmpty()) { if (s.bgmKey != null) s.leaveBgm(owner); continue }
             val li = ls.layoutInfo; val h = li.viewportEndOffset; val mid = h / 2
             val vis = li.visibleItemsInfo.filter { it.offset < h - 40 && it.offset + it.size > 40 }
             val best = vis.minByOrNull { Math.abs(it.offset + it.size / 2 - mid) }?.let { items.getOrNull(it.index) }

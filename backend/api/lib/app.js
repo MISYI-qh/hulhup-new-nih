@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, (select ow.username from audios sa join users ow on ow.id=sa.owner where sa.id=a.bgm_src and sa.in_jeyp) bgm_by,
+const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -146,7 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    bgm_by: a.bgm_by || '', in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
+    bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -542,6 +542,8 @@ route('POST', /^\/reports$/, async (c) => {
 route('DELETE', /^\/me$/, async (c) => {
   const u = c.need();
   const bl = await blobsOf('a.owner=$1', 'c.owner=$1 or c.post_id in (select id from audios where owner=$1)', [u.id]);
+  const jb = await many('select store, blob_key from jeyp where owner=$1', [u.id]);
+  bl.push(...jb.map((x) => ({ store: x.store, key: x.blob_key })));
   await q('delete from users where id=$1', [u.id]); // semua data terkait ikut terhapus (CASCADE)
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
   await lepasBgm();
@@ -719,7 +721,6 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
   await q('delete from audios where id=$1', [own.id]);
   await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [own.id]);
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
-  await lepasBgm();
   return { ok: true };
 });
 
@@ -727,7 +728,7 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
 async function lepasBgm() {
   const r = await many(`update audios d set store=null, blob_key=null, n_audio=0, bgm=false, bgm_src=null
     from (select id, store, blob_key from audios where bgm_src is not null) o
-    where d.id=o.id and not exists (select 1 from audios s where s.id=d.bgm_src and s.in_jeyp)
+    where d.id=o.id and not exists (select 1 from jeyp s where s.id=d.bgm_src)
     returning o.store ostore, o.blob_key okey`);
   for (const x of r) if (x.ostore && x.okey) await delAudio(x.ostore, x.okey).catch(() => {});
 }
@@ -1203,7 +1204,6 @@ async function sweep(force = false) {
     if (!(await one('delete from audios where id=$1 returning id', [d.id]))) continue;
     await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [d.id]);
     await Promise.all(bl.map((b) => delAudio(b.store, b.key).catch(() => {})));
-    await lepasBgm().catch(() => {});
     await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'expired',$2,$3,$4)`, [d.owner, actor, String(d.descr || '').slice(0, 80), t]);
     pushLater(Number(d.owner), 'expired', actor || 0, String(d.descr || '').slice(0, 80)); removed++;
   }
@@ -1250,13 +1250,15 @@ route('POST', /^\/posts$/, async (c) => {
   let src = null;
   if (b.bgm_src !== undefined) {
     if (n !== 1 || mk) throw new ApiErr('bad_request');
-    const o = await one(`select store, blob_key, mime, secs from audios where id=$1 and in_jeyp and not pending and rand='public' and n_audio>0 and store is not null and blob_key is not null`, [b.bgm_src]);
+    const o = await one(`select store, blob_key, mime, secs from jeyp where id=$1`, [b.bgm_src]);
     if (!o) throw new ApiErr('not_found', 404);
     src = { store: o.store, key: o.blob_key, mime: o.mime, secs: o.secs };
   }
   const topic = String(b.topic ?? '').replace(/\s+/g, ' ').trim();
-  if ([...topic].length > 200) throw new ApiErr('too_long', 413);
+  if ([...topic].length > 50) throw new ApiErr('too_long', 413);
+  const jtitle = String(b.jeyp_title ?? '').replace(/\s+/g, ' ').trim();
   const inJeyp = !src && n === 1 && !mk && b.in_jeyp === true && rnd === 'public' && !unlockAt;
+  if (inJeyp && (!jtitle || [...jtitle].length > 50)) throw new ApiErr(jtitle ? 'too_long' : 'need_title', jtitle ? 413 : 400);
   let id;
   try {
     id = await tx(async (t) => {
@@ -1266,7 +1268,7 @@ route('POST', /^\/posts$/, async (c) => {
       const pid = Number(r.rows[0].id);
       if (src) await t.query('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, pending=false, bgm=true, bgm_src=$6 where id=$1', [pid, src.store, src.key, src.mime, src.secs, Number(b.bgm_src)]);
       if (topic) await t.query('update audios set topic=$2 where id=$1', [pid, topic]);
-      if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2 where id=$1', [pid, now()]);
+      if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2, jeyp_title=$3 where id=$1', [pid, now(), jtitle]);
       if (charge) await PL.recordUse(t, pid, u.id);
       if (expAt) await t.query('update audios set expires_at=$2 where id=$1', [pid, expAt]);
       if (unlockAt) await t.query('update audios set unlock_at=$2, lock_parts=$3, unlock_done=false where id=$1', [pid, unlockAt, lockParts.join(',')]);
@@ -1292,7 +1294,7 @@ route('POST', /^\/posts$/, async (c) => {
 route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const u = c.need();
   await hit(`pa:${u.id}`, 150, 3600);
-  const a = await one('select id, owner, n_audio, store, kind, sched_at, unlock_done, rand, unlock_at from audios where id=$1', [m[1]]);
+  const a = await one('select id, owner, n_audio, store, kind, sched_at, unlock_done, rand, unlock_at, in_jeyp, jeyp_title from audios where id=$1', [m[1]]);
   if (!a || Number(a.owner) !== Number(u.id)) throw new ApiErr('not_found', 404);
   const have = (a.store ? 1 : 0) + Number((await one('select count(*)::int n from post_audios where post_id=$1', [a.id])).n);
   if (have >= a.n_audio) throw new ApiErr('bad_request');
@@ -1310,6 +1312,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   try {
     if (have === 0) await q('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, ai=$6, ai_kind=$7, deks=$8 where id=$1', [a.id, store, key, mime, secs, dk?.ai ?? false, dk?.kind ?? null, dk ? brief(dk) : null]);
     else await q('insert into post_audios(post_id, idx, store, blob_key, mime, secs) values ($1,$2,$3,$4,$5,$6)', [a.id, have, store, key, mime, secs]);
+    if (have === 0 && a.in_jeyp && a.jeyp_title && !kind) await q('insert into jeyp(owner, title, store, blob_key, mime, secs, created) values ($1,$2,$3,$4,$5,$6,$7)', [u.id, a.jeyp_title, store, key, mime, secs, now()]);
     if (have + 1 >= a.n_audio && !a.sched_at) await q('update audios set pending=false where id=$1', [a.id]);
   } catch (e) { await delAudio(store, key); throw e; }
   if (kind === 'video') await pruneVideos().catch((e) => console.error('prune_fail', e.message));
@@ -1381,18 +1384,6 @@ route('GET', /^\/hups$/, async (c) => {
   return out;
 });
 
-route('POST', /^\/audios\/(\d+)\/jeyp$/, async (c, m) => {
-  const u = c.need();
-  await hit(`jeyp:${u.id}`, 60, 3600);
-  const a = await one('select id, owner, n_audio, kind, rand, pending, unlock_at from audios where id=$1', [m[1]]);
-  if (!a || Number(a.owner) !== Number(u.id)) throw new ApiErr('not_found', 404);
-  const on = c.body.on === true;
-  if (on && (a.n_audio < 1 || (a.kind && a.kind !== 'audio') || a.rand !== 'public' || a.pending || Number(a.unlock_at || 0) > 0)) throw new ApiErr('bad_request');
-  await q('update audios set in_jeyp=$2, jeyp_at=$3 where id=$1', [a.id, on, on ? now() : 0]);
-  if (!on) await lepasBgm();
-  return { ok: true, in_jeyp: on };
-});
-
 const BLN = { jan: 0, feb: 1, mar: 2, apr: 3, mei: 4, may: 4, jun: 5, jul: 6, agu: 7, aug: 7, sep: 8, okt: 9, oct: 9, nov: 10, des: 11, dec: 11 };
 /** Waktu dalam kata-kata → rentang ms (WIB). Mengerti 2026-12-10, 10/12/2026, 10/12, 2026-12, 12/2026, "10 des 2026", "des 2026", "hari ini", "kemarin". */
 export function parseWhen(s0, now = Date.now()) {
@@ -1411,18 +1402,58 @@ export function parseWhen(s0, now = Date.now()) {
   return null;
 }
 
+route('POST', /^\/jeyp$/, async (c) => {
+  const u = c.need();
+  await hit(`jeyp:${u.id}`, 30, 3600);
+  const title = String(c.query.title ?? '').replace(/\s+/g, ' ').trim();
+  if (!title) throw new ApiErr('need_title');
+  if ([...title].length > 50) throw new ApiErr('too_long', 413);
+  const raw = await readBody(c.req, MAX_PACK + 1024);
+  const body = unpack(raw).img;
+  if (!body.length || body.length > MAX_AUDIO) throw new ApiErr('too_big', 413);
+  const mime = audioMime(body);
+  if (!mime) throw new ApiErr('bad_file');
+  const secs = Math.min(15, Math.max(1, parseInt(c.query.secs, 10) || 15));
+  const store = storeFor(secs), key = await putAudio(store, body, mime);
+  try {
+    const r = await one('insert into jeyp(owner, title, store, blob_key, mime, secs, created) values ($1,$2,$3,$4,$5,$6,$7) returning id', [u.id, title, store, key, mime, secs, now()]);
+    return { ok: true, id: Number(r.id) };
+  } catch (e) { await delAudio(store, key); throw e; }
+});
+
+route('DELETE', /^\/jeyp\/(\d+)$/, async (c, m) => {
+  const u = c.need();
+  const j = await one('delete from jeyp where id=$1 and owner=$2 returning store, blob_key', [m[1], u.id]);
+  if (!j) throw new ApiErr('not_found', 404);
+  await lepasBgm();
+  await delAudio(j.store, j.blob_key);
+  return { ok: true };
+});
+
+route('GET', /^\/jeyp\/(\d+)\/file$/, async (c, m) => {
+  const j = await one('select j.store, j.blob_key, j.mime from jeyp j join users u on u.id=j.owner where j.id=$1 and u.status=$2', [m[1], 'active']);
+  if (!j) throw new ApiErr('not_found', 404);
+  const b = await getAudio(j.store, j.blob_key);
+  if (!b) throw new ApiErr('not_found', 404);
+  return { binary: b, mime: j.mime, cache: 'public, max-age=86400' };
+});
+
 route('GET', /^\/jeyp$/, async (c) => {
-  const vid = c.me ? Number(c.me.id) : 0;
   const off = Math.max(0, parseInt(c.query.off, 10) || 0);
-  const qs = String(c.query.q || '').trim().slice(0, 60), ps = [vid]; let ex = '';
+  const qs = String(c.query.q || '').trim().slice(0, 60), ps = []; let ex = '';
+  const by = String(c.query.by || '').trim().toLowerCase();
+  if (by) { ps.push(by); ex += ` and u.username=$${ps.length}`; }
   if (qs) {
     const w = parseWhen(qs); ps.push(`%${qs.replace(/^@/, '').toLowerCase().replace(/[\\%_]/g, '\\$&')}%`);
-    const cond = ['lower(u.username) like $2', 'lower(u.name) like $2', 'lower(a.descr) like $2'];
-    if (w) { ps.push(w.from, w.to); cond.push('(a.jeyp_at >= $3 and a.jeyp_at < $4)'); }
-    ex = ` and (${cond.join(' or ')})`;
+    const li = `$${ps.length}`;
+    const cond = [`lower(u.username) like ${li}`, `lower(u.name) like ${li}`, `lower(j.title) like ${li}`];
+    const idm = qs.match(/^#?(\d{1,15})$/); if (idm) { ps.push(Number(idm[1])); cond.push(`j.id=$${ps.length}`); }
+    if (w) { ps.push(w.from, w.to); cond.push(`(j.created >= $${ps.length - 1} and j.created < $${ps.length})`); }
+    ex += ` and (${cond.join(' or ')})`;
   }
-  const rows = await many(`${AUD_SQL} where a.in_jeyp and not a.pending and a.rand='public' and a.n_audio>0 and a.file_gone is not true and u.status='active'${ex} order by a.jeyp_at desc, a.id desc offset ${off} limit 21`, ps);
-  const items = await addTo(rows.slice(0, 20).map(av), c.me);
+  const rows = await many(`select j.id, j.title, j.secs, j.created, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit 21`, ps);
+  const vid = c.me ? Number(c.me.id) : 0;
+  const items = rows.slice(0, 20).map((r) => ({ id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
   return { items, next: rows.length > 20 ? off + 20 : 0 };
 });
 
