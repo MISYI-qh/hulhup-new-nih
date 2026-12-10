@@ -828,7 +828,7 @@ route('GET', /^\/audios\/(\d+)\/file$/, async (c, m) => {
   if (!f.store) throw new ApiErr('not_found', 404);
   const b = await getAudio(f.store, f.blob_key);
   if (!b) throw new ApiErr('not_found', 404);
-  return { binary: b, mime: f.mime, cache: 'private, max-age=86400' };
+  return { binary: b, mime: f.mime, cache: String(a.rand) === 'public' ? 'public, max-age=86400, s-maxage=600, stale-while-revalidate=86400' : 'private, max-age=86400' };
 });
 
 
