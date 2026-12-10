@@ -279,7 +279,7 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
     val live = s.bgmKey == a.id && !s.bgmMuted
     Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.MusicNote, null, Modifier.size(15.dp), tint = if (live) ink() else sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp))
-        HText(s.t("bgm_tag"), 14f, if (live) FontWeight.Bold else FontWeight.Medium, if (live) ink() else sub(), Modifier.weight(1f), maxLines = 1)
+        HText(s.t("bgm_tag") + (if (a.bgmBy.isNotEmpty()) " · @" + a.bgmBy else ""), 14f, if (live) FontWeight.Bold else FontWeight.Medium, if (live) ink() else sub(), Modifier.weight(1f), maxLines = 1)
         Tap(onTap = { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey != a.id && !s.bgmMuted && a.files.isNotEmpty()) sc.launch { s.playBgm(a.id, bgmUrl(a)) } }) {
             Icon(if (s.bgmMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(6.dp).size(20.dp), tint = if (s.bgmMuted) sub() else ink())
         }

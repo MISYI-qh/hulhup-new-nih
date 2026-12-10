@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis,
+const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, (select ow.username from audios sa join users ow on ow.id=sa.owner where sa.id=a.bgm_src and sa.in_jeyp) bgm_by,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -146,7 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
+    bgm_by: a.bgm_by || '', in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -544,6 +544,7 @@ route('DELETE', /^\/me$/, async (c) => {
   const bl = await blobsOf('a.owner=$1', 'c.owner=$1 or c.post_id in (select id from audios where owner=$1)', [u.id]);
   await q('delete from users where id=$1', [u.id]); // semua data terkait ikut terhapus (CASCADE)
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
+  await lepasBgm();
   return { ok: true };
 });
 
@@ -718,8 +719,18 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
   await q('delete from audios where id=$1', [own.id]);
   await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [own.id]);
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
+  await lepasBgm();
   return { ok: true };
 });
+
+// Pemilik audio Jeyp tetap memegang kendali: begitu audionya keluar dari Jeyp atau dihapus, backsound di post yang memanggilnya ikut hilang.
+async function lepasBgm() {
+  const r = await many(`update audios d set store=null, blob_key=null, n_audio=0, bgm=false, bgm_src=null
+    from (select id, store, blob_key from audios where bgm_src is not null) o
+    where d.id=o.id and not exists (select 1 from audios s where s.id=d.bgm_src and s.in_jeyp)
+    returning o.store ostore, o.blob_key okey`);
+  for (const x of r) if (x.ostore && x.okey) await delAudio(x.ostore, x.okey).catch(() => {});
+}
 
 // Menyorot, berkomentar, atau menyimpan berarti sudah melihat: hitung 1 kali per akun (dan jangan pernah ada sorot > dilihat).
 async function markViewed(t, postId, userId) {
@@ -1192,6 +1203,7 @@ async function sweep(force = false) {
     if (!(await one('delete from audios where id=$1 returning id', [d.id]))) continue;
     await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [d.id]);
     await Promise.all(bl.map((b) => delAudio(b.store, b.key).catch(() => {})));
+    await lepasBgm().catch(() => {});
     await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'expired',$2,$3,$4)`, [d.owner, actor, String(d.descr || '').slice(0, 80), t]);
     pushLater(Number(d.owner), 'expired', actor || 0, String(d.descr || '').slice(0, 80)); removed++;
   }
@@ -1252,7 +1264,7 @@ route('POST', /^\/posts$/, async (c) => {
         [u.id, cutPreview(text), rnd, b.pprof !== false, now(), body, key, text.length, inRand, inHups, n, n > 0, bgm, mentions.join(','), bgmIdx, JSON.stringify(media)]);
       for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
       const pid = Number(r.rows[0].id);
-      if (src) await t.query('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, pending=false, bgm=true where id=$1', [pid, src.store, src.key, src.mime, src.secs]);
+      if (src) await t.query('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, pending=false, bgm=true, bgm_src=$6 where id=$1', [pid, src.store, src.key, src.mime, src.secs, Number(b.bgm_src)]);
       if (topic) await t.query('update audios set topic=$2 where id=$1', [pid, topic]);
       if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2 where id=$1', [pid, now()]);
       if (charge) await PL.recordUse(t, pid, u.id);
@@ -1377,6 +1389,7 @@ route('POST', /^\/audios\/(\d+)\/jeyp$/, async (c, m) => {
   const on = c.body.on === true;
   if (on && (a.n_audio < 1 || (a.kind && a.kind !== 'audio') || a.rand !== 'public' || a.pending || Number(a.unlock_at || 0) > 0)) throw new ApiErr('bad_request');
   await q('update audios set in_jeyp=$2, jeyp_at=$3 where id=$1', [a.id, on, on ? now() : 0]);
+  if (!on) await lepasBgm();
   return { ok: true, in_jeyp: on };
 });
 

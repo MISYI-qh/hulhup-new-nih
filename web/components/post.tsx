@@ -146,7 +146,7 @@ function BgmBarRaw({ a }: { a: A }) {
   const s = useStore(); const live = s.bgmKey === a.id && !s.bgmMuted;
   return <div className="bgm" onClick={(e) => e.stopPropagation()}>
     <Icon n="music_note_rounded" size={18} color={live ? 'var(--acc)' : 'var(--sub)'} />
-    <span style={{ flex: 1, color: live ? 'var(--ink)' : 'var(--sub)' }}>{s.t('bgm_tag')}</span>
+    <span style={{ flex: 1, color: live ? 'var(--ink)' : 'var(--sub)' }}>{s.t('bgm_tag')}{a.bgmBy ? ` · @${a.bgmBy}` : ''}</span>
     <button className="tap" style={{ padding: 8 }} aria-label="Backsound" onClick={() => { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey !== a.id && !s.bgmMuted && a.files.length) s.playBgm(a.id, bgmUrl(a)); }}><Icon n={s.bgmMuted ? 'volume_off_rounded' : 'volume_up_rounded'} size={20} color={live ? 'var(--ink)' : 'var(--sub)'} /></button>
   </div>;
 }

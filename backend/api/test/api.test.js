@@ -802,6 +802,7 @@ test('Jeyp: audio boleh masuk galeri, siapa pun bisa memakainya sebagai backsoun
   const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: p.id } });
   assert.ok(n.id, JSON.stringify(n));
   assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
+  assert.equal((await call('GET', `/audios/${n.id}`, { token: b })).audio?.bgm_by ?? 'jeypa', 'jeypa');
   // pencarian: nama pengunggah dan waktu
   assert.equal((await call('GET', '/jeyp?q=jeypa', { token: b })).items.length, 1);
   assert.equal((await call('GET', '/jeyp?q=@zzz', { token: b })).items.length, 0);
@@ -819,7 +820,7 @@ test('Jeyp: audio boleh masuk galeri, siapa pun bisa memakainya sebagai backsoun
   assert.equal((await call('POST', `/audios/${p.id}/jeyp`, { token: b, body: { on: false } })).error, 'not_found');
   assert.equal((await call('POST', `/audios/${p.id}/jeyp`, { token: a, body: { on: false } })).in_jeyp, false);
   assert.equal((await call('GET', '/jeyp', { token: b })).items.length, 0);
-  // berkas dipakai bersama: menghapus post sumber tidak mematikan backsound pemakai
+  // pemilik tetap memegang kendali: keluar dari Jeyp -> backsound di post pemakai ikut hilang
+  assert.ok(!(await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
   assert.equal((await call('DELETE', `/audios/${p.id}`, { token: a })).ok, true);
-  assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
 });
