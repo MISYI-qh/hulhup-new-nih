@@ -478,6 +478,7 @@ route('PATCH', /^\/me$/, async (c) => {
   if (birth !== u.birth && ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
   const email = 'email' in b ? String(b.email ?? '').trim().toLowerCase() : (u.email || '');
   if (email && !okEmail(email)) throw new ApiErr('bad_email');
+  if (email !== (u.email || '') && u.email) throw new ApiErr('email_locked', 403); // email pemulihan yang sudah ada tidak boleh diganti tanpa verifikasi kode
   if (email && email !== (u.email || '') && await one('select 1 x from users where lower(email)=$1 and id<>$2 limit 1', [email, u.id])) throw new ApiErr('email_taken', 409);
   let r;
   try { r = await one('update users set name=$2, bio=$3, username=$4, birth=$5, email=$6 where id=$1 returning *', [u.id, name, bio, nu, birth, email || null]); }
@@ -1853,7 +1854,7 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
 /** Diagnostik internal hanya untuk pemegang CRON_SECRET. */
 function cronOk(req, url) {
   const k = process.env.CRON_SECRET; if (!k) return false;
-  const got = Buffer.from(String(req.headers.authorization || '').replace('Bearer ', '') || String(url.searchParams.get('key') || ''));
+  const got = Buffer.from(String(req.headers.authorization || '').replace('Bearer ', ''));
   const ka = Buffer.from(k);
   return got.length === ka.length && timingSafeEqual(got, ka);
 }
@@ -1861,9 +1862,9 @@ function cronOk(req, url) {
 export async function handle(req, url) {
   const m0 = req.method;
   const path = url.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/cron/sweep') return { ok: true, ...(await sweep(true)) };
+  if (path === '/cron/sweep') { if (!cronOk(req, url)) throw new ApiErr('unauthorized', 401); return { ok: true, ...(await sweep(true)) }; }
   if (path === '/cron/reminder') {
-    const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '') || url.searchParams.get('key');
+    const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '');
     const ga = Buffer.from(String(got)), ka = Buffer.from(String(k || ''));
     if (!k || ga.length !== ka.length || !timingSafeEqual(ga, ka)) throw new ApiErr('unauthorized', 401);
     return { ok: true, ...(await pushReminders()) };

@@ -9,7 +9,7 @@ object FaqData {
         "Bisakah memposting teks saja?" to "Bisa. Post boleh berisi tulisan saja, audio saja, foto atau video saja, atau tulisan bersama salah satunya. Panjang tulisan tidak dibatasi; di kartu hanya tampil sebagian dan \"Selengkapnya\" membuka teks penuh.",
         "Apa itu backsound?" to "Audio pada post yang kamu pilih sebagai pengiring (saat menambah audio, nyalakan \"Jadikan backsound\"). Terputar otomatis saat post terlihat dan bisa dibisukan pembaca kapan saja. Kalau tidak dinyalakan, audio itu audio biasa yang diputar dengan tombol putar.",
         "Berapa batas audio?" to "Satu post maksimal 1 audio, 15 detik dan 1 MB. Komentar hanya tulisan, tanpa audio.",
-        "Bagaimana dengan foto dan video?" to "Satu post bisa membawa satu foto atau video (tidak bersamaan dengan audio). Karena penyimpanan terbatas, pada satu waktu hanya ada satu post foto atau video untuk seluruh pengguna; jatahnya dibuka lagi 2 minggu kemudian atau bila post itu dihapus atau berakhir. Berkas dikompres di perangkatmu. Foto dan video bisa dibesarkan dan di-zoom saat dibuka.",
+        "Bagaimana dengan foto dan video?" to "Satu post bisa membawa satu foto atau video (tidak bersamaan dengan audio). Karena penyimpanan terbatas, tiap akun boleh memposting 3 foto per minggu (diperbarui tiap Minggu 00.00 WIB), sedangkan video berbagi satu jatah untuk semua pengguna yang dibuka lagi 2 minggu kemudian atau bila post itu dihapus atau berakhir. Video maksimal 20 detik. Berkas dikompres di perangkatmu. Foto dan video bisa dibesarkan dan di-zoom saat dibuka.",
         "Bagaimana membuat voting?" to "Di layar buat post ketuk tombol voting, isi tema dan pilihan (jumlahnya bebas). Atur berapa pilihan yang boleh dipilih tiap orang, apakah pilihan boleh diganti, apakah hasil terlihat sebelum memilih, dan kapan voting selesai. Hasil bisa dilihat sebagai persen atau jumlah suara beserta total pemilih. Saat voting selesai, hasil otomatis terlihat dan pilihan terkunci.",
         "Apa itu masa aktif post?" to "Pilihannya Biasa (post ada sampai kamu hapus) atau Custom (kamu tentukan kapan post berakhir, tanpa batas minimal dan maksimal). Kamu diberi tahu menjelang berakhir. Setelah berakhir, post dihapus permanen dari server dan kamu diberi tahu.",
         "Apa arti post yang disematkan?" to "Admin dapat menyematkan post publik untuk waktu tertentu. Di Hups muncul tombol \"disematkan\" yang tetap mengikuti saat menggulir dan membuka daftar post tersebut. Post yang disematkan tetap berada di urutan biasa, tidak dipaksa ke paling atas.",
@@ -29,6 +29,11 @@ object FaqData {
         "Bagaimana menghapus notifikasi?" to "Di Notifikasi ketuk Pilih untuk memilih beberapa, atau Hapus semua.",
         "Apakah ada iklan?" to "Saat ini belum. Bila nanti ada, iklan hanya di web, tidak di layar masuk atau pengaturan, dan memakai persetujuan di wilayah yang mewajibkannya. Lihat halaman Privasi.",
         "Bagaimana menghubungi Hulhup?" to "Buka halaman Kontak. Untuk melaporkan konten atau pelanggaran hak cipta, gunakan menu Laporkan pada post, komentar, atau akun.",
+        "Bisakah post diedit?" to "Bisa, oleh pemiliknya, dalam 10 menit pertama setelah diposting. Setelah itu post hanya bisa dihapus.",
+        "Apa itu jadwal tayang dan gembok waktu?" to "Jadwal tayang membuat post baru muncul pada waktu yang kamu pilih; post terjadwal bisa diterbitkan sekarang. Gembok waktu menyembunyikan bagian post (tulisan, audio, foto/video, atau voting) dari pembaca sampai waktunya.",
+        "Apa itu Jeyp?" to "Galeri audio milikmu yang terpisah dari post. Audionya bisa dipanggil ke post sebagai backsound tanpa disalin, dan kamu tetap memegang kendali.",
+        "Apa itu streak?" to "Hitungan hari beruntun kamu masuk ke Hulhup. Kamu juga diberi tahu bila ada hari yang terlewat.",
+        "Bagaimana melihat dan mengeluarkan perangkat yang masuk?" to "Buka Pengaturan, lalu lihat daftar perangkat. Kamu bisa mengeluarkan satu perangkat atau semua perangkat lain, dan mengganti kata sandi dari sana.",
     )
     val en: List<Pair<String, String>> = listOf(
         "What is Hulhup?" to "A home for voices and writing by Misyi. Tap Random to hear a short voice from someone else, or open Hups to browse posts, comments and replies.",
@@ -37,7 +42,7 @@ object FaqData {
         "Can I post text only?" to "Yes. A post can hold text only, audio only, a photo or video only, or text together with one of them. Text length is not limited; a card shows part of it and \"Read more\" opens the full text.",
         "What is a backsound?" to "The audio of a post that you choose as a soundtrack (when adding audio, turn on \"Use as backsound\"). It plays automatically while the post is in view and readers can mute it anytime. If you leave it off, the audio is a regular audio played with the play button.",
         "Audio limits?" to "A post has at most 1 audio, 15 seconds and 1 MB. Comments are text only, no audio.",
-        "What about photos and videos?" to "A post can carry one photo or video (not together with audio). Because storage is limited, only one photo or video post exists at a time across all users; the slot opens again 2 weeks later or when that post is deleted or ends. Files are compressed on your device. Photos and videos can be enlarged and zoomed when opened.",
+        "What about photos and videos?" to "A post can carry one photo or video (not together with audio). Because storage is limited, each account may post 3 photos per week (renewed every Sunday 00:00 WIB), while videos share one slot across all users that reopens 2 weeks later or when that post is deleted or ends. Videos are up to 20 seconds. Files are compressed on your device. Photos and videos can be enlarged and zoomed when opened.",
         "How do I make a poll?" to "On the post screen tap the poll button, enter a topic and options (as many as you like). Set how many options each person may pick, whether votes can be changed, whether results show before voting, and when the poll ends. Results show as percent or vote count with the total number of voters. When a poll ends, results become visible automatically and votes lock.",
         "What is a post lifetime?" to "Choose Regular (the post stays until you delete it) or Custom (you decide when it ends, with no minimum or maximum). You are notified before it ends. After it ends, the post is permanently deleted from the server and you are told.",
         "What does a pinned post mean?" to "An admin can pin public posts for a set time. Hups shows a \"pinned\" button that follows you as you scroll and opens the list of those posts. Pinned posts stay in their normal place in the feed, not forced to the very top.",
@@ -57,5 +62,10 @@ object FaqData {
         "How do I delete notifications?" to "In Notifications tap Select to choose several, or Delete all.",
         "Are there ads?" to "Not right now. If there are later, they appear on the web only, not on the sign-in screen or settings, and use consent in regions that require it. See the Privacy page.",
         "How do I contact Hulhup?" to "Open the Contact page. To report content or a copyright violation, use the Report menu on a post, comment or account.",
+        "Can a post be edited?" to "Yes, by its owner, within the first 10 minutes after posting. After that it can only be deleted.",
+        "What are scheduling and time lock?" to "Scheduling makes a new post appear at the time you choose; a scheduled post can be published right away. Time lock hides parts of a post (text, audio, photo/video, or poll) from readers until the time.",
+        "What is Jeyp?" to "Your own audio gallery, separate from posts. Its audio can be called into a post as a backsound without being copied, and you stay in control.",
+        "What is a streak?" to "The count of consecutive days you sign in to Hulhup. You are also notified when a day is missed.",
+        "How do I see and sign out devices?" to "Open Settings and look at the device list. You can sign out one device or all other devices, and change your password there.",
     )
 }

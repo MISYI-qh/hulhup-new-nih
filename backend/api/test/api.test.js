@@ -1,17 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.PGLITE = '1';
+process.env.CRON_SECRET = 'tes-cron-rahasia-123';
 (await import('./rust-stub.js')).installRustStub();
 const { handle } = await import('../lib/app.js');
 const { ApiErr } = await import('../lib/util.js');
 import { Readable } from 'node:stream';
 
-async function call(method, path, { token, body, raw, ip } = {}) {
+async function call(method, path, { token, body, raw, ip, cron } = {}) {
   if (path === '/register' && body && body.email_code === undefined) body = { ...body, email_code: 'lewati-tes' }; // alur kode asli: tes 'verifikasi email saat daftar'
   const buf = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
   const req = Readable.from(buf.length ? [buf] : []);
+  if (cron) process.env.CRON_SECRET = 'tes-cron-rahasia-123';
   req.method = method; req.socket = {};
-  req.headers = { 'x-forwarded-for': ip || '1.1.1.1', ...(token ? { authorization: 'Bearer ' + token } : {}), ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}) };
+  req.headers = { 'x-forwarded-for': ip || '1.1.1.1', ...(cron ? { authorization: 'Bearer tes-cron-rahasia-123' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}), ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}) };
   try { return { ok: true, ...(await handle(req, new URL(path, 'http://x'))) }; }
   catch (e) { if (e instanceof ApiErr) return { ok: false, error: e.code, status: e.status }; throw e; }
 }
@@ -398,6 +400,7 @@ test('keamanan: SSRF alamat khusus, diagnostik internal, masukan aneh, tanpa keb
   process.env.CRON_SECRET = 'rahasia-uji-123';
   assert.equal((await call('GET', '/deks/selftest')).error, 'not_found');
   assert.equal((await call('GET', '/cron/reminder', {})).error, 'unauthorized');
+  assert.equal((await call('GET', '/cron/sweep', {})).error, 'unauthorized');
   delete process.env.CRON_SECRET;
   // masukan tidak valid untuk tipe kolom -> 400, bukan 500
   const t = await reg('sectest');
@@ -496,9 +499,9 @@ test('voting, masa aktif, dan pin admin', async () => {
   // habis waktu: peringatan lalu hapus permanen
   await q('update audios set expires_at=$2, created=$3 where id=$1', [p.id, Date.now() + 5000, Date.now() - 3600000]);
   const { sweep } = await import('../lib/app.js');
-  assert.equal((await call('GET', '/cron/sweep')).warned, 1);
+  assert.equal((await call('GET', '/cron/sweep', { cron: true })).warned, 1);
   await q('update audios set expires_at=$2 where id=$1', [p.id, Date.now() - 1]);
-  assert.equal((await call('GET', '/cron/sweep')).removed, 1);
+  assert.equal((await call('GET', '/cron/sweep', { cron: true })).removed, 1);
   assert.equal((await call('GET', `/posts/${p.id}`, { token: b })).error, 'not_found');
   const ns = (await call('GET', '/notifications', { token: a })).items.map((n) => n.type);
   assert.ok(ns.includes('expired'));
@@ -527,7 +530,7 @@ test('gembok waktu: tampil langsung, isi tersembunyi sampai waktunya', async () 
   assert.equal((await call('GET', '/me/scheduled', { token: b })).items.length, 0);
   // waktunya tiba
   await q('update audios set unlock_at=$2 where id=$1', [p.id, Date.now() - 1]);
-  await call('GET', '/cron/sweep');
+  await call('GET', '/cron/sweep', { cron: true });
   const it2 = (await feed(b)).find((x) => x.id === p.id);
   assert.equal(it2.desc, 'rahasia dulu ya'); assert.deepEqual(it2.hidden, []); assert.ok(it2.unlock_at > 0);
   assert.equal((await call('GET', '/me/scheduled', { token: a })).items.length, 0);
