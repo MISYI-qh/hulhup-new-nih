@@ -831,4 +831,6 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: a })).ok, true);
   assert.equal(await f('santai'), 0);
   assert.ok(!(await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
+  const gp = (await call('GET', `/posts/${n.id}`, { token: b })).post; // post tetap ada, ditandai backsound-nya dihapus pembuat
+  assert.equal(gp.bgm_gone, true); assert.equal(gp.bgm, false);
 });

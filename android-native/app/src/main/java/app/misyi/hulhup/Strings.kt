@@ -596,6 +596,7 @@ object Strings {
         "bgm_label" to listOf("Jadikan backsound", "Use as backsound"),
         "bgm_note" to listOf("Audio ini jadi pengiring: terputar otomatis saat post terlihat, dan pembaca bisa mematikannya. Kalau mati, ini audio biasa.", "Plays automatically while the post is in view in Hups; readers can mute it."),
         "bgm_tag" to listOf("Backsound", "Backsound"),
+        "bgm_gone" to listOf("Backsound ini telah dihapus oleh pembuatnya", "This backsound was deleted by its creator"),
         "bgm_mute" to listOf("Matikan backsound", "Mute backsound"),
         "bgm_unmute" to listOf("Nyalakan backsound", "Unmute backsound"),
         "cmt_audio_max" to listOf("Maksimal 1 audio per komentar", "Up to 1 audio per comment"),

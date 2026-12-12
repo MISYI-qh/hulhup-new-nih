@@ -1123,6 +1123,10 @@
 "Backsound",
 "Backsound"
 ],
+"bgm_gone": [
+"Backsound ini telah dihapus oleh pembuatnya",
+"This backsound was deleted by its creator"
+],
 "bgm_mute": [
 "Matikan backsound",
 "Mute backsound"

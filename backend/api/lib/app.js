@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
+const AUD_SQL = `select a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -137,7 +137,7 @@ function avx(a, reveal) {
   const na = a.n_audio ?? 1;
   const lk = reveal ? [] : lockedOf(a), isMedia = a.kind === 'image' || a.kind === 'video';
   const hideFiles = lk.includes(isMedia ? 'media' : 'audio'), hideText = lk.includes('text'), hideMedia = lk.includes('media');
-  const gone = a.file_gone === true;
+  const gone = a.file_gone === true, bgmGone = a.bgm_gone === true;
   const files = hideFiles || gone ? [] : Array.from({ length: na }, (_, i) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0 }));
   return {
     unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
@@ -146,7 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
+    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, bgm_gone: bgmGone, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -695,7 +695,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
       if (to) { await tq.query('delete from audio_to where audio_id=$1', [a.id]); for (const x of to) await tq.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [a.id, x]); }
       if (file !== 'keep') {
         await tq.query('delete from post_audios where post_id=$1', [a.id]);
-        await tq.query(`update audios set store=null, blob_key=null, mime=null, secs=0, kind=$2, n_audio=$3, pending=$4, bgm=$5, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, newAudio && b.bgm === true]);
+        await tq.query(`update audios set bgm_gone=false, store=null, blob_key=null, mime=null, secs=0, kind=$2, n_audio=$3, pending=$4, bgm=$5, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, newAudio && b.bgm === true]);
         if (charge) await PL.recordUse(tq, Number(a.id), u.id);
         await tq.query('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [a.id]);
       }
@@ -727,7 +727,7 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
 
 // Pemilik audio Jeyp tetap memegang kendali: begitu audionya keluar dari Jeyp atau dihapus, backsound di post yang memanggilnya ikut hilang.
 async function lepasBgm() {
-  const r = await many(`update audios d set store=null, blob_key=null, n_audio=0, bgm=false, bgm_src=null
+  const r = await many(`update audios d set store=null, blob_key=null, n_audio=0, bgm=false, bgm_src=null, bgm_gone=true
     from (select id, store, blob_key from audios where bgm_src is not null) o
     where d.id=o.id and not exists (select 1 from jeyp s where s.id=d.bgm_src)
     returning o.store ostore, o.blob_key okey`);
