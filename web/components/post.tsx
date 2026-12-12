@@ -237,7 +237,7 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     <PostMedia text={text} media={a.media} />
     <LockedParts a={a} /><GuestCover a={a} text={text} />
     <PollView a={a} />
-    {a.files.length ? <div style={{ paddingRight: 8 }}>{a.bgm ? <BgmBar a={a} /> : <AudioBars a={a} scope={scope} />}</div> : null}
+    {a.files.length ? <div style={{ paddingRight: 8 }}>{a.bgm ? <BgmBar a={a} /> : <AudioBars a={a} scope={scope} />}</div> : a.bgmGone ? <div className="bgm" style={{ color: 'var(--sub)' }}><Icon n="volume_off_rounded" size={18} color="var(--sub)" /><span style={{ flex: 1 }}>{s.t('bgm_gone')}</span></div> : null}
     <div style={{ display: 'flex', flexWrap: 'wrap', paddingTop: 2 }}>{a.pinned ? <PinTag /> : null}<UnlockChip a={a} /><ExpiryChip a={a} /></div>
     <div style={{ height: 4 }} />
     <PostActions a={a} />

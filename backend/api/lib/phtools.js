@@ -160,7 +160,7 @@ async function groundedSearch(qs, gen) {
   const chunks = (c?.groundingMetadata?.groundingChunks || []).map((g) => g.web).filter(Boolean).slice(0, 5);
   const out = [];
   for (const w of chunks) {
-    let u = w.uri; try { const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(3500), headers: { 'user-agent': UA } }); u = r.url || u; r.body?.cancel?.(); } catch {}
+    let u = w.uri; try { for (let i = 0; i < 4; i++) { const r = await get(u, UA); if (!r.redirect) { u = r.url || u; break; } u = r.redirect; } } catch {}
     out.push({ judul: clip(w.title || host(u), 120), url: u, ringkas: '' });
   }
   return { ringkasan: text, out };

@@ -12,7 +12,7 @@ Hulhup is a home for voices and writing by Misyi: tap one button to hear a rando
 ## Fakta singkat
 - Post: tulisan (panjang tidak dibatasi), maksimal 1 audio (15 detik, 1 MB), atau maksimal 1 foto/video; audio dan foto/video tidak bersamaan; minimal tulisan atau media harus ada
 - Audio bisa dipilih sebagai audio biasa atau backsound (terputar otomatis saat post terlihat, bisa dibisukan pembaca)
-- Foto/video: satu post foto/video untuk seluruh pengguna pada satu waktu; jatah dibuka lagi setelah 2 minggu atau saat post dihapus/berakhir; berkas dikompres di perangkat; bisa di-zoom
+- Foto: 3 per minggu per akun (reset Minggu 00.00 WIB, maks 1 MB). Video: satu jatah bersama untuk seluruh pengguna, dibuka lagi setelah 2 minggu atau saat post dihapus/berakhir; maks 20 detik dan 4 MB; hanya 30 video terbaru yang berkasnya disimpan; berkas dikompres di perangkat; bisa di-zoom
 - Voting: tema dan pilihan tanpa batas jumlah; pembuat mengatur jumlah pilihan per orang, boleh ganti pilihan atau tidak, hasil terlihat sebelum memilih atau tidak, dan waktu selesai; hasil sebagai persen atau jumlah beserta total pemilih; setelah selesai hasil otomatis terlihat dan pilihan terkunci
 - Masa aktif post: Biasa (sampai dihapus) atau Custom (waktu bebas tanpa minimal/maksimal); ada pemberitahuan menjelang berakhir; setelah berakhir post dihapus permanen dari server dan pemilik diberi tahu
 - Pin: admin dapat menyematkan post publik untuk waktu tertentu; di Hups ada tombol "disematkan" yang mengikuti saat menggulir dan membuka daftar post; post tidak dipaksa ke paling atas
@@ -23,7 +23,12 @@ Hulhup is a home for voices and writing by Misyi: tap one button to hear a rando
 - Mode offline: aplikasi tetap terbuka, Acak memutar audio yang tersimpan, Audio offline bisa diputar
 - Deks: pemeriksa buatan Hulhup yang menandai audio dan foto profil bila ada bukti AI di dalam berkasnya
 - Setiap post dan akun punya alamat sendiri: https://hulhup.my.id/p/ID dan https://hulhup.my.id/u/NAMA
-- Lupa sandi lewat kode pemulihan (tanpa email)
+- Daftar memakai kode email; lupa sandi lewat kode 6 angka yang dikirim ke email (berlaku 10 menit); bisa masuk dengan kata sandi atau Google
+- Edit post: oleh pemilik dalam 10 menit pertama; setelah itu hanya bisa dihapus
+- Jadwal tayang dan gembok waktu: post bisa dijadwalkan, dan bagiannya (tulisan, audio, foto/video, voting) bisa digembok sampai waktu tertentu
+- Jeyp: galeri audio milik pengguna yang bisa dipanggil ke post sebagai backsound tanpa disalin
+- Streak: hitungan hari beruntun masuk; Pengaturan menampilkan perangkat yang masuk dan bisa mengeluarkannya
+- Usia minimal 13 tahun
 - Privasi per post: publik, pengikut, mengikuti, keduanya, teman, sahabat, pasangan, keluarga, atau akun tertentu
 - Aplikasi Android memeriksa dan memasang pembaruan sendiri bila diizinkan pengguna
 - Tidak ada API publik; data hanya diakses lewat aplikasi

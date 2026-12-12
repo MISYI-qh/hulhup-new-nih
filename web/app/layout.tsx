@@ -15,7 +15,7 @@ const ADS = process.env.NEXT_PUBLIC_ADSENSE_PUB ?? '';
 export const metadata: Metadata = {
   metadataBase: new URL(ORIGIN),
   title: { default: 'Hulhup — ketuk, dengarkan suara acak', template: '%s · Hulhup' },
-  description: 'Hulhup: ketuk satu tombol, dengarkan suara singkat (maks 15 detik) atau tulisan acak dari orang lain. Post bisa berisi audio, foto, video, voting, dan masa aktif. Kamu yang mengatur siapa boleh melihat post-mu. Ada ddouq, AI di dalamnya. Produk Misyi.',
+  description: 'Hulhup: ketuk satu tombol, dengarkan suara singkat (maks 15 detik) atau tulisan acak dari orang lain. Post bisa berisi audio, foto, video, voting, masa aktif, jadwal tayang, dan gembok waktu. Kamu yang mengatur siapa boleh melihat post-mu. Ada ddouq, AI di dalamnya. Produk Misyi.',
   applicationName: 'Hulhup',
   alternates: { canonical: '/' },
   robots: { index: true, follow: true, 'max-image-preview': 'large' },

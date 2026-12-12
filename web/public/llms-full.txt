@@ -11,10 +11,12 @@ Hulhup (https://hulhup.my.id) adalah ruang suara dan tulisan dari Misyi, lahir p
 ## Post
 - Satu post bisa berisi tulisan (tidak dibatasi panjangnya; di kartu hanya tampil beberapa baris dan "Selengkapnya" membuka teks penuh), maksimal 1 audio (15 detik, 1 MB), atau maksimal 1 foto/video. Audio dan foto/video tidak bisa bersamaan. Minimal tulisan atau media harus ada.
 - Audio dipilih sebagai audio biasa (diputar dengan tombol putar) atau backsound (terputar otomatis saat post terlihat; pembaca bisa membisukannya kapan saja).
-- Foto/video: karena penyimpanan terbatas, pada satu waktu hanya satu post foto/video untuk seluruh pengguna; jatah dibuka lagi 2 minggu kemudian atau bila post dihapus/berakhir. Berkas dikompres di perangkat, tampil sama dengan media dari tautan URL, dan bisa di-zoom.
+- Foto/video: karena penyimpanan terbatas, tiap akun boleh memposting 3 foto per minggu (reset Minggu 00.00 WIB, maks 1 MB), sedangkan video berbagi satu jatah untuk seluruh pengguna yang dibuka lagi 2 minggu kemudian atau bila post dihapus/berakhir (maks 20 detik dan 4 MB; hanya 30 video terbaru yang berkasnya disimpan). Berkas dikompres di perangkat, tampil sama dengan media dari tautan URL, dan bisa di-zoom.
 - Post boleh ditambah tautan, voting, dan masa aktif; semuanya bisa digabung dalam satu post.
 - Hitungan "dilihat" ada pada semua post; "diputar" hanya pada post dengan audio biasa. Keduanya dicatat satu kali per akun.
-- Post tidak bisa diedit, hanya dihapus.
+- Post bisa diedit pemiliknya dalam 10 menit pertama setelah diposting; setelah itu hanya bisa dihapus.
+- Jadwal tayang: post bisa dijadwalkan tayang nanti atau diterbitkan sekarang. Gembok waktu: tulisan, audio, foto/video, atau voting bisa disembunyikan sampai waktu tertentu.
+- Jeyp: galeri audio milik pengguna, terpisah dari post; audionya bisa dipanggil ke post sebagai backsound tanpa disalin.
 
 ## Voting
 Tema, lalu pilihan tanpa batas jumlah. Pembuat mengatur: berapa pilihan maksimal per orang, boleh mengganti pilihan atau tidak, hasil terlihat sebelum memilih atau harus memilih dulu, dan waktu selesai (opsional). Hasil bisa dilihat sebagai persen atau jumlah suara dengan total pemilih. Setelah voting selesai hasil otomatis terlihat dan pilihan terkunci. Pengguna lain hanya melihat jumlah, bukan siapa memilih apa.
@@ -51,6 +53,9 @@ Setiap halaman punya alamat sendiri, mis. /p/ID (post), /u/NAMA (akun), /hups, /
 - Post yang sudah dilihat dan 20 pencarian terakhir disimpan di akun untuk menyusun Hups per akun.
 - Pilihan di voting tersimpan di akun; pengguna lain hanya melihat jumlahnya.
 - Tidak menjual data; tidak menampilkan iklan untuk saat ini.
+
+## Akun
+Daftar memakai kode email; masuk dengan kata sandi atau Google; lupa sandi lewat kode 6 angka ke email (berlaku 10 menit, sekali pakai). Streak menghitung hari beruntun masuk. Pengaturan menampilkan perangkat yang sedang masuk dan bisa mengeluarkannya. Usia minimal 13 tahun.
 
 ## Moderasi
 Laporan konten/akun masuk ke server dan ditinjau manual oleh tim; tidak ada tindakan otomatis.
