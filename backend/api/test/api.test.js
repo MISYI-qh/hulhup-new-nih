@@ -823,9 +823,8 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   assert.equal((await call('DELETE', `/audios/${p.id}`, { token: a })).ok, true);
   assert.equal(await f('santai'), 1);
   assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
-  const tp = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'bertopik', audios: 0, topic: '  Musik   santai ' } });
-  assert.equal((await call('GET', `/posts/${tp.id}`, { token: b })).post.topic, 'Musik santai');
-  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, topic: 'a'.repeat(51) } })).error, 'too_long');
+  const tp = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'bertopik', audios: 0, topic: 'Musik santai' } });
+  assert.equal((await call('GET', `/posts/${tp.id}`, { token: b })).post.topic, ''); // label/topik saat posting dinonaktifkan
   // hanya pemilik yang boleh menghapus dari Jeyp; setelah itu backsound pemakai hilang
   assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: b })).error, 'not_found');
   assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: a })).ok, true);

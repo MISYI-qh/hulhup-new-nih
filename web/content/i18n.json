@@ -2511,5 +2511,5 @@
 "jeyp_src": ["Backsound dari Jeyp", "Backsound from Jeyp"],
 "topic": ["Topik", "Topic"],
 "topic_ph": ["Tambah topik (maks 50 karakter)", "Add a topic (max 50 characters)"],
-"jeyp_search": ["Cari nama atau waktu (mis. 10/12 atau kemarin)", "Search name or time (e.g. 10/12 or yesterday)"]
+"jeyp_search": ["Cari nama atau waktu", "Search name or time"]
 }
