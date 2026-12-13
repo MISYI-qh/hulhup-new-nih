@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
+const AUD_SQL = `select a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -137,7 +137,7 @@ function avx(a, reveal) {
   const na = a.n_audio ?? 1;
   const lk = reveal ? [] : lockedOf(a), isMedia = a.kind === 'image' || a.kind === 'video';
   const hideFiles = lk.includes(isMedia ? 'media' : 'audio'), hideText = lk.includes('text'), hideMedia = lk.includes('media');
-  const gone = a.file_gone === true;
+  const gone = a.file_gone === true, bgmGone = a.bgm_gone === true;
   const files = hideFiles || gone ? [] : Array.from({ length: na }, (_, i) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0 }));
   return {
     unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
@@ -146,7 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
+    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, bgm_gone: bgmGone, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -478,6 +478,7 @@ route('PATCH', /^\/me$/, async (c) => {
   if (birth !== u.birth && ageOf(birth) < MIN_AGE) throw new ApiErr('too_young');
   const email = 'email' in b ? String(b.email ?? '').trim().toLowerCase() : (u.email || '');
   if (email && !okEmail(email)) throw new ApiErr('bad_email');
+  if (email !== (u.email || '') && u.email) throw new ApiErr('email_locked', 403); // email pemulihan yang sudah ada tidak boleh diganti tanpa verifikasi kode
   if (email && email !== (u.email || '') && await one('select 1 x from users where lower(email)=$1 and id<>$2 limit 1', [email, u.id])) throw new ApiErr('email_taken', 409);
   let r;
   try { r = await one('update users set name=$2, bio=$3, username=$4, birth=$5, email=$6 where id=$1 returning *', [u.id, name, bio, nu, birth, email || null]); }
@@ -648,6 +649,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
   }
   // berkas (audio / foto / video)
   const file = b.file === 'remove' || b.file === 'replace' ? b.file : 'keep';
+  if (file === 'replace' && b.media_kind === 'video') throw new ApiErr('video_off', 400);
   const mk = file === 'replace' && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
   const newAudio = file === 'replace' && !mk;
   let nAudio = file === 'keep' ? Number(a.n_audio) : file === 'remove' ? 0 : 1;
@@ -694,7 +696,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
       if (to) { await tq.query('delete from audio_to where audio_id=$1', [a.id]); for (const x of to) await tq.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [a.id, x]); }
       if (file !== 'keep') {
         await tq.query('delete from post_audios where post_id=$1', [a.id]);
-        await tq.query(`update audios set store=null, blob_key=null, mime=null, secs=0, kind=$2, n_audio=$3, pending=$4, bgm=$5, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, newAudio && b.bgm === true]);
+        await tq.query(`update audios set bgm_gone=false, store=null, blob_key=null, mime=null, secs=0, kind=$2, n_audio=$3, pending=$4, bgm=$5, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, newAudio && b.bgm === true]);
         if (charge) await PL.recordUse(tq, Number(a.id), u.id);
         await tq.query('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [a.id]);
       }
@@ -726,7 +728,7 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
 
 // Pemilik audio Jeyp tetap memegang kendali: begitu audionya keluar dari Jeyp atau dihapus, backsound di post yang memanggilnya ikut hilang.
 async function lepasBgm() {
-  const r = await many(`update audios d set store=null, blob_key=null, n_audio=0, bgm=false, bgm_src=null
+  const r = await many(`update audios d set store=null, blob_key=null, n_audio=0, bgm=false, bgm_src=null, bgm_gone=true
     from (select id, store, blob_key from audios where bgm_src is not null) o
     where d.id=o.id and not exists (select 1 from jeyp s where s.id=d.bgm_src)
     returning o.store ostore, o.blob_key okey`);
@@ -1221,6 +1223,7 @@ route('POST', /^\/posts$/, async (c) => {
   const media = okMedia(b.media);
   const poll = okPoll(b.poll);
   // Gembok waktu & jadwal hapus (aturannya di Go). unlock_at = waktu absolut, ms.
+  if (b.media_kind === 'video') throw new ApiErr('video_off', 400); // unggah video dinonaktifkan; video lama tetap bisa diputar
   const isVis = b.media_kind === 'image' || b.media_kind === 'video';
   const jw = jadwalBaru(b, { text: text.length > 0, audio: n === 1 && !isVis, media: media.length > 0 || (n === 1 && isVis), poll: !!poll });
   const unlockAt = jw.unlock_at, wait = jw.wait, lockParts = jw.parts, expAt = jw.exp_at;
@@ -1254,8 +1257,7 @@ route('POST', /^\/posts$/, async (c) => {
     if (!o) throw new ApiErr('not_found', 404);
     src = { store: o.store, key: o.blob_key, mime: o.mime, secs: o.secs };
   }
-  const topic = String(b.topic ?? '').replace(/\s+/g, ' ').trim();
-  if ([...topic].length > 50) throw new ApiErr('too_long', 413);
+  const topic = ''; // label/topik saat membuat post dinonaktifkan (topik lama tetap tampil)
   const jtitle = String(b.jeyp_title ?? '').replace(/\s+/g, ' ').trim();
   const inJeyp = !src && n === 1 && !mk && b.in_jeyp === true && rnd === 'public' && !unlockAt;
   if (inJeyp && (!jtitle || [...jtitle].length > 50)) throw new ApiErr(jtitle ? 'too_long' : 'need_title', jtitle ? 413 : 400);
@@ -1896,7 +1898,7 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
 /** Diagnostik internal hanya untuk pemegang CRON_SECRET. */
 function cronOk(req, url) {
   const k = process.env.CRON_SECRET; if (!k) return false;
-  const got = Buffer.from(String(req.headers.authorization || '').replace('Bearer ', '') || String(url.searchParams.get('key') || ''));
+  const got = Buffer.from(String(req.headers.authorization || '').replace('Bearer ', ''));
   const ka = Buffer.from(k);
   return got.length === ka.length && timingSafeEqual(got, ka);
 }
@@ -1904,9 +1906,9 @@ function cronOk(req, url) {
 export async function handle(req, url) {
   const m0 = req.method;
   const path = url.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/cron/sweep') return { ok: true, ...(await sweep(true)) };
+  if (path === '/cron/sweep') { if (!cronOk(req, url)) throw new ApiErr('unauthorized', 401); return { ok: true, ...(await sweep(true)) }; }
   if (path === '/cron/reminder') {
-    const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '') || url.searchParams.get('key');
+    const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '');
     const ga = Buffer.from(String(got)), ka = Buffer.from(String(k || ''));
     if (!k || ga.length !== ka.length || !timingSafeEqual(ga, ka)) throw new ApiErr('unauthorized', 401);
     return { ok: true, ...(await pushReminders()) };

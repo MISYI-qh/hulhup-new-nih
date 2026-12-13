@@ -6,7 +6,7 @@ export type Post = {
   owner: string; owner_name: string; owner_avatar: string | null; owner_verified?: boolean; files: { url: string; secs: number }[];
   bgm: boolean; text: string | null; long: boolean; ai?: boolean;
   liked?: boolean; saved?: boolean; vis?: string; rand?: string; pprof?: boolean; popup?: boolean; in_rand?: boolean; in_hups?: boolean;
-  ai_kind?: string; owner_avatar_ai?: boolean; owner_avatar_ai_kind?: string; bgm_idx?: number; to?: { username: string }[];
+  ai_kind?: string; owner_avatar_ai?: boolean; owner_avatar_ai_kind?: string; bgm_idx?: number; bgm_gone?: boolean; to?: { username: string }[];
 };
 export type User = {
   username: string; name: string; bio?: string; avatar: string | null; cover?: string | null; verified?: boolean;

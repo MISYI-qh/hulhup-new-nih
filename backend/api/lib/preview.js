@@ -155,7 +155,7 @@ export async function preview(raw) {
 }
 
 // ── Proxy gambar: gambar dari situs luar dimuat lewat server ini, sehingga situs asal tidak melihat IP pengguna. ──
-const SECRET = () => createHmac('sha256', 'img-proxy').update(process.env.IMG_SECRET || process.env.DATABASE_URL || process.env.PGLITE || 'dev').digest();
+const SECRET = () => createHmac('sha256', 'img-proxy').update(process.env.IMG_SECRET || process.env.DATABASE_URL || process.env.PGLITE || (process.env.NODE_ENV === 'production' ? (() => { throw new Error('IMG_SECRET belum diatur'); })() : 'dev')).digest();
 const sig = (u) => createHmac('sha256', SECRET()).update(u).digest('base64url').slice(0, 22);
 /** Alamat proxy bertanda tangan: hanya URL yang kami keluarkan sendiri yang dilayani (bukan proxy terbuka). */
 export const imgSrc = (u) => (u ? `/img?u=${Buffer.from(u).toString('base64url')}&s=${sig(u)}` : '');

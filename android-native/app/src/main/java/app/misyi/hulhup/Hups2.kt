@@ -210,6 +210,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             LockedParts(a); GuestCover(a, text)
             PollView(a)
             if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a, scope) else AudioBars(a, scope) }
+            else if (a.bgmGone) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.MusicOff, null, Modifier.size(15.dp), tint = sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp)); HText(s.t("bgm_gone"), 14f, FontWeight.Medium, sub()) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
             PostActions(a)
         }

@@ -1,3 +1,4 @@
+import { ldJson } from '@/lib/jsonld';
 import type { Metadata } from 'next';
 import { FaqScreen } from '@/components/screens3';
 import legal from '@/content/legal.json';
@@ -5,5 +6,5 @@ export const metadata: Metadata = { title: 'FAQ', description: 'Pertanyaan yang 
 export default function Faq() {
   const items = legal.faq.id as string[][];
   const ld = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: items.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) };
-  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} /><FaqScreen /></>;
+  return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} /><FaqScreen /></>;
 }

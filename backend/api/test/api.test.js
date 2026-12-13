@@ -1,17 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.PGLITE = '1';
+process.env.CRON_SECRET = 'tes-cron-rahasia-123';
 (await import('./rust-stub.js')).installRustStub();
 const { handle } = await import('../lib/app.js');
 const { ApiErr } = await import('../lib/util.js');
 import { Readable } from 'node:stream';
 
-async function call(method, path, { token, body, raw, ip } = {}) {
+async function call(method, path, { token, body, raw, ip, cron } = {}) {
   if (path === '/register' && body && body.email_code === undefined) body = { ...body, email_code: 'lewati-tes' }; // alur kode asli: tes 'verifikasi email saat daftar'
   const buf = raw ?? (body ? Buffer.from(JSON.stringify(body)) : Buffer.alloc(0));
   const req = Readable.from(buf.length ? [buf] : []);
+  if (cron) process.env.CRON_SECRET = 'tes-cron-rahasia-123';
   req.method = method; req.socket = {};
-  req.headers = { 'x-forwarded-for': ip || '1.1.1.1', ...(token ? { authorization: 'Bearer ' + token } : {}), ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}) };
+  req.headers = { 'x-forwarded-for': ip || '1.1.1.1', ...(cron ? { authorization: 'Bearer tes-cron-rahasia-123' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}), ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}) };
   try { return { ok: true, ...(await handle(req, new URL(path, 'http://x'))) }; }
   catch (e) { if (e instanceof ApiErr) return { ok: false, error: e.code, status: e.status }; throw e; }
 }
@@ -398,6 +400,7 @@ test('keamanan: SSRF alamat khusus, diagnostik internal, masukan aneh, tanpa keb
   process.env.CRON_SECRET = 'rahasia-uji-123';
   assert.equal((await call('GET', '/deks/selftest')).error, 'not_found');
   assert.equal((await call('GET', '/cron/reminder', {})).error, 'unauthorized');
+  assert.equal((await call('GET', '/cron/sweep', {})).error, 'unauthorized');
   delete process.env.CRON_SECRET;
   // masukan tidak valid untuk tipe kolom -> 400, bukan 500
   const t = await reg('sectest');
@@ -496,9 +499,9 @@ test('voting, masa aktif, dan pin admin', async () => {
   // habis waktu: peringatan lalu hapus permanen
   await q('update audios set expires_at=$2, created=$3 where id=$1', [p.id, Date.now() + 5000, Date.now() - 3600000]);
   const { sweep } = await import('../lib/app.js');
-  assert.equal((await call('GET', '/cron/sweep')).warned, 1);
+  assert.equal((await call('GET', '/cron/sweep', { cron: true })).warned, 1);
   await q('update audios set expires_at=$2 where id=$1', [p.id, Date.now() - 1]);
-  assert.equal((await call('GET', '/cron/sweep')).removed, 1);
+  assert.equal((await call('GET', '/cron/sweep', { cron: true })).removed, 1);
   assert.equal((await call('GET', `/posts/${p.id}`, { token: b })).error, 'not_found');
   const ns = (await call('GET', '/notifications', { token: a })).items.map((n) => n.type);
   assert.ok(ns.includes('expired'));
@@ -527,7 +530,7 @@ test('gembok waktu: tampil langsung, isi tersembunyi sampai waktunya', async () 
   assert.equal((await call('GET', '/me/scheduled', { token: b })).items.length, 0);
   // waktunya tiba
   await q('update audios set unlock_at=$2 where id=$1', [p.id, Date.now() - 1]);
-  await call('GET', '/cron/sweep');
+  await call('GET', '/cron/sweep', { cron: true });
   const it2 = (await feed(b)).find((x) => x.id === p.id);
   assert.equal(it2.desc, 'rahasia dulu ya'); assert.deepEqual(it2.hidden, []); assert.ok(it2.unlock_at > 0);
   assert.equal((await call('GET', '/me/scheduled', { token: a })).items.length, 0);
@@ -610,7 +613,7 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   assert.equal((await call('POST', '/auth/google', { body: { token: gt('222', 'x@gmail.com') } })).need_signup, true);
 });
 
-test('kuota media: foto 3 per minggu, video rebutan maks 20 dtk', async () => {
+test('kuota media: foto 3 per minggu, unggah video ditolak', async () => {
   const { q } = await import('../lib/db.js');
   const Q = await import('../lib/quota.js');
   const w = Q.weekStart(Date.UTC(2026, 11, 6, 20, 0)); // Minggu 6 Des 2026 03.00 WIB
@@ -628,8 +631,8 @@ test('kuota media: foto 3 per minggu, video rebutan maks 20 dtk', async () => {
   assert.equal((await call('GET', '/media-slot', { token: a })).photo.left, 0);
   await q('update photo_log set at=at-$1 where user_id=(select id from users where username=$2)', [8 * 86400e3, 'mqa']);
   assert.equal((await call('GET', '/media-slot', { token: a })).photo.left, 3);
-  assert.equal((await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 21 }) })).error, 'video_too_long');
-  const v = await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 20 }) }); assert.ok(v.id);
+  // unggah video dinonaktifkan: posting baru ditolak
+  assert.equal((await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 5 }) })).error, 'video_off');
 });
 
 test('usia minimal, email, edit post 10 menit', async () => {
@@ -681,21 +684,10 @@ test('lupa sandi, edit penuh, notifikasi admin', async () => {
   assert.equal(ns.items.find((x) => x.type === 'admin').extra.includes('halo'), true);
 });
 
-test('video terlama otomatis dihapus bila lebih dari 30', async () => {
-  const { q, one } = await import('../lib/db.js');
-  const u = await reg('vidpr');
-  const uid = (await one('select id from users where username=$1', ['vidpr'])).id;
-  for (let i = 0; i < 61; i++) await q(`insert into audios(owner, descr, secs, store, blob_key, mime, kind, created, in_rand) values ($1,'',5,'mongo',$2,'video/mp4','video',$3,true)`, [uid, 'k' + i, 1000 + i]);
-  await q('update media_slot set started=0, owner=null, post=null where id=1');
-  const p = await call('POST', '/posts', { token: u, body: { in_rand: true, in_hups: true, text: '', audios: 1, media_kind: 'video', media_secs: 5 } });
-  assert.ok(p.id);
-  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(20)]);
-  await call('POST', `/posts/${p.id}/audio?secs=5`, { token: u, raw: mp4 });
-  const gone = await one(`select count(*)::int n from audios where file_gone`);
-  const live = await one(`select count(*)::int n from audios where kind='video' and blob_key is not null`);
-  assert.ok(live.n <= 30, 'live ' + live.n); assert.ok(gone.n >= 1);
-  const first = await call('GET', `/posts/${(await one(`select id from audios where blob_key is null and file_gone limit 1`)).id}`, { token: u });
-  assert.equal(first.post.gone, true); assert.equal(first.post.files.length, 0);
+test('edit post tidak boleh mengganti berkas dengan video', async () => {
+  const u = await reg('vidoff');
+  const p = await call('POST', '/posts', { token: u, body: { in_rand: true, in_hups: true, text: 'halo', audios: 0 } }); assert.ok(p.id);
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: u, body: { text: 'halo', file: 'replace', media_kind: 'video', media_secs: 5 } })).error, 'video_off');
 });
 
 test('verifikasi email saat daftar', async () => {
@@ -841,12 +833,13 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   assert.equal((await call('DELETE', `/audios/${p.id}`, { token: a })).ok, true);
   assert.equal(await f('santai'), 1);
   assert.ok((await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
-  const tp = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'bertopik', audios: 0, topic: '  Musik   santai ' } });
-  assert.equal((await call('GET', `/posts/${tp.id}`, { token: b })).post.topic, 'Musik santai');
-  assert.equal((await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'x', audios: 0, topic: 'a'.repeat(51) } })).error, 'too_long');
+  const tp = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'bertopik', audios: 0, topic: 'Musik santai' } });
+  assert.equal((await call('GET', `/posts/${tp.id}`, { token: b })).post.topic, ''); // label/topik saat posting dinonaktifkan
   // hanya pemilik yang boleh menghapus dari Jeyp; setelah itu backsound pemakai hilang
   assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: b })).error, 'not_found');
   assert.equal((await call('DELETE', `/jeyp/${jid}`, { token: a })).ok, true);
   assert.equal(await f('santai'), 0);
   assert.ok(!(await call('GET', `/audios/${n.id}/file`, { token: b })).binary);
+  const gp = (await call('GET', `/posts/${n.id}`, { token: b })).post; // post tetap ada, ditandai backsound-nya dihapus pembuat
+  assert.equal(gp.bgm_gone, true); assert.equal(gp.bgm, false);
 });

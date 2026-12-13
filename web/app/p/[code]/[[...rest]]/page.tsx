@@ -1,3 +1,4 @@
+import { ldJson } from '@/lib/jsonld';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PostScreen } from '@/components/postpage';
@@ -39,7 +40,7 @@ export default async function PostPage({ params }: Props) {
   if (p.url && !p.bgm) ld.audio = { '@type': 'AudioObject', contentUrl: media(p.url), duration: `PT${p.secs}S`, encodingFormat: 'audio/mpeg', name: clip(p.text || p.desc || 'Audio Hulhup', 80) };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} />
       <PostScreen id={n} comment={cm} initial={{ post: d.post, text: p.text, comments: c?.items }} />
       <article className="sr">
         <h1>{p.owner_name}</h1>

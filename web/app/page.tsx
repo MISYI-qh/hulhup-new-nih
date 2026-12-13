@@ -1,3 +1,4 @@
+import { ldJson } from '@/lib/jsonld';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { HomeScreen } from '@/components/home';
@@ -15,7 +16,7 @@ export default async function Home() {
     potentialAction: { '@type': 'SearchAction', target: `${ORIGIN}/search?q={q}`, 'query-input': 'required name=q' } };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} />
       <HomeScreen initial={feed?.items} />
       <nav className="sr" aria-label="Post terbaru">
         {items.map((p) => <Link key={p.id} href={`/p/${enc(p.id)}`}>{p.owner_name}: {clip(p.text || p.desc || 'Audio', 80)}</Link>)}

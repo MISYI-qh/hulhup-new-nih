@@ -8,7 +8,7 @@ import { clip } from '@/lib/format';
 export const revalidate = 60;
 export const metadata: Metadata = {
   title: 'Hups — tulisan dan suara di Hulhup',
-  description: 'Hups adalah linimasa Hulhup: tulisan, audio, foto, video, voting, komentar, dan balasan, dengan urutan berbeda untuk tiap akun.',
+  description: 'Hups adalah linimasa Hulhup: tulisan, audio, foto, voting, komentar, dan balasan, dengan urutan berbeda untuk tiap akun.',
   alternates: { canonical: '/hups' },
 };
 

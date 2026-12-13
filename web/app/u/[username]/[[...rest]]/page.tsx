@@ -1,3 +1,4 @@
+import { ldJson } from '@/lib/jsonld';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -34,7 +35,7 @@ export default async function Profile({ params }: Props) {
     interactionStatistic: { '@type': 'InteractionCounter', interactionType: 'https://schema.org/FollowAction', userInteractionCount: u.followers ?? 0 } } };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldJson(ld) }} />
       <ProfileScreen username={username} initial={d} />
       <section className="sr">
         <h1>{u.name}</h1><p>@{username}</p>{u.bio ? <p>{u.bio}</p> : null}
