@@ -324,7 +324,7 @@ export class Store {
     for (const k of ls.json<string[]>('pend_count', [])) this.pend.add(k);
     for (const k of [...this.pend]) { const m = /^(play|view)(\d+)$/.exec(k); if (!m) { this.pend.delete(k); continue; } this.send(null, m[1], Number(m[2])); }
   }
-  pendingJeyp: { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean } | null = null;
+  pendingJeyp: { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean } | null = null;
   countPlay(a: A) { if (!a.bgm && a.files.length) this.count(a, 'play'); }
   countView(a: A) { this.count(a, 'view'); }
   needNet() { if (this.online) return true; this.banner?.(this.t('need_net')); return false; }

@@ -30,7 +30,7 @@ import java.util.Locale
 private fun jeypDate(ms: Long): String = try { SimpleDateFormat("d MMM yyyy · HH.mm", Locale(if (Store.lang == "en") "en" else "id")).format(Date(ms)) } catch (_: Exception) { "" }
 
 class JeypItem(j: org.json.JSONObject) {
-    val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine"); val album = j.optBoolean("album"); val cover = j.optBoolean("cover")
+    val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine"); val album = j.optBoolean("album"); val cover = j.optBoolean("cover"); var saved by mutableStateOf(j.optBoolean("saved"))
 }
 
 /** Muat daftar Jeyp (semua, atau milik satu akun lewat [by]); pasangan (item, offset berikutnya). */
@@ -94,7 +94,7 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
 }
 
 @Composable fun JeypRow(a: JeypItem, onPick: ((JeypItem) -> Unit)?, onDelete: (() -> Unit)? = null) {
-    val s = Store
+    val s = Store; val sc = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp)).padding(14.dp, 12.dp, 14.dp, 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (a.cover) { coil.compose.AsyncImage(model = Api.base + "/jeyp/${a.id}/cover", contentDescription = null, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(soft()), contentScale = ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
@@ -106,7 +106,10 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
             if (onDelete != null && a.mine) Tap(onTap = { onDelete() }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
         }
         FileBar(-a.id, "/jeyp/${a.id}/file", a.secs)
-        Tap(onTap = { if (onPick != null) onPick(a) else useJeyp(a) }) { Box(Modifier.padding(top = 10.dp).background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tap(onTap = { if (onPick != null) onPick(a) else useJeyp(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
+            Tap(onTap = { sc.launch { val on = !a.saved; try { Api.req(if (on) "POST" else "DELETE", "/jeyp/${a.id}/save"); a.saved = on } catch (e: Exception) { toast(s.err(e), true) } } }) { Box(Modifier.background(if (a.saved) ink().copy(alpha = .12f) else soft(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (a.saved) "jeyp_saved" else "jeyp_save"), 13.5f, FontWeight.ExtraBold) } }
+        }
     }
 }
 
@@ -149,7 +152,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
     val k = sheet<String> { done ->
         Column(Modifier.padding(20.dp, 8.dp, 20.dp, 24.dp)) {
             HText(s.t("jeyp_shuffle"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
-            listOf("album" to "jeyp_k_album", "post" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
+            listOf("saved" to "jeyp_k_album", "mine" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
                 Tap(onTap = { done(v) }) { Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(soft(), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp)) { HText(s.t(l), 15.5f, FontWeight.SemiBold) } }
             }
         }

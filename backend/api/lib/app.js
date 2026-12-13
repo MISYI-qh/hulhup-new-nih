@@ -1441,6 +1441,20 @@ route('GET', /^\/jeyp\/(\d+)\/cover$/, async (c, m) => {
   return { binary: j.cover, mime: j.cover_mime, cache: 'public, max-age=86400, s-maxage=600, stale-while-revalidate=86400' };
 });
 
+route('POST', /^\/jeyp\/(\d+)\/save$/, async (c, m) => {
+  const u = c.need();
+  await hit(`jsave:${u.id}`, 120, 3600);
+  const r = await one('insert into jeyp_saves(user_id, jeyp_id, created) select $1, id, $3 from jeyp where id=$2 on conflict do nothing returning jeyp_id', [u.id, m[1], now()]);
+  if (!r && !(await one('select 1 x from jeyp_saves where user_id=$1 and jeyp_id=$2', [u.id, m[1]]))) throw new ApiErr('not_found', 404);
+  return { ok: true };
+});
+
+route('DELETE', /^\/jeyp\/(\d+)\/save$/, async (c, m) => {
+  const u = c.need();
+  await q('delete from jeyp_saves where user_id=$1 and jeyp_id=$2', [u.id, m[1]]);
+  return { ok: true };
+});
+
 route('DELETE', /^\/jeyp\/(\d+)$/, async (c, m) => {
   const u = c.need();
   const j = await one('delete from jeyp where id=$1 and owner=$2 returning store, blob_key', [m[1], u.id]);
@@ -1464,9 +1478,15 @@ route('GET', /^\/jeyp$/, async (c) => {
   const qs = String(c.query.q || '').trim().slice(0, 60), ps = []; let ex = '';
   const by = String(c.query.by || '').trim().toLowerCase();
   const kind = String(c.query.kind || '');
-  if (kind === 'album') ex += ' and j.album'; else if (kind === 'post') ex += ' and not j.album';
   const lim = Math.min(300, Math.max(1, parseInt(c.query.lim, 10) || 20));
-  if (by) { ps.push(by); ex += ` and u.username=$${ps.length}`; }
+  // saved = album (Jeyp yang disimpan akun itu), mine = Jeyp yang diunggahnya, all = keduanya (tanpa `by` = seluruh Jeyp)
+  const meId = Number(c.me.id);
+  let tid = meId;
+  if (by) { const t = await one("select id from users where username=$1 and status='active'", [by]); if (!t) return { items: [], next: 0 }; tid = Number(t.id); }
+  const sv = `exists(select 1 from jeyp_saves sv where sv.jeyp_id=j.id and sv.user_id=${tid})`;
+  if (kind === 'saved') ex += ` and ${sv}`;
+  else if (kind === 'mine') ex += ` and j.owner=${tid}`;
+  else if (by) ex += ` and (j.owner=${tid} or ${sv})`;
   if (qs) {
     const w = parseWhen(qs); ps.push(`%${qs.replace(/^@/, '').toLowerCase().replace(/[\\%_]/g, '\\$&')}%`);
     const li = `$${ps.length}`;
@@ -1475,9 +1495,9 @@ route('GET', /^\/jeyp$/, async (c) => {
     if (w) { ps.push(w.from, w.to); cond.push(`(j.created >= $${ps.length - 1} and j.created < $${ps.length})`); }
     ex += ` and (${cond.join(' or ')})`;
   }
-  const rows = await many(`select j.id, j.title, j.secs, j.created, j.album, (j.cover_mime is not null) has_cover, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
+  const rows = await many(`select j.id, j.title, j.secs, j.created, j.album, (j.cover_mime is not null) has_cover, exists(select 1 from jeyp_saves sx where sx.jeyp_id=j.id and sx.user_id=${meId}) saved, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
   const vid = c.me ? Number(c.me.id) : 0;
-  const items = rows.slice(0, lim).map((r) => ({ album: r.album === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
+  const items = rows.slice(0, lim).map((r) => ({ album: r.album === true, saved: r.saved === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
   return { items, next: rows.length > lim ? off + lim : 0 };
 });
 

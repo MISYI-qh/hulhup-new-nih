@@ -9,8 +9,8 @@ import { IconBtn, confirmDlg, sheet, toast } from './ui';
 
 const fmtDate = (ms: number) => { try { return new Date(ms).toLocaleString(store.lang === 'en' ? 'en' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 
-export type JeypItem = { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean };
-const toItem = (e: any): JeypItem => ({ id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true });
+export type JeypItem = { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean };
+const toItem = (e: any): JeypItem => ({ id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true, saved: e.saved === true });
 /** Muat daftar Jeyp (semua, atau milik satu akun lewat `by`). */
 export async function loadJeyp(by: string | null, q: string, off: number, kind = 'all', lim = 20): Promise<{ items: JeypItem[]; next: number }> {
   const j = await Api.req('GET', `/jeyp?off=${off}&kind=${kind}&lim=${lim}${by ? `&by=${encodeURIComponent(by)}` : ''}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`);
@@ -22,7 +22,8 @@ export async function removeJeyp(a: JeypItem): Promise<boolean> {
 }
 
 export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: JeypItem) => void; onDelete?: () => void }) {
-  const s = useStore(); const r = useRouter();
+  const s = useStore(); const r = useRouter(); const [saved, setSaved] = useState(a.saved);
+  const toggleSave = async () => { const on = !saved; try { await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/save`); setSaved(on); a.saved = on; } catch (e) { toast(store.err(e), { bad: true }); } };
   return <div style={{ border: '1px solid color-mix(in srgb,var(--ink) 10%,transparent)', borderRadius: 20, padding: '12px 14px 14px' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       {a.cover ? <img src={`${API}/jeyp/${a.id}/cover`} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', background: 'var(--soft)', flex: 'none' }} /> : null}
@@ -34,7 +35,8 @@ export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: Jey
       {onDelete && a.mine ? <IconBtn n="close_rounded" color="var(--sub)" onClick={onDelete} /> : null}
     </div>
     <FileBar keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} />
-    <button className="tap" onClick={() => { if (onPick) onPick(a); else { store.pendingJeyp = a; r.push('/new'); } }} style={{ marginTop: 10, background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
+    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button className="tap" onClick={() => { if (onPick) onPick(a); else { store.pendingJeyp = a; r.push('/new'); } }} style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
+      <button className="tap" onClick={toggleSave} style={{ background: saved ? 'color-mix(in srgb,var(--ink) 12%,transparent)' : 'var(--soft)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(saved ? 'jeyp_saved' : 'jeyp_save')}</button></div>
   </div>;
 }
 
@@ -100,7 +102,7 @@ export async function startShuffle(by: string | null, kind: string) {
 export async function pickShuffle(by: string | null) {
   const k = await sheet<string>((close) => <div style={{ padding: '4px 4px 8px' }}>
     <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 10 }}>{store.t('jeyp_shuffle')}</div>
-    {[['album', 'jeyp_k_album'], ['post', 'jeyp_k_post'], ['all', 'jeyp_k_all']].map(([v, l]) => <button key={v} className="tap" onClick={() => close(v)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'var(--soft)', borderRadius: 16, padding: '14px 16px', marginBottom: 8, fontWeight: 600, fontSize: 15.5 }}>{store.t(l)}</button>)}
+    {[['saved', 'jeyp_k_album'], ['mine', 'jeyp_k_post'], ['all', 'jeyp_k_all']].map(([v, l]) => <button key={v} className="tap" onClick={() => close(v)} style={{ display: 'block', width: '100%', textAlign: 'left', background: 'var(--soft)', borderRadius: 16, padding: '14px 16px', marginBottom: 8, fontWeight: 600, fontSize: 15.5 }}>{store.t(l)}</button>)}
   </div>);
   if (k) startShuffle(by, k);
 }

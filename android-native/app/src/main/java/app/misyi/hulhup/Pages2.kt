@@ -164,7 +164,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                 if (locked && !mine) Empty(Icons.Outlined.Lock, s.t("locked"))
                                 else if (tab == 4) {
                                     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        listOf("album" to "jeyp_k_album", "post" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
+                                        listOf("saved" to "jeyp_k_album", "mine" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
                                             Tap(onTap = { jkind = v }) { Box(Modifier.background(if (jkind == v) ink() else soft(), RoundedCornerShape(50)).padding(14.dp, 8.dp)) { HText(s.t(l), 13f, FontWeight.ExtraBold, color = if (jkind == v) bgOf() else ink()) } }
                                         }
                                     }
