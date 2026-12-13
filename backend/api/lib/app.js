@@ -649,6 +649,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
   }
   // berkas (audio / foto / video)
   const file = b.file === 'remove' || b.file === 'replace' ? b.file : 'keep';
+  if (file === 'replace' && b.media_kind === 'video') throw new ApiErr('video_off', 400);
   const mk = file === 'replace' && (b.media_kind === 'image' || b.media_kind === 'video') ? b.media_kind : null;
   const newAudio = file === 'replace' && !mk;
   let nAudio = file === 'keep' ? Number(a.n_audio) : file === 'remove' ? 0 : 1;
@@ -1222,6 +1223,7 @@ route('POST', /^\/posts$/, async (c) => {
   const media = okMedia(b.media);
   const poll = okPoll(b.poll);
   // Gembok waktu & jadwal hapus (aturannya di Go). unlock_at = waktu absolut, ms.
+  if (b.media_kind === 'video') throw new ApiErr('video_off', 400); // unggah video dinonaktifkan; video lama tetap bisa diputar
   const isVis = b.media_kind === 'image' || b.media_kind === 'video';
   const jw = jadwalBaru(b, { text: text.length > 0, audio: n === 1 && !isVis, media: media.length > 0 || (n === 1 && isVis), poll: !!poll });
   const unlockAt = jw.unlock_at, wait = jw.wait, lockParts = jw.parts, expAt = jw.exp_at;

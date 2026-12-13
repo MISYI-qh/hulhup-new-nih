@@ -335,7 +335,7 @@ export function ComposeScreen() {
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
   };
   const hasAcc = audSplit(rand).includes('accounts');
-  const videoTaken = !!slot && !slot.open, photoNone = !!slot?.photo && slot.photo.left <= 0;
+  const photoNone = !!slot?.photo && slot.photo.left <= 0;
   const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-label={label} title={label} disabled={off || busy} onClick={click}><Icon n={icon} size={22} /></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
   return <Screen title={s.t(editId ? 'edit_title' : 'new_post')}><div className="cp">
@@ -355,9 +355,9 @@ export function ComposeScreen() {
       {pm.kind === 'image' ? <img src={pm.url} alt="" style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: 'rgba(0,0,0,.06)' }} /> : <video src={pm.url} muted loop autoPlay playsInline style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: '#000' }} />}
       <button className="tap" aria-label="Hapus" onClick={() => { URL.revokeObjectURL(pm.url); setPm(null); }} style={{ position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={19} /></button></div> : null}
     {mediaOpen && !pm && !clip ? <div className="cp-att">
-      <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>{photoNone ? s.t('mp_photo_none') : slot?.photo ? s.t('mp_photo_left').replace('{n}', `${slot.photo.left}`) : s.t('mp_note')}{videoTaken ? ' ' + s.t('mp_taken').replace('{u}', slot!.holder ? `@${slot!.holder}` : '').replace('{d}', new Date(slot!.reset_at).toLocaleDateString()) : ''}</div>
+      <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>{photoNone ? s.t('mp_photo_none') : slot?.photo ? s.t('mp_photo_left').replace('{n}', `${slot.photo.left}`) : s.t('mp_note')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        {([['image', true], ['image', false], ['video', true], ['video', false]] as const).filter(([k]) => k === 'image' ? !photoNone : !videoTaken).map(([k, cam]) => <label key={k + cam} className="tap" style={{ height: 46, borderRadius: 23, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, opacity: prep || busy ? .5 : 1 }}>
+        {([['image', true], ['image', false]] as const).filter(() => !photoNone).map(([k, cam]) => <label key={k + cam} className="tap" style={{ height: 46, borderRadius: 23, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, opacity: prep || busy ? .5 : 1 }}>
           <Icon n={cam ? (k === 'image' ? 'photo_camera_rounded' : 'videocam_outlined') : (k === 'image' ? 'image_outlined' : 'video_library_rounded')} size={19} />{prep ? '…' : s.t(`mp_${k === 'image' ? 'photo' : 'video'}${cam ? '_cam' : '_gal'}`)}
           <input type="file" accept={k === 'image' ? 'image/*' : 'video/*'} {...(cam ? { capture: 'environment' } : {})} hidden disabled={prep || busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pickMedia(k, f); }} /></label>)}
       </div></div> : null}

@@ -1,8 +1,8 @@
 # Hulhup
 
-> Hulhup adalah ruang suara dan tulisan buatan Misyi. Ketuk satu tombol untuk mendengar suara singkat acak (maksimal 15 detik) dari pengguna lain, atau jelajahi post di Hups. Satu post bisa berisi tulisan, satu audio, atau satu foto/video, dan bisa diberi voting, tautan, dan masa aktif. Ada ddouq, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
+> Hulhup adalah ruang suara dan tulisan buatan Misyi. Ketuk satu tombol untuk mendengar suara singkat acak (maksimal 15 detik) dari pengguna lain, atau jelajahi post di Hups. Satu post bisa berisi tulisan, satu audio, atau satu foto, dan bisa diberi voting, tautan, dan masa aktif. Ada ddouq, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
 
-Hulhup is a home for voices and writing by Misyi: tap one button to hear a random short voice clip (max 15 seconds) from another user, or browse posts in Hups. A post can hold text, one audio, or one photo/video, and can carry a poll, a link and a lifetime. ddouq is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
+Hulhup is a home for voices and writing by Misyi: tap one button to hear a random short voice clip (max 15 seconds) from another user, or browse posts in Hups. A post can hold text, one audio, or one photo, and can carry a poll, a link and a lifetime. ddouq is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
 
 ## Halaman utama
 - [Hulhup (web app)](https://hulhup.my.id/): aplikasi web, bisa dipakai langsung di peramban
@@ -10,9 +10,9 @@ Hulhup is a home for voices and writing by Misyi: tap one button to hear a rando
 - [Tentang](https://hulhup.my.id/about), [FAQ](https://hulhup.my.id/faq), [Kebijakan](https://hulhup.my.id/policy), [Privasi](https://hulhup.my.id/privacy)
 
 ## Fakta singkat
-- Post: tulisan (panjang tidak dibatasi), maksimal 1 audio (15 detik, 1 MB), atau maksimal 1 foto/video; audio dan foto/video tidak bersamaan; minimal tulisan atau media harus ada
+- Post: tulisan (panjang tidak dibatasi), maksimal 1 audio (15 detik, 1 MB), atau maksimal 1 foto; audio dan foto tidak bersamaan; minimal tulisan atau media harus ada
 - Audio bisa dipilih sebagai audio biasa atau backsound (terputar otomatis saat post terlihat, bisa dibisukan pembaca)
-- Foto: 3 per minggu per akun (reset Minggu 00.00 WIB, maks 1 MB). Video: satu jatah bersama untuk seluruh pengguna, dibuka lagi setelah 2 minggu atau saat post dihapus/berakhir; maks 20 detik dan 4 MB; hanya 30 video terbaru yang berkasnya disimpan; berkas dikompres di perangkat; bisa di-zoom
+- Foto: 3 per minggu per akun (reset Minggu 00.00 WIB, maks 1 MB); berkas dikompres di perangkat; bisa di-zoom. Unggah video sudah tidak tersedia (video lama tetap bisa diputar).
 - Voting: tema dan pilihan tanpa batas jumlah; pembuat mengatur jumlah pilihan per orang, boleh ganti pilihan atau tidak, hasil terlihat sebelum memilih atau tidak, dan waktu selesai; hasil sebagai persen atau jumlah beserta total pemilih; setelah selesai hasil otomatis terlihat dan pilihan terkunci
 - Masa aktif post: Biasa (sampai dihapus) atau Custom (waktu bebas tanpa minimal/maksimal); ada pemberitahuan menjelang berakhir; setelah berakhir post dihapus permanen dari server dan pemilik diberi tahu
 - Pin: admin dapat menyematkan post publik untuk waktu tertentu; di Hups ada tombol "disematkan" yang mengikuti saat menggulir dan membuka daftar post; post tidak dipaksa ke paling atas
@@ -25,7 +25,7 @@ Hulhup is a home for voices and writing by Misyi: tap one button to hear a rando
 - Setiap post dan akun punya alamat sendiri: https://hulhup.my.id/p/ID dan https://hulhup.my.id/u/NAMA
 - Daftar memakai kode email; lupa sandi lewat kode 6 angka yang dikirim ke email (berlaku 10 menit); bisa masuk dengan kata sandi atau Google
 - Edit post: oleh pemilik dalam 10 menit pertama; setelah itu hanya bisa dihapus
-- Jadwal tayang dan gembok waktu: post bisa dijadwalkan, dan bagiannya (tulisan, audio, foto/video, voting) bisa digembok sampai waktu tertentu
+- Jadwal tayang dan gembok waktu: post bisa dijadwalkan, dan bagiannya (tulisan, audio, foto, voting) bisa digembok sampai waktu tertentu
 - Jeyp: galeri audio milik pengguna yang bisa dipanggil ke post sebagai backsound tanpa disalin
 - Streak: hitungan hari beruntun masuk; Pengaturan menampilkan perangkat yang masuk dan bisa mengeluarkannya
 - Usia minimal 13 tahun
