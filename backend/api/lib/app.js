@@ -1257,8 +1257,7 @@ route('POST', /^\/posts$/, async (c) => {
     if (!o) throw new ApiErr('not_found', 404);
     src = { store: o.store, key: o.blob_key, mime: o.mime, secs: o.secs };
   }
-  const topic = String(b.topic ?? '').replace(/\s+/g, ' ').trim();
-  if ([...topic].length > 50) throw new ApiErr('too_long', 413);
+  const topic = ''; // label/topik saat membuat post dinonaktifkan (topik lama tetap tampil)
   const jtitle = String(b.jeyp_title ?? '').replace(/\s+/g, ' ').trim();
   const inJeyp = !src && n === 1 && !mk && b.in_jeyp === true && rnd === 'public' && !unlockAt;
   if (inJeyp && (!jtitle || [...jtitle].length > 50)) throw new ApiErr(jtitle ? 'too_long' : 'need_title', jtitle ? 413 : 400);
