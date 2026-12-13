@@ -613,7 +613,7 @@ test('masuk dengan Google: daftar, masuk, hubungkan, lepas', async () => {
   assert.equal((await call('POST', '/auth/google', { body: { token: gt('222', 'x@gmail.com') } })).need_signup, true);
 });
 
-test('kuota media: foto 3 per minggu, video rebutan maks 20 dtk', async () => {
+test('kuota media: foto 3 per minggu, unggah video ditolak', async () => {
   const { q } = await import('../lib/db.js');
   const Q = await import('../lib/quota.js');
   const w = Q.weekStart(Date.UTC(2026, 11, 6, 20, 0)); // Minggu 6 Des 2026 03.00 WIB
@@ -631,8 +631,8 @@ test('kuota media: foto 3 per minggu, video rebutan maks 20 dtk', async () => {
   assert.equal((await call('GET', '/media-slot', { token: a })).photo.left, 0);
   await q('update photo_log set at=at-$1 where user_id=(select id from users where username=$2)', [8 * 86400e3, 'mqa']);
   assert.equal((await call('GET', '/media-slot', { token: a })).photo.left, 3);
-  assert.equal((await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 21 }) })).error, 'video_too_long');
-  const v = await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 20 }) }); assert.ok(v.id);
+  // unggah video dinonaktifkan: posting baru ditolak
+  assert.equal((await call('POST', '/posts', { token: b, body: body({ media_kind: 'video', media_secs: 5 }) })).error, 'video_off');
 });
 
 test('usia minimal, email, edit post 10 menit', async () => {
@@ -684,21 +684,10 @@ test('lupa sandi, edit penuh, notifikasi admin', async () => {
   assert.equal(ns.items.find((x) => x.type === 'admin').extra.includes('halo'), true);
 });
 
-test('video terlama otomatis dihapus bila lebih dari 30', async () => {
-  const { q, one } = await import('../lib/db.js');
-  const u = await reg('vidpr');
-  const uid = (await one('select id from users where username=$1', ['vidpr'])).id;
-  for (let i = 0; i < 61; i++) await q(`insert into audios(owner, descr, secs, store, blob_key, mime, kind, created, in_rand) values ($1,'',5,'mongo',$2,'video/mp4','video',$3,true)`, [uid, 'k' + i, 1000 + i]);
-  await q('update media_slot set started=0, owner=null, post=null where id=1');
-  const p = await call('POST', '/posts', { token: u, body: { in_rand: true, in_hups: true, text: '', audios: 1, media_kind: 'video', media_secs: 5 } });
-  assert.ok(p.id);
-  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypmp42'), Buffer.alloc(20)]);
-  await call('POST', `/posts/${p.id}/audio?secs=5`, { token: u, raw: mp4 });
-  const gone = await one(`select count(*)::int n from audios where file_gone`);
-  const live = await one(`select count(*)::int n from audios where kind='video' and blob_key is not null`);
-  assert.ok(live.n <= 30, 'live ' + live.n); assert.ok(gone.n >= 1);
-  const first = await call('GET', `/posts/${(await one(`select id from audios where blob_key is null and file_gone limit 1`)).id}`, { token: u });
-  assert.equal(first.post.gone, true); assert.equal(first.post.files.length, 0);
+test('edit post tidak boleh mengganti berkas dengan video', async () => {
+  const u = await reg('vidoff');
+  const p = await call('POST', '/posts', { token: u, body: { in_rand: true, in_hups: true, text: 'halo', audios: 0 } }); assert.ok(p.id);
+  assert.equal((await call('PATCH', `/audios/${p.id}`, { token: u, body: { text: 'halo', file: 'replace', media_kind: 'video', media_secs: 5 } })).error, 'video_off');
 });
 
 test('verifikasi email saat daftar', async () => {
