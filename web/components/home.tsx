@@ -111,7 +111,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
   useEffect(() => { if (s.ready && !s.online && mode === 1) setMode(0); }, [s.online, s.ready]);
-  const setTab = (i: number) => { if ((i === 1 || i === 2) && !s.needNet()) return; if (mode !== i) { if (i === 1) keepFeed(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
+  const setTab = (i: number) => { if ((i === 1 || i === 2) && !s.needNet()) return; if (i === 2 && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;
@@ -136,7 +136,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
         <div key={s.taps} className="bignum rise" style={{ marginTop: 20 }}>{s.fmt(s.taps)}</div>
         <div style={{ marginTop: 16 }}><FilterChip /></div>
         <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
-      </div> : mode === 2 ? <JeypFeed /> : <>
+      </div> : mode === 2 ? (s.me ? <><JeypFeed /><button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('jeyp_new')} onClick={() => { if (s.needNet()) n.push('/jeyp/new'); }}><HIcon k="add" size={26} /></button></> : <GuestJeyp />) : <>
         <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip hups /></div>
         <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
@@ -146,3 +146,6 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
     <SideMenu open={menu} close={() => setMenu(false)} />
   </div>;
 }
+
+/** Tamu tidak bisa melihat Jeyp: langsung diarahkan ke halaman masuk. */
+function GuestJeyp() { const n = useNav(); useEffect(() => { n.push('/login'); }, []); return null; }

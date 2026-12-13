@@ -1417,9 +1417,28 @@ route('POST', /^\/jeyp$/, async (c) => {
   const secs = Math.min(15, Math.max(1, parseInt(c.query.secs, 10) || 15));
   const store = storeFor(secs), key = await putAudio(store, body, mime);
   try {
-    const r = await one('insert into jeyp(owner, title, store, blob_key, mime, secs, created) values ($1,$2,$3,$4,$5,$6,$7) returning id', [u.id, title, store, key, mime, secs, now()]);
+    const r = await one('insert into jeyp(owner, title, store, blob_key, mime, secs, created, album) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id', [u.id, title, store, key, mime, secs, now(), c.query.album === '1']);
     return { ok: true, id: Number(r.id) };
   } catch (e) { await delAudio(store, key); throw e; }
+});
+
+route('POST', /^\/jeyp\/(\d+)\/cover$/, async (c, m) => {
+  const u = c.need();
+  await hit(`jcover:${u.id}`, 30, 3600);
+  const raw = await readBody(c.req, MAX_PACK).catch((e) => { throw e.code === 'too_big' ? new ApiErr('too_big_img', 413) : e; });
+  const body = unpack(raw).img;
+  if (!body.length || body.length > MAX_IMG) throw new ApiErr('too_big_img', 413);
+  const mime = imageMime(body);
+  if (!mime || mime === 'image/gif') throw new ApiErr('bad_file');
+  const r = await one('update jeyp set cover=$3, cover_mime=$4 where id=$1 and owner=$2 returning id', [m[1], u.id, body, mime]);
+  if (!r) throw new ApiErr('not_found', 404);
+  return { ok: true };
+});
+
+route('GET', /^\/jeyp\/(\d+)\/cover$/, async (c, m) => {
+  const j = await one('select j.cover, j.cover_mime from jeyp j join users u on u.id=j.owner where j.id=$1 and u.status=$2 and j.cover is not null', [m[1], 'active']);
+  if (!j) throw new ApiErr('not_found', 404);
+  return { binary: j.cover, mime: j.cover_mime, cache: 'public, max-age=86400, s-maxage=600, stale-while-revalidate=86400' };
 });
 
 route('DELETE', /^\/jeyp\/(\d+)$/, async (c, m) => {
@@ -1440,9 +1459,13 @@ route('GET', /^\/jeyp\/(\d+)\/file$/, async (c, m) => {
 });
 
 route('GET', /^\/jeyp$/, async (c) => {
+  c.need(); // Jeyp hanya untuk akun yang sudah masuk
   const off = Math.max(0, parseInt(c.query.off, 10) || 0);
   const qs = String(c.query.q || '').trim().slice(0, 60), ps = []; let ex = '';
   const by = String(c.query.by || '').trim().toLowerCase();
+  const kind = String(c.query.kind || '');
+  if (kind === 'album') ex += ' and j.album'; else if (kind === 'post') ex += ' and not j.album';
+  const lim = Math.min(300, Math.max(1, parseInt(c.query.lim, 10) || 20));
   if (by) { ps.push(by); ex += ` and u.username=$${ps.length}`; }
   if (qs) {
     const w = parseWhen(qs); ps.push(`%${qs.replace(/^@/, '').toLowerCase().replace(/[\\%_]/g, '\\$&')}%`);
@@ -1452,10 +1475,10 @@ route('GET', /^\/jeyp$/, async (c) => {
     if (w) { ps.push(w.from, w.to); cond.push(`(j.created >= $${ps.length - 1} and j.created < $${ps.length})`); }
     ex += ` and (${cond.join(' or ')})`;
   }
-  const rows = await many(`select j.id, j.title, j.secs, j.created, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit 21`, ps);
+  const rows = await many(`select j.id, j.title, j.secs, j.created, j.album, (j.cover_mime is not null) has_cover, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
   const vid = c.me ? Number(c.me.id) : 0;
-  const items = rows.slice(0, 20).map((r) => ({ id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
-  return { items, next: rows.length > 20 ? off + 20 : 0 };
+  const items = rows.slice(0, lim).map((r) => ({ album: r.album === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
+  return { items, next: rows.length > lim ? off + lim : 0 };
 });
 
 route('POST', /^\/audios\/(\d+)\/save$/, async (c, m) => {

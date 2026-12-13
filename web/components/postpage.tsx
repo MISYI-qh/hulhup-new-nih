@@ -174,9 +174,9 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
 // ---------- perekam ----------
 export type Clip = { blob: Blob; ext: string; ms: number; secs: number; orig?: Blob };
 /** Isi unggahan: bila dikompres, berkas asli ikut dikirim hanya untuk pemeriksaan AI di server. */
-const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
+export const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
 const clipSecs = (ms: number) => Math.min(15, Math.max(1, Math.ceil(ms / 1000)));
-function RecordSheet({ close }: { close: (c?: Clip) => void }) {
+export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
   const s = useStore(); const asli = useRef<Blob | undefined>(undefined), [sibuk, setSibuk] = useState(false);
   const [rec, setRec] = useState(false), [ms, setMs] = useState(0), [blob, setBlob] = useState<Blob | null>(null), [ext, setExt] = useState('webm'), [prev, setPrev] = useState(false);
   const mr = useRef<MediaRecorder | null>(null), timer = useRef<any>(0), chunks = useRef<Blob[]>([]), au = useRef<HTMLAudioElement | null>(null), stream = useRef<MediaStream | null>(null), t0 = useRef(0);

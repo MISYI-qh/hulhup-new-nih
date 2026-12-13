@@ -14,6 +14,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import kotlinx.coroutines.launch
@@ -24,12 +30,12 @@ import java.util.Locale
 private fun jeypDate(ms: Long): String = try { SimpleDateFormat("d MMM yyyy · HH.mm", Locale(if (Store.lang == "en") "en" else "id")).format(Date(ms)) } catch (_: Exception) { "" }
 
 class JeypItem(j: org.json.JSONObject) {
-    val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine")
+    val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine"); val album = j.optBoolean("album"); val cover = j.optBoolean("cover")
 }
 
 /** Muat daftar Jeyp (semua, atau milik satu akun lewat [by]); pasangan (item, offset berikutnya). */
-suspend fun loadJeyp(by: String?, q: String, off: Int): Pair<List<JeypItem>, Int> {
-    val j = Api.req("GET", "/jeyp?off=$off" + (if (!by.isNullOrBlank()) "&by=" + java.net.URLEncoder.encode(by, "UTF-8") else "") + (if (q.isNotBlank()) "&q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else ""))
+suspend fun loadJeyp(by: String?, q: String, off: Int, kind: String = "all", lim: Int = 20): Pair<List<JeypItem>, Int> {
+    val j = Api.req("GET", "/jeyp?off=$off&kind=$kind&lim=$lim" + (if (!by.isNullOrBlank()) "&by=" + java.net.URLEncoder.encode(by, "UTF-8") else "") + (if (q.isNotBlank()) "&q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else ""))
     return Pair((j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { JeypItem(it) }, j.optInt("next", 0))
 }
 
@@ -51,13 +57,14 @@ fun useJeyp(it: JeypItem) { Store.pendingJeyp = it; Nav.go(Screen("/new") { Comp
         loading = false; more = false
     }
     LaunchedEffect(query) { if (query.isNotEmpty()) kotlinx.coroutines.delay(350); load(0) }
-    DisposableEffect(Unit) { onDispose { Store.stop() } }
+    DisposableEffect(Unit) { onDispose { if (JeypShuffle.running) JeypShuffle.stop() else Store.stop() } }
     val body: @Composable BoxScope.() -> Unit = {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 6.dp, 20.dp, 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Column(Modifier.padding(bottom = 6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) { HIcon(HK.jeyp, size = 26.dp, color = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("jeyp"), 26f, FontWeight.ExtraBold, ls = -.6f) }
                     HText(s.t("jeyp_sub"), 13.5f, color = sub(), modifier = Modifier.padding(top = 4.dp), lh = 19f)
+                    if (onPick == null) { Box(Modifier.padding(top = 10.dp)) { JeypShuffleBtn(null) }; Spacer(Modifier.height(10.dp)); JeypNowBar() }
                 }
             }
             item {
@@ -90,6 +97,7 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
     val s = Store
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp)).padding(14.dp, 12.dp, 14.dp, 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (a.cover) { coil.compose.AsyncImage(model = Api.base + "/jeyp/${a.id}/cover", contentDescription = null, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(soft()), contentScale = ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
             Column(Modifier.weight(1f)) {
                 HText(a.title, 16f, FontWeight.ExtraBold, maxLines = 2)
                 HText("${s.t("jeyp_by")} @${a.owner} · #${a.id}", 12.5f, color = sub(), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
@@ -105,4 +113,116 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
 /** Pemilih audio dari Jeyp untuk dipakai sebagai backsound. */
 suspend fun pickJeyp(): JeypItem? = sheet<JeypItem>(full = true) { done ->
     Column(Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp)) { JeypFeed { done(it) } }
+}
+
+
+/** Putar acak seluruh Jeyp, terus-menerus, urutan diacak tanpa pola (tiap lagu sekali sebelum diacak ulang). */
+object JeypShuffle {
+    var running by mutableStateOf(false); var current by mutableStateOf<JeypItem?>(null)
+    private var job: kotlinx.coroutines.Job? = null
+    fun start(sc: kotlinx.coroutines.CoroutineScope, by: String?, kind: String) {
+        stop()
+        job = sc.launch {
+            val pool = try { loadJeyp(by, "", 0, kind, 300).first } catch (e: Exception) { toast(Store.err(e), true); return@launch }
+            if (pool.isEmpty()) { toast(Store.t("jeyp_empty")); return@launch }
+            running = true
+            var bag = pool.shuffled().toMutableList(); var last = -1
+            try {
+                while (running) {
+                    if (bag.isEmpty()) { bag = pool.shuffled().toMutableList(); if (bag.size > 1 && bag[0].id == last) bag.add(bag.removeAt(0)) }
+                    val it = bag.removeAt(0); last = it.id; current = it
+                    try { Store.playUrl(-it.id, "/jeyp/${it.id}/file", force = true, loop = false) } catch (_: Exception) { kotlinx.coroutines.delay(800); continue }
+                    // tunggu selesai; bila pengguna memutar audio lain, putar acak berhenti
+                    while (running && Store.playing == -it.id) kotlinx.coroutines.delay(400)
+                    if (Store.playing != null) break
+                }
+            } finally { running = false; current = null }
+        }
+    }
+    fun next() { if (running) Store.stop() }   // lagu berhenti -> loop memilih lagu berikutnya
+    fun stop() { running = false; job?.cancel(); job = null; current = null; Store.stop() }
+}
+
+/** Pilih sumber putar acak: album, audio dari post, atau keduanya. */
+suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
+    val s = Store
+    val k = sheet<String> { done ->
+        Column(Modifier.padding(20.dp, 8.dp, 20.dp, 24.dp)) {
+            HText(s.t("jeyp_shuffle"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
+            listOf("album" to "jeyp_k_album", "post" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
+                Tap(onTap = { done(v) }) { Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(soft(), RoundedCornerShape(16.dp)).padding(16.dp, 14.dp)) { HText(s.t(l), 15.5f, FontWeight.SemiBold) } }
+            }
+        }
+    } ?: return
+    JeypShuffle.start(sc, by, k)
+}
+
+@Composable fun JeypShuffleBtn(by: String?) {
+    val sc = rememberCoroutineScope()
+    Tap(onTap = { if (JeypShuffle.running) JeypShuffle.stop() else sc.launch { pickShuffle(sc, by) } }) {
+        Row(Modifier.background(if (JeypShuffle.running) ink() else soft(), RoundedCornerShape(50)).padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(if (JeypShuffle.running) Icons.Rounded.Stop else Icons.Rounded.Shuffle, null, Modifier.size(18.dp), tint = if (JeypShuffle.running) bgOf() else ink())
+            Spacer(Modifier.width(8.dp))
+            HText(Store.t(if (JeypShuffle.running) "jeyp_stop" else "jeyp_shuffle"), 13.5f, FontWeight.ExtraBold, color = if (JeypShuffle.running) bgOf() else ink())
+        }
+    }
+}
+
+/** Baris "sedang memutar" saat putar acak aktif. */
+@Composable fun JeypNowBar() {
+    val c = JeypShuffle.current ?: return
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(soft(), RoundedCornerShape(20.dp)).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (c.cover) { coil.compose.AsyncImage(model = Api.base + "/jeyp/${c.id}/cover", contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop); Spacer(Modifier.width(10.dp)) }
+        Column(Modifier.weight(1f)) { HText(c.title, 14.5f, FontWeight.ExtraBold, maxLines = 1); HText("@${c.owner} · #${c.id}", 12f, color = sub(), maxLines = 1) }
+        Tap(onTap = { JeypShuffle.next() }) { Icon(Icons.Rounded.SkipNext, null, Modifier.padding(8.dp).size(24.dp), tint = ink()) }
+        Tap(onTap = { JeypShuffle.stop() }) { Icon(Icons.Rounded.Stop, null, Modifier.padding(8.dp).size(24.dp), tint = ink()) }
+    }
+}
+
+/** Buat album Jeyp: audio + foto sampul + judul (seperti Spotify / YouTube Music). */
+@Composable fun JeypCompose() {
+    val s = Store; val sc = rememberCoroutineScope()
+    var clip by remember { mutableStateOf<AudioClip?>(null) }; var cover by remember { mutableStateOf<MediaClip?>(null) }
+    var title by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    val coverBmp = remember(cover) { cover?.bmp?.asImageBitmap() }
+    suspend fun pickCover() {
+        val u = Plat.pickGallery(false) ?: return
+        try { val m = MediaPrep.image(Store.app, u); if (m == null) toast(s.t("media_fail"), true) else cover = m } catch (e: ApiErr) { toast(s.err(e), true) }
+    }
+    suspend fun pickAudio() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c }
+    suspend fun send() {
+        val c = clip; val cv = cover
+        if (c == null) { toast(s.t("jeyp_need_audio"), true); return }
+        if (cv == null) { toast(s.t("jeyp_need_cover"), true); return }
+        if (title.isBlank()) { toast(s.t("jeyp_need_title"), true); return }
+        busy = true
+        try {
+            val r = Api.multi("/jeyp", c.paket(), mapOf("secs" to "${c.secs}", "title" to title.trim(), "album" to "1"))
+            val id = r.optInt("id")
+            if (id > 0) Api.multi("/jeyp/$id/cover", cv.bytes, emptyMap())
+            toast(s.t("jeyp_posted")); Nav.back()
+        } catch (e: Exception) { toast(s.err(e), true); busy = false }
+    }
+    Column(Modifier.fillMaxSize().background(bgOf()).statusBarsPadding().imePadding()) {
+        TopBar(back = true, title = s.t("jeyp_new"))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 20.dp)) {
+            Tap(onTap = { sc.launch { pickCover() } }, scale = .98f) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).background(soft()), contentAlignment = Alignment.Center) {
+                    if (coverBmp != null) androidx.compose.foundation.Image(coverBmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Image, null, Modifier.size(40.dp), tint = sub()); HText(s.t("jeyp_cover"), 14.5f, FontWeight.SemiBold, color = sub(), modifier = Modifier.padding(top = 8.dp)) }
+                }
+            }
+            Box(Modifier.padding(top = 14.dp).fillMaxWidth().background(soft(), RoundedCornerShape(18.dp)).padding(16.dp, 13.dp)) {
+                if (title.isEmpty()) HText(s.t("jeyp_title_ph"), 16f, color = ink().copy(alpha = .35f), maxLines = 1)
+                androidx.compose.foundation.text.BasicTextField(title, { if (it.length <= 50 && !it.contains('\n')) title = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = ink(), fontWeight = FontWeight.Bold), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), singleLine = true)
+            }
+            Tap(onTap = { sc.launch { pickAudio() } }) {
+                Row(Modifier.padding(top = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(18.dp)).padding(16.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HIcon(HK.jeyp, size = 22.dp, color = ink()); Spacer(Modifier.width(12.dp))
+                    HText(if (clip != null) "${s.t("jeyp_audio_ok")} · ${clip!!.secs}s" else s.t("jeyp_pick_audio"), 15f, FontWeight.SemiBold)
+                }
+            }
+        }
+        Box(Modifier.padding(16.dp, 8.dp, 16.dp, 14.dp).navigationBarsPadding()) { PBtn(s.t("jeyp_publish"), { sc.launch { send() } }, loading = busy) }
+    }
 }

@@ -61,7 +61,9 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
     var loading by remember { mutableStateOf(true) }; var busy by remember { mutableStateOf(false) }; var locked by remember { mutableStateOf(false) }; var error by remember { mutableStateOf<String?>(null) }
     var tab by remember { mutableIntStateOf(if (tab0 == 1) 0 else tab0) }
     var jlist by remember { mutableStateOf<List<JeypItem>>(emptyList()) }; var jdone by remember { mutableStateOf(false) }
-    LaunchedEffect(tab, uname) { if (tab == 4) { jdone = false; try { jlist = loadJeyp(uname, "", 0).first } catch (_: Exception) {}; jdone = true } }
+    var jkind by remember { mutableStateOf("all") }
+    DisposableEffect(Unit) { onDispose { if (JeypShuffle.running) JeypShuffle.stop() } }
+    LaunchedEffect(tab, uname, jkind) { if (tab == 4) { jdone = false; try { jlist = loadJeyp(uname, "", 0, jkind).first } catch (_: Exception) {}; jdone = true } }
     var rel by remember { mutableStateOf(JSONObject().put("status", "none").put("type", "")) }
     var relCount by remember { mutableIntStateOf(0) }; var relIn by remember { mutableIntStateOf(0) }
     var tick by remember { mutableIntStateOf(0) }
@@ -160,7 +162,15 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                 Box(Modifier.padding(horizontal = 20.dp)) { Seg(listOf(0 to s.t("posts_tab")) + listOf(4 to s.t("jeyp")) + (if (mine) listOf(2 to s.t("sorot_tab"), 3 to s.t("saved_tab")) else emptyList()), tab) { tab = it } }
                                 Spacer(Modifier.height(14.dp))
                                 if (locked && !mine) Empty(Icons.Outlined.Lock, s.t("locked"))
-                                else if (tab == 4) { if (jlist.isEmpty() && jdone) Empty(Icons.Rounded.GraphicEq, s.t("jeyp_empty"), custom = { HIcon(HK.jeyp, size = 30.dp, color = sub()) }) }
+                                else if (tab == 4) {
+                                    Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        listOf("album" to "jeyp_k_album", "post" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
+                                            Tap(onTap = { jkind = v }) { Box(Modifier.background(if (jkind == v) ink() else soft(), RoundedCornerShape(50)).padding(14.dp, 8.dp)) { HText(s.t(l), 13f, FontWeight.ExtraBold, color = if (jkind == v) bgOf() else ink()) } }
+                                        }
+                                    }
+                                    Row(Modifier.padding(20.dp, 10.dp, 20.dp, 0.dp)) { JeypShuffleBtn(uname) }
+                                    Box(Modifier.padding(20.dp, 10.dp, 20.dp, 0.dp)) { JeypNowBar() }
+                                    if (jlist.isEmpty() && jdone) Empty(Icons.Rounded.GraphicEq, s.t("jeyp_empty"), custom = { HIcon(HK.jeyp, size = 30.dp, color = sub()) }) }
                                 else if (shown.isEmpty()) Empty(Icons.Rounded.GraphicEq, if (tab == 2) s.t("empty_liked") else if (tab == 3) s.t("empty_saved") else s.t("no_posts"),
                                     custom = { HIcon(if (tab == 2) HK.sorot else if (tab == 3) HK.save else HK.hups, size = 30.dp, color = sub()) })
                             }

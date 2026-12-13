@@ -806,6 +806,18 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   assert.ok(only.id, JSON.stringify(only));
   assert.equal((await call('POST', '/jeyp?title=' + 'a'.repeat(51), { token: b, raw: mp3() })).error, 'too_long');
   assert.equal((await call('POST', '/jeyp?title=', { token: b, raw: mp3() })).error, 'need_title');
+  // album Jeyp: audio + sampul + judul; filter album / dari post; tamu ditolak
+  const alb = await call('POST', '/jeyp?title=Album%20satu&secs=3&album=1', { token: b, raw: mp3() });
+  assert.ok(alb.id);
+  const jpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+  assert.equal((await call('POST', `/jeyp/${alb.id}/cover`, { token: a, raw: jpg })).error, 'not_found');
+  assert.equal((await call('POST', `/jeyp/${alb.id}/cover`, { token: b, raw: jpg })).ok, true);
+  assert.ok((await call('GET', `/jeyp/${alb.id}/cover`)).binary);
+  const kl = async (k) => (await call('GET', '/jeyp?kind=' + k, { token: b })).items;
+  assert.deepEqual((await kl('album')).map((x) => [x.id, x.cover]), [[alb.id, true]]);
+  assert.ok((await kl('post')).every((x) => !x.album) && (await kl('post')).length >= 1);
+  assert.equal((await call('GET', '/jeyp?lim=2', { token: b })).items.length, 2);
+  assert.equal((await call('GET', '/jeyp')).error, 'unauthorized');
   // dipakai sebagai backsound: menunjuk berkas yang sama, ada nama pemilik
   const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: jid } });
   assert.ok(n.id, JSON.stringify(n));
@@ -814,8 +826,8 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   // pencarian: judul, nama, id, waktu
   const f = async (q) => (await call('GET', '/jeyp?q=' + encodeURIComponent(q), { token: b })).items.length;
   assert.equal(await f('santai'), 1); assert.equal(await f('jeypa'), 1); assert.equal(await f('@zzz'), 0);
-  assert.equal(await f('#' + jid), 1); assert.equal(await f('hari ini'), 2); assert.equal(await f('2020-01-01'), 0);
-  assert.equal((await call('GET', '/jeyp?by=jeypb', { token: b })).items.length, 1);
+  assert.equal(await f('#' + jid), 1); assert.equal(await f('hari ini'), 3); assert.equal(await f('2020-01-01'), 0);
+  assert.equal((await call('GET', '/jeyp?by=jeypb', { token: b })).items.length, 2);
   // menghapus POST tidak menghapus audio Jeyp
   assert.equal((await call('DELETE', `/audios/${p.id}`, { token: a })).ok, true);
   assert.equal(await f('santai'), 1);
