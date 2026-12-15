@@ -147,7 +147,7 @@ function BgmBarRaw({ a }: { a: A }) {
   useEffect(() => () => { if (store.bgmKey === a.id) store.stopBgm(); }, [a.id]);
   return <div className="bgm" onClick={(e) => e.stopPropagation()}>
     <Icon n="music_note_rounded" size={18} color={live ? 'var(--acc)' : 'var(--sub)'} />
-    <span style={{ flex: 1, color: live ? 'var(--ink)' : 'var(--sub)' }}>{a.bgmSrc > 0 ? `${s.t('jeyp_from')} · @${a.bgmBy} · #${a.bgmSrc}` : s.t('bgm_tag')}</span>
+    <span style={{ flex: 1, color: live ? 'var(--ink)' : 'var(--sub)' }}>{a.bgmSrc > 0 ? `${a.bgmTitle || s.t('jeyp_from')} · @${a.bgmBy} · #${a.bgmSrc}` : s.t('bgm_tag')}</span>
     <button className="tap" style={{ padding: 8 }} aria-label="Backsound" onClick={() => { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey !== a.id && !s.bgmMuted && a.files.length) s.playBgm(a.id, bgmUrl(a)); }}><Icon n={s.bgmMuted ? 'volume_off_rounded' : 'volume_up_rounded'} size={20} color={live ? 'var(--ink)' : 'var(--sub)'} /></button>
   </div>;
 }

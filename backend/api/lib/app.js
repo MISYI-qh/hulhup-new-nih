@@ -128,7 +128,7 @@ async function uv(u, me, today) {
   };
 }
 
-const AUD_SQL = `select a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by,
+const AUD_SQL = `select a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by, (select tj.title from jeyp tj where tj.id=a.bgm_src) bgm_title,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -146,7 +146,7 @@ function avx(a, reveal) {
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
     files, comments: a.comments || 0, saved: a.saved === true,
-    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, bgm_gone: bgmGone, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
+    blur: hideText ? '' : (a.blur || ''), bgm_by: a.bgm_by || '', bgm_title: a.bgm_title || '', bgm_src: a.bgm_src ? Number(a.bgm_src) : 0, bgm_gone: bgmGone, in_jeyp: a.in_jeyp === true, jeyp_at: Number(a.jeyp_at || 0), topic: hideText ? '' : String(a.topic || ''),
     bgm: a.bgm === true && !hideFiles, bgm_idx: a.bgm_idx || 0, text: hideText ? null : (a.btext ?? null),
     media: hideMedia || !Array.isArray(a.media) ? [] : a.media,
     sched_at: a.sched_at ? Number(a.sched_at) : 0, expires_at: a.expires_at ? Number(a.expires_at) : 0, pinned: Number(a.pin_until || 0) > now(), pin_until: Number(a.pin_until || 0) > now() ? Number(a.pin_until) : 0,
@@ -1475,6 +1475,47 @@ route('GET', /^\/jeyp\/(\d+)\/file$/, async (c, m) => {
   return { binary: b, mime: j.mime, cache: 'private, max-age=86400' };
 });
 
+route('POST', /^\/jeyp\/(\d+)\/like$/, async (c, m) => {
+  const u = c.need(); await hit(`jlike:${u.id}`, 120, 60);
+  if (!(await one('select 1 x from jeyp where id=$1', [m[1]]))) throw new ApiErr('not_found', 404);
+  await q('insert into jeyp_likes(user_id, jeyp_id, created) values ($1,$2,$3) on conflict do nothing', [u.id, m[1], now()]);
+  return { ok: true, liked: true, likes: (await one('select count(*)::int n from jeyp_likes where jeyp_id=$1', [m[1]])).n };
+});
+route('DELETE', /^\/jeyp\/(\d+)\/like$/, async (c, m) => {
+  const u = c.need(); await hit(`jlike:${u.id}`, 120, 60);
+  await q('delete from jeyp_likes where user_id=$1 and jeyp_id=$2', [u.id, m[1]]);
+  return { ok: true, liked: false, likes: (await one('select count(*)::int n from jeyp_likes where jeyp_id=$1', [m[1]])).n };
+});
+/** Hitungan putar Jeyp: setiap putaran (online maupun offline yang dikirim belakangan) menambah 1, bukan per akun. */
+route('POST', /^\/jeyp\/(\d+)\/play$/, async (c, m) => {
+  const u = c.need(); await hit(`jplay:${u.id}`, 600, 60);
+  const b = c.body || {}; const n = Math.min(50, Math.max(1, Math.floor(Number(b?.n) || 1)));
+  const r = await one('update jeyp set plays=plays+$2 where id=$1 returning plays', [m[1], n]);
+  if (!r) throw new ApiErr('not_found', 404);
+  return { ok: true, plays: Number(r.plays) };
+});
+route('GET', /^\/jeyp\/(\d+)\/comments$/, async (c, m) => {
+  const off = Math.max(0, parseInt(c.query.off, 10) || 0), lim = 30, vid = c.me ? Number(c.me.id) : 0;
+  const j = await one('select owner from jeyp where id=$1', [m[1]]); if (!j) throw new ApiErr('not_found', 404);
+  const rows = await many(`select k.id, k.body, k.created, k.owner, u.username, u.name, u.av_ver, u.verified from jeyp_comments k join users u on u.id=k.owner where k.jeyp_id=$1 and u.status='active' order by k.id desc offset ${off} limit ${lim + 1}`, [m[1]]);
+  return { items: rows.slice(0, lim).map((r) => ({ id: Number(r.id), body: r.body, created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid, can_del: vid > 0 && (Number(r.owner) === vid || Number(j.owner) === vid) })), next: rows.length > lim ? off + lim : 0 };
+});
+route('POST', /^\/jeyp\/(\d+)\/comments$/, async (c, m) => {
+  const u = c.need(); await hit(`jcmt:${u.id}`, 20, 60);
+  const b = c.body || {}; const body = String(b?.body ?? '').trim();
+  if (!body) throw new ApiErr('empty', 400);
+  if (body.length > 500) throw new ApiErr('too_long', 400);
+  if (!(await one('select 1 x from jeyp where id=$1', [m[1]]))) throw new ApiErr('not_found', 404);
+  const r = await one('insert into jeyp_comments(jeyp_id, owner, body, created) values ($1,$2,$3,$4) returning id', [m[1], u.id, body, now()]);
+  return { ok: true, id: Number(r.id), comments: (await one('select count(*)::int n from jeyp_comments where jeyp_id=$1', [m[1]])).n };
+});
+route('DELETE', /^\/jeyp\/comments\/(\d+)$/, async (c, m) => {
+  const u = c.need();
+  const r = await one('delete from jeyp_comments k using jeyp j where k.id=$1 and j.id=k.jeyp_id and (k.owner=$2 or j.owner=$2) returning k.jeyp_id', [m[1], u.id]);
+  if (!r) throw new ApiErr('not_found', 404);
+  return { ok: true };
+});
+
 route('GET', /^\/jeyp$/, async (c) => {
   const off = Math.max(0, parseInt(c.query.off, 10) || 0);
   const qs = String(c.query.q || '').trim().slice(0, 60), ps = []; let ex = '';
@@ -1497,9 +1538,9 @@ route('GET', /^\/jeyp$/, async (c) => {
     if (w) { ps.push(w.from, w.to); cond.push(`(j.created >= $${ps.length - 1} and j.created < $${ps.length})`); }
     ex += ` and (${cond.join(' or ')})`;
   }
-  const rows = await many(`select j.id, j.title, j.secs, j.created, j.album, (j.cover_mime is not null) has_cover, exists(select 1 from jeyp_saves sx where sx.jeyp_id=j.id and sx.user_id=${meId}) saved, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
+  const rows = await many(`select j.id, j.title, j.secs, j.created, j.album, (j.cover_mime is not null) has_cover, exists(select 1 from jeyp_saves sx where sx.jeyp_id=j.id and sx.user_id=${meId}) saved, exists(select 1 from jeyp_likes lk where lk.jeyp_id=j.id and lk.user_id=${meId}) liked, (select count(*)::int from jeyp_likes lc where lc.jeyp_id=j.id) likes, (select count(*)::int from jeyp_comments cc where cc.jeyp_id=j.id) comments, (select count(*)::int from audios ua where ua.bgm_src=j.id and not ua.hidden) uses, j.plays, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
   const vid = c.me ? Number(c.me.id) : 0;
-  const items = rows.slice(0, lim).map((r) => ({ album: r.album === true, saved: r.saved === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
+  const items = rows.slice(0, lim).map((r) => ({ liked: r.liked === true, likes: Number(r.likes || 0), comments: Number(r.comments || 0), uses: Number(r.uses || 0), plays: Number(r.plays || 0), album: r.album === true, saved: r.saved === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
   return { items, next: rows.length > lim ? off + lim : 0 };
 });
 

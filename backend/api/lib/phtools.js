@@ -53,9 +53,9 @@ export function refToId(ref) {
   const n = s.match(/\/p\/(\d{1,10})(?!\d)/); return n ? Number(n[1]) : null;
 }
 
-const POSTQ = `select a.id, a.descr, a.body, a.body_key, a.rand, a.created, a.likes, a.comments, a.media, a.n_audio, a.secs, a.hidden, a.pending, a.ai_view, u.username, u.name, u.status, u.pvis from audios a join users u on u.id=a.owner`;
+const POSTQ = `select a.id, a.descr, a.body, a.body_key, a.rand, a.created, a.likes, a.comments, a.media, a.n_audio, a.secs, a.hidden, a.pending, a.ai_view, a.bgm_src, (select j.title from jeyp j where j.id=a.bgm_src) bgm_title, (select x.username from jeyp j join users x on x.id=j.owner where j.id=a.bgm_src) bgm_by, u.username, u.name, u.status, u.pvis from audios a join users u on u.id=a.owner`;
 const card = async (r, full = false) => ({ ...(await extraOf(r.id).then((e) => (e ? { fitur: e } : {}))),
-  id: Number(r.id), url: postUrl(r.id), oleh: `@${r.username}`, tanggal: day(r.created), sorot: r.likes, komentar: r.comments,
+  id: Number(r.id), url: postUrl(r.id), oleh: `@${r.username}`, ...(r.bgm_src && r.bgm_title ? { backsound: { dari: 'Jeyp', judul: r.bgm_title, pemilik: `@${r.bgm_by}`, id_jeyp: Number(r.bgm_src) } } : {}), tanggal: day(r.created), sorot: r.likes, komentar: r.comments,
   teks: clip(full ? await bodyOf(r) : r.descr, full ? 1800 : 240), ...(Number(r.n_audio) > 0 ? { ada_audio: true } : {}), ...((r.media || []).length ? { media: (r.media || []).slice(0, 6) } : {}),
 });
 
@@ -219,14 +219,15 @@ export async function viewMedia(ref, allowId = 0) {
   const s = String(ref || '').trim();
   const pid = /hulhup\.my\.id\/p\/|^\d{1,10}$|^[0-9A-Za-z]{7}$/.test(s) && !/^https?:\/\/(?!(www\.)?hulhup\.my\.id)/i.test(s) ? refToId(s) : null;
   if (pid) {
-    const r = await one(`select a.id, a.rand, a.ai_view, a.hidden, a.pending, a.store, a.blob_key, a.mime, a.secs, u.status, u.pvis from audios a join users u on u.id=a.owner where a.id=$1`, [pid]);
+    const r = await one(`select a.id, a.rand, a.ai_view, a.hidden, a.pending, a.store, a.blob_key, a.mime, a.secs, a.bgm_src, u.status, u.pvis from audios a join users u on u.id=a.owner where a.id=$1`, [pid]);
     const ok = aiCanRead(r, !!r && Number(r.id) === Number(allowId));
     if (!ok) return { info: { error: 'post privat atau tidak ada' }, parts: [] };
     const files = [];
     if (r.store && r.blob_key) files.push({ store: r.store, key: r.blob_key, mime: r.mime });
     for (const f of await many('select store, blob_key, mime from post_audios where post_id=$1 order by idx limit 3', [pid])) files.push({ store: f.store, key: f.blob_key, mime: f.mime });
+    if (r.bgm_src) { const j = await one('select store, blob_key, mime from jeyp where id=$1', [r.bgm_src]); if (j) files.push({ store: j.store, key: j.blob_key, mime: j.mime }); } // backsound dari Jeyp ikut didengar
     const parts = []; let total = 0;
-    for (const f of files.slice(0, 2)) {
+    for (const f of files.slice(0, 3)) {
       try { const b = await getAudio(f.store, f.key); if (b && total + b.length < 8 * 1024 * 1024) { total += b.length; parts.push({ mimeType: f.mime || 'audio/mp4', data: b.toString('base64') }); } } catch {}
     }
     return parts.length ? { info: { ok: true, catatan: `${parts.length} berkas post dilampirkan (${parts.map((p) => p.mimeType.split('/')[0]).join(', ')}), lihat/dengarkan` }, parts } : { info: { error: 'post ini tidak punya foto/video/audio' }, parts: [] };

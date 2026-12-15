@@ -818,7 +818,22 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   assert.equal((await kl('saved', 'jeypb')).length, 0);
   assert.equal((await call('POST', `/jeyp/${jid}/save`, { token: b })).ok, true);
   assert.equal((await call('GET', '/jeyp?lim=2', { token: b })).items.length, 2);
-  assert.ok(Array.isArray((await call('GET', '/jeyp')).items)); // tamu boleh melihat daftar
+    // sorot, komentar, hitungan putar, jumlah dipakai di kartu Jeyp
+  assert.equal((await call('POST', `/jeyp/${alb.id}/like`, { token: a })).likes, 1);
+  assert.equal((await call('POST', `/jeyp/${alb.id}/like`, { token: a })).likes, 1);
+  assert.equal((await call('POST', `/jeyp/${alb.id}/like`, { token: null })).error, 'unauthorized');
+  const cm = await call('POST', `/jeyp/${alb.id}/comments`, { token: a, body: { body: 'mantap' } });
+  assert.equal(cm.comments, 1);
+  assert.equal((await call('POST', `/jeyp/${alb.id}/comments`, { token: a, body: { body: '' } })).error, 'empty');
+  assert.equal((await call('POST', `/jeyp/${alb.id}/play`, { token: a, body: { n: 3 } })).plays, 3);
+  assert.equal((await call('POST', `/jeyp/${alb.id}/play`, { token: b })).plays, 4);
+  const gl = (await call('GET', '/jeyp', { token: a })).items.find((x) => x.id === alb.id);
+  assert.deepEqual([gl.liked, gl.likes, gl.comments, gl.plays, gl.uses], [true, 1, 1, 4, 0]);
+  const cl = await call('GET', `/jeyp/${alb.id}/comments`);
+  assert.equal(cl.items.length, 1); assert.equal(cl.items[0].can_del, false);
+  assert.equal((await call('DELETE', `/jeyp/comments/${cm.id}`, { token: b })).ok, true); // pemilik Jeyp boleh hapus
+  assert.equal((await call('DELETE', `/jeyp/${alb.id}/like`, { token: a })).likes, 0);
+assert.ok(Array.isArray((await call('GET', '/jeyp')).items)); // tamu boleh melihat daftar
   assert.equal((await call('GET', `/jeyp/${jid}/file`)).error, 'unauthorized'); // memutar harus masuk
   // dipakai sebagai backsound: menunjuk berkas yang sama, ada nama pemilik
   const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: jid } });
