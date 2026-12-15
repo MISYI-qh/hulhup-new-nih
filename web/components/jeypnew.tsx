@@ -31,9 +31,9 @@ export function JeypCompose() {
     } catch (e) { toast(store.err(e), { bad: true }); setBusy(false); }
   };
   return <Screen title={s.t('jeyp_new')}>
-    <div style={{ padding: '8px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ padding: '8px 20px 20px', display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 520, margin: '0 auto', boxSizing: 'border-box' }}>
       <input ref={fi} type="file" accept="image/*" hidden onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
-      <button className="tap" onClick={() => fi.current?.click()} style={{ width: '100%', aspectRatio: '1', borderRadius: 26, background: cover ? `center/cover url(${cover.url})` : 'var(--soft)', display: 'grid', placeItems: 'center', color: 'var(--sub)', fontWeight: 600 }}>
+      <button className="tap" onClick={() => fi.current?.click()} style={{ width: '100%', maxWidth: 360, alignSelf: 'center', aspectRatio: '1', borderRadius: 26, background: cover ? `center/cover url(${cover.url})` : 'var(--soft)', display: 'grid', placeItems: 'center', color: 'var(--sub)', fontWeight: 600 }}>
         {cover ? null : <span style={{ display: 'grid', placeItems: 'center', gap: 8 }}><Icon n="image_rounded" size={40} />{s.t('jeyp_cover')}</span>}
       </button>
       <div style={{ background: 'var(--soft)', borderRadius: 18, padding: '13px 16px', display: 'flex', gap: 8 }}>

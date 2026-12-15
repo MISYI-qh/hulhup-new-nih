@@ -209,12 +209,12 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
     Column(Modifier.fillMaxSize().background(bgOf()).statusBarsPadding().imePadding()) {
         TopBar(back = true, title = s.t("jeyp_new"))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 20.dp)) {
-            Tap(onTap = { sc.launch { pickCover() } }, scale = .98f) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).background(soft()), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Tap(onTap = { sc.launch { pickCover() } }, scale = .98f) {
+                Box(Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).background(soft()), contentAlignment = Alignment.Center) {
                     if (coverBmp != null) androidx.compose.foundation.Image(coverBmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Image, null, Modifier.size(40.dp), tint = sub()); HText(s.t("jeyp_cover"), 14.5f, FontWeight.SemiBold, color = sub(), modifier = Modifier.padding(top = 8.dp)) }
                 }
-            }
+            } }
             Box(Modifier.padding(top = 14.dp).fillMaxWidth().background(soft(), RoundedCornerShape(18.dp)).padding(16.dp, 13.dp)) {
                 if (title.isEmpty()) HText(s.t("jeyp_title_ph"), 16f, color = ink().copy(alpha = .35f), maxLines = 1)
                 androidx.compose.foundation.text.BasicTextField(title, { if (it.length <= 50 && !it.contains('\n')) title = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = ink(), fontWeight = FontWeight.Bold), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), singleLine = true)
@@ -225,7 +225,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
                     HText(if (clip != null) "${s.t("jeyp_audio_ok")} · ${clip!!.secs}s" else s.t("jeyp_pick_audio"), 15f, FontWeight.SemiBold)
                 }
             }
+            Box(Modifier.padding(top = 10.dp).navigationBarsPadding()) { PBtn(s.t("jeyp_publish"), { sc.launch { send() } }, loading = busy) }
         }
-        Box(Modifier.padding(16.dp, 8.dp, 16.dp, 14.dp).navigationBarsPadding()) { PBtn(s.t("jeyp_publish"), { sc.launch { send() } }, loading = busy) }
     }
 }

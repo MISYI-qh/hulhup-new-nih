@@ -16,6 +16,7 @@ export function DesktopRail() {
     { href: '/notifications', label: s.t('notif'), icon: 'notifications_none_rounded', on: path.startsWith('/notifications'), dot: s.unread > 0 },
     { href: me, label: s.me ? s.me.name || s.me.username : s.t('login'), icon: 'person_outline_rounded', on: !!s.me && (path.startsWith(`/@${s.me.username}`) || path.startsWith('/me')) },
     { href: '/settings', label: s.t('settings'), icon: 'tune_rounded', on: path.startsWith('/settings') },
+    ...(s.me?.username === 'hulhup' ? [{ href: '/admin', label: s.t('adm_title'), icon: 'shield_rounded', on: path.startsWith('/admin') }] : []),
   ];
   return <nav className="rail" aria-label="Menu">
     <Link href="/" className="rail-brand" aria-label="Hulhup"><AnimMark width={38} auto slow /><span>Hulhup</span></Link>

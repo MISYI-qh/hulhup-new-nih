@@ -120,7 +120,7 @@ export const newExp = (): ExpDraft => ({ custom: false, n: '1', unit: 'day' });
 export const UNIT_MS = { min: 60000, hour: 3600000, day: 86400000 } as const;
 export function expMs(e: ExpDraft): number | null { if (!e.custom) return null; if (e.at != null) return Math.max(0, e.at - Date.now()); const n = Number(e.n.replace(',', '.')); return Number.isFinite(n) && n > 0 ? Math.round(n * UNIT_MS[e.unit]) : 0; }
 const PRESETS: [string, ExpDraft['unit'], string][] = [['1', 'hour', '1 jam'], ['6', 'hour', '6 jam'], ['1', 'day', '1 hari'], ['3', 'day', '3 hari'], ['7', 'day', '7 hari']];
-function DurPick({ v, set }: { v: ExpDraft; set: (e: ExpDraft) => void }) {
+export function DurPick({ v, set }: { v: ExpDraft; set: (e: ExpDraft) => void }) {
   const s = useStore(); const ms = expMs(v);
   return <>
       <div className="cx-chips">{PRESETS.map(([n, u, l]) => <button key={l} className={`tap cx-chip${v.n === n && v.unit === u ? ' on' : ''}`} onClick={() => set({ ...v, n, unit: u })}>{l}</button>)}</div>
