@@ -1,16 +1,65 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { Api, store, useStore } from '@/lib/store';
+import { Api, ApiErr, JeypOff, ls, store, useStore } from '@/lib/store';
 import { API } from '@/lib/api';
 import { HIcon, Icon } from './Icon';
-import { FileBar } from './post';
+import { ActBtn, FileBar } from './post';
+import { Avatar, Verified } from './rich';
 import { IconBtn, confirmDlg, sheet, toast } from './ui';
 
 const fmtDate = (ms: number) => { try { return new Date(ms).toLocaleString(store.lang === 'en' ? 'en' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 
-export type JeypItem = { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean };
-const toItem = (e: any): JeypItem => ({ id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true, saved: e.saved === true });
+export type JeypItem = { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean; liked?: boolean; likes?: number; comments?: number; uses?: number; plays?: number };
+const toItem = (e: any): JeypItem => ({ id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true, saved: e.saved === true, liked: e.liked === true, likes: Number(e.likes ?? 0), comments: Number(e.comments ?? 0), uses: Number(e.uses ?? 0), plays: Number(e.plays ?? 0) });
+
+/** Hitung putar: antre di localStorage (id -> jumlah), kirim ulang saat online / app dibuka / Jeyp berikutnya. */
+let flushing = false;
+export async function flushPlays() {
+  if (flushing || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+  flushing = true;
+  try {
+    for (const id of Object.keys(ls.json<Record<string, number>>('jeyp_plays', {}))) {
+      for (;;) {
+        const q = ls.json<Record<string, number>>('jeyp_plays', {}); const c = q[id] || 0; if (c <= 0) { delete q[id]; ls.set('jeyp_plays', JSON.stringify(q)); break; }
+        const n = Math.min(50, c); let drop = false;
+        try { await Api.req('POST', `/jeyp/${id}/play`, { n }); drop = true; } catch (e) { if (e instanceof ApiErr) drop = true; else return; }
+        const q2 = ls.json<Record<string, number>>('jeyp_plays', {}); const left = (q2[id] || 0) - n; if (left > 0) q2[id] = left; else delete q2[id]; ls.set('jeyp_plays', JSON.stringify(q2));
+        if (!drop || left <= 0) break;
+      }
+    }
+  } finally { flushing = false; }
+}
+export function countJeypPlay(id: number) {
+  const q = ls.json<Record<string, number>>('jeyp_plays', {}); q[id] = (q[id] || 0) + 1; ls.set('jeyp_plays', JSON.stringify(q)); flushPlays();
+}
+
+/** Sheet komentar Jeyp. */
+function JeypComments({ a, onCount }: { a: JeypItem; onCount: (n: number) => void }) {
+  const s = useStore(); const r = useRouter();
+  type C = { id: number; body: string; created: number; owner: string; name: string; av_ver: number; verified: boolean; mine: boolean; can_del: boolean };
+  const [items, setItems] = useState<C[]>([]); const [next, setNext] = useState(0); const [loading, setLoading] = useState(true); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
+  const load = async (off: number) => { try { const j = await Api.req('GET', `/jeyp/${a.id}/comments?off=${off}`); const got: C[] = Array.isArray(j.items) ? j.items : []; setItems((c) => off === 0 ? got : [...c, ...got.filter((n) => !c.some((o) => o.id === n.id))]); setNext(Number(j.next) || 0); } catch (e) { if (!(e instanceof Error && e.message === 'network')) toast(store.err(e), { bad: true }); } setLoading(false); };
+  useEffect(() => { load(0); }, []);
+  const send = async () => { const b = txt.trim(); if (!b || busy) return; if (!store.me) { r.push('/login'); return; } setBusy(true); try { const j = await Api.req('POST', `/jeyp/${a.id}/comments`, { body: b.slice(0, 500) }); setTxt(''); if (j.comments != null) onCount(Number(j.comments)); await load(0); } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); };
+  const del = async (c: C) => { try { const j = await Api.req('DELETE', `/jeyp/comments/${c.id}`); setItems((x) => x.filter((e) => e.id !== c.id)); onCount(j?.comments != null ? Number(j.comments) : Math.max(0, (a.comments ?? 0) - 1)); } catch (e) { toast(store.err(e), { bad: true }); } };
+  return <div style={{ padding: '4px 0 8px' }}>
+    <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 10 }}>{s.t('comments')}</div>
+    <div style={{ maxHeight: '48vh', overflow: 'auto' }}>
+      {!loading && !items.length ? <div style={{ color: 'var(--sub)', textAlign: 'center', padding: '24px 0' }}>{s.t('jeyp_cmt_empty')}</div> : null}
+      {items.map((c) => <div key={c.id} style={{ display: 'flex', gap: 10, padding: '8px 0' }}>
+        <Avatar url={c.av_ver ? `/users/${c.owner}/avatar?v=${c.av_ver}` : null} name={c.name || c.owner} size={34} />
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', fontWeight: 800, fontSize: 13.5 }}>{c.owner}{c.verified ? <Verified u={c.owner} /> : null}<span style={{ color: 'var(--sub)', fontWeight: 500, fontSize: 12, marginLeft: 8 }}>{s.when(c.created)}</span></div><div style={{ fontSize: 14.5, lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>{c.body}</div></div>
+        {c.can_del ? <IconBtn n="delete_outline_rounded" color="var(--sub)" onClick={() => del(c)} /> : null}
+      </div>)}
+      {next > 0 ? <button className="tap" onClick={() => load(next)} style={{ width: '100%', padding: 10, color: 'var(--sub)', fontWeight: 700 }}>...</button> : null}
+    </div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, background: 'var(--soft)', borderRadius: 24, padding: '6px 6px 6px 14px' }}>
+      <input value={txt} maxLength={500} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder={s.t('comment_ph')} style={{ flex: 1, minWidth: 0, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit' }} />
+      <IconBtn n="send_rounded" onClick={send} />
+    </div>
+  </div>;
+}
 /** Muat daftar Jeyp (semua, atau milik satu akun lewat `by`). */
 export async function loadJeyp(by: string | null, q: string, off: number, kind = 'all', lim = 20): Promise<{ items: JeypItem[]; next: number }> {
   const j = await Api.req('GET', `/jeyp?off=${off}&kind=${kind}&lim=${lim}${by ? `&by=${encodeURIComponent(by)}` : ''}${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`);
@@ -22,9 +71,16 @@ export async function removeJeyp(a: JeypItem): Promise<boolean> {
 }
 
 export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: JeypItem) => void; onDelete?: () => void }) {
-  const s = useStore(); const r = useRouter(); const [saved, setSaved] = useState(a.saved);
+  const s = useStore(); const r = useRouter(); const [saved, setSaved] = useState(a.saved); const [liked, setLiked] = useState(a.liked === true); const [likes, setLikes] = useState(a.likes ?? 0); const [cmts, setCmts] = useState(a.comments ?? 0); const [plays, setPlays] = useState(a.plays ?? 0);
   const login = () => { if (store.me) return false; r.push('/login'); return true; };
-  const toggleSave = async () => { if (login()) return; const on = !saved; try { await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/save`); setSaved(on); a.saved = on; } catch (e) { toast(store.err(e), { bad: true }); } };
+  const toggleSave = async () => { if (login()) return; const on = !saved; try { await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/save`); setSaved(on); a.saved = on; JeypOff.pin(a.id, on); } catch (e) { toast(store.err(e), { bad: true }); } };
+  const toggleLike = async () => {
+    if (login()) return; const on = !liked; const pl = likes;
+    setLiked(on); setLikes(Math.max(0, pl + (on ? 1 : -1)));
+    try { const j = await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/like`); setLiked(j.liked === true); setLikes(Number(j.likes ?? 0)); a.liked = j.liked === true; a.likes = Number(j.likes ?? 0); }
+    catch (e) { setLiked(!on); setLikes(pl); toast(store.err(e), { bad: true }); }
+  };
+  const openCmts = () => { sheet<void>(() => <JeypComments a={{ ...a, comments: cmts }} onCount={(n) => { setCmts(n); a.comments = n; }} />); };
   return <div style={{ border: '1px solid color-mix(in srgb,var(--ink) 10%,transparent)', borderRadius: 20, padding: '12px 14px 14px' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       {a.cover ? <img src={`${API}/jeyp/${a.id}/cover`} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', background: 'var(--soft)', flex: 'none' }} /> : null}
@@ -35,7 +91,9 @@ export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: Jey
       </div>
       {onDelete && a.mine ? <IconBtn n="close_rounded" color="var(--sub)" onClick={onDelete} /> : null}
     </div>
-    <div onClickCapture={(e) => { if (!store.me) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}><FileBar keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} /></div>
+    <div onClickCapture={(e) => { if (!store.me) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}><FileBar keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} onStart={() => { countJeypPlay(a.id); setPlays((n) => n + 1); }} /></div>
+    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}><ActBtn k="sorot" on={liked} count={likes} onClick={toggleLike} /><ActBtn k="comment" count={cmts} onClick={openCmts} /></div>
+    <div style={{ color: 'var(--sub)', fontSize: 12, marginTop: 2 }}>{s.t('jeyp_uses').replace('{n}', store.fmt(a.uses ?? 0))} · {s.t('jeyp_plays').replace('{n}', store.fmt(plays))}</div>
     <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button className="tap" onClick={() => { if (onPick) onPick(a); else { if (login()) return; store.pendingJeyp = a; r.push('/new'); } }} style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
       <button className="tap" onClick={toggleSave} style={{ background: saved ? 'color-mix(in srgb,var(--ink) 12%,transparent)' : 'var(--soft)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(saved ? 'jeyp_saved' : 'jeyp_save')}</button></div>
   </div>;
@@ -94,7 +152,7 @@ export async function startShuffle(by: string | null, kind: string) {
   while (runId === id) {
     if (!bag.length) { bag = mix(pool); if (bag.length > 1 && bag[0].id === last) bag.push(bag.shift()!); }
     const it = bag.shift()!; last = it.id; emit({ running: true, cur: it });
-    try { await store.playUrl(-it.id, `/jeyp/${it.id}/file`, { force: true, loop: false }); } catch { await new Promise((r) => setTimeout(r, 800)); continue; }
+    try { await store.playUrl(-it.id, `/jeyp/${it.id}/file`, { force: true, loop: false }); countJeypPlay(it.id); } catch { await new Promise((r) => setTimeout(r, 800)); continue; }
     while (runId === id && store.playing === -it.id) await new Promise((r) => setTimeout(r, 400));
     if (runId === id && store.playing != null) break; // pengguna memutar audio lain
   }

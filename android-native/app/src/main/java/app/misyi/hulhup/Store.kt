@@ -111,7 +111,7 @@ object Store {
         val c = cm.getNetworkCapabilities(cm.activeNetwork); c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     } catch (_: Exception) { true }
 
-    private fun connChanged(on: Boolean) = scope.launch { if (on != online) { online = on; poke(); if (on) { refresh(); flushCounts() } } }
+    private fun connChanged(on: Boolean) = scope.launch { if (on != online) { online = on; poke(); if (on) { refresh(); flushCounts(); JeypCount.flush() } } }
 
     // ── Waktu ──
     fun ago(ms: Long): String {
@@ -140,7 +140,7 @@ object Store {
             if (Api.hasSession) {
                 val j = Api.req("GET", "/me")
                 me = U(j.getJSONObject("user"))
-                loadFilters(); cleanFilter(); flushCounts()
+                loadFilters(); cleanFilter(); flushCounts(); JeypCount.flush()
                 try { sp.edit().putString("me_cache", j.getJSONObject("user").toString()).apply() } catch (_: Exception) {}
                 unread = j.int("unread"); unreadSocial = j.int("unread_social")
                 if (unreadSocial < pushed) { pushed = unreadSocial; sp.edit().putInt("pushed", pushed).apply() }
@@ -234,7 +234,7 @@ object Store {
         }
     }
 
-    private fun clear() { HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
+    private fun clear() { ApiCache.clear(); HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
 
     suspend fun auth(path: String, body: JSONObject): JSONObject {
         val j = Api.req("POST", path, body)
@@ -442,9 +442,11 @@ object Store {
         p.stop()
         p.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         p.removeListener(endListener)
-        val b = Api.bytes(url)
+        val jid = Regex("^/jeyp/(\\d+)/file$").find(url)?.groupValues?.get(1)?.toIntOrNull()
+        val b = if (jid != null && Offline.has("jy$jid.audio")) Api.bytes("file:jy$jid.audio") else Api.bytes(url)
         if (playing != key) return
         b ?: throw ApiErr("network")
+        if (jid != null) JeypOff.keep(jid, b)
         p.setMediaSource(source(b)); p.prepare(); p.playbackParameters = PlaybackParameters(rate); p.play()
         p.addListener(endListener)
     }

@@ -1,9 +1,21 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { store } from '@/lib/store';
+import { toast } from './ui';
+import { flushPlays } from './jeyp';
 
 /** Daftarkan service worker dan tawarkan "pasang ke layar utama" sekali (bisa ditutup). */
 export function Pwa() {
   const [ev, setEv] = useState<any>(null); const [ios, setIos] = useState(false); const [show, setShow] = useState(false);
+  useEffect(() => {
+    let shown = false;
+    const hit = () => { if (!shown) { shown = true; toast(store.t('offline_cache')); } };
+    const on = () => { shown = false; flushPlays(); };
+    addEventListener('hh:cache', hit); addEventListener('online', on); flushPlays();
+    // hangatkan cache halaman utama agar terbuka tanpa jaringan
+    const warm = setTimeout(() => { if (navigator.onLine) for (const u of ['/', '/jeyp', '/me', '/me/saved', '/me/sorot', '/offline']) fetch(u, { headers: { 'x-hh-warm': '1' } }).catch(() => {}); }, 6000);
+    return () => { removeEventListener('hh:cache', hit); removeEventListener('online', on); clearTimeout(warm); };
+  }, []);
   useEffect(() => {
     try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch {}
     const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone;

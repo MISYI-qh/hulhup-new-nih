@@ -24,9 +24,9 @@ object Api {
     private val client = OkHttpClient.Builder().connectTimeout(25, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
     private val media = LinkedHashMap<String, ByteArray>()
 
-    fun init(c: Context) { sp = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE); token = sp.getString("token", null) }
+    fun init(c: Context) { ApiCache.init(c); sp = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE); token = sp.getString("token", null) }
     val hasSession get() = token != null
-    fun setSession(v: String?) { token = v; sp.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply() }
+    fun setSession(v: String?) { token = v; if (v == null) ApiCache.clear(); sp.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply() }
 
     /** Kata sandi: spasi di ujung diabaikan, spasi di tengah tidak boleh. */
     private fun pw(p: String, b: JSONObject?): JSONObject? {
@@ -79,8 +79,14 @@ object Api {
             "DELETE" -> rb.delete()
             else -> throw ApiErr("not_found")
         }.build()
-        val (code, bytes) = exec(rq)
+        val cacheable = m == "GET" && ApiCache.ok(p)
+        val tk = token
+        val (code, bytes) = try { exec(rq) } catch (e: ApiErr) {
+            if (cacheable && e.code == "network") { val c = ApiCache.get(p, tk); if (c != null) { ApiCache.info(); return@withContext c } }
+            throw e
+        }
         val j = out(code, bytes) as JSONObject
+        if (cacheable && code in 200..299) ApiCache.put(p, tk, j)
         if ((p == "/login" || p == "/register" || p == "/auth/google") && j.optString("token", "").isNotEmpty()) setSession(j.getString("token"))
         if ((p == "/logout" && m == "POST") || (p == "/me" && m == "DELETE")) setSession(null)
         j

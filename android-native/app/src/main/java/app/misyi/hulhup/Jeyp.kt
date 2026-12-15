@@ -31,6 +31,127 @@ private fun jeypDate(ms: Long): String = try { SimpleDateFormat("d MMM yyyy · H
 
 class JeypItem(j: org.json.JSONObject) {
     val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine"); val album = j.optBoolean("album"); val cover = j.optBoolean("cover"); var saved by mutableStateOf(j.optBoolean("saved"))
+    var liked by mutableStateOf(j.optBoolean("liked")); var likes by mutableIntStateOf(j.optInt("likes")); var comments by mutableIntStateOf(j.optInt("comments"))
+    var uses by mutableIntStateOf(j.optInt("uses")); var plays by mutableIntStateOf(j.optInt("plays"))
+}
+
+/** Salinan offline audio Jeyp: yang diputar (maks 40, tertua dibuang) dan yang disimpan (tidak dibuang). */
+object JeypOff {
+    private val sp get() = Store.app.getSharedPreferences("hulhup", android.content.Context.MODE_PRIVATE)
+    private fun pins(): Set<String> = try { sp.getStringSet("jy_pin", emptySet()) ?: emptySet() } catch (_: Exception) { emptySet() }
+    fun keep(id: Int, b: ByteArray) {
+        try {
+            if (!Offline.has("jy$id.audio")) Offline.save("jy$id.audio", b)
+            val pin = pins()
+            val old = Offline.files("jy").filter { it.name.removePrefix("jy").removeSuffix(".audio") !in pin }.sortedBy { it.lastModified() }
+            val all = Offline.files("jy").size
+            if (all > 40) old.take(all - 40).forEach { it.delete() }
+        } catch (_: Exception) {}
+    }
+    suspend fun pin(id: Int, on: Boolean) {
+        try {
+            val n = pins().toMutableSet()
+            if (on) { n.add("$id"); if (!Offline.has("jy$id.audio")) { val b = Api.bytes("/jeyp/$id/file"); if (b != null) Offline.save("jy$id.audio", b) } } else n.remove("$id")
+            sp.edit().putStringSet("jy_pin", n).apply()
+        } catch (_: Exception) {}
+    }
+}
+
+/** Hitung putar Jeyp; yang gagal karena jaringan diantre (id -> jumlah) dan dikirim ulang nanti. */
+object JeypCount {
+    private val sp get() = Store.app.getSharedPreferences("hulhup", android.content.Context.MODE_PRIVATE)
+    private var busy = false
+    private fun load(): org.json.JSONObject = try { org.json.JSONObject(sp.getString("jeyp_pend", "{}") ?: "{}") } catch (_: Exception) { org.json.JSONObject() }
+    private fun save(o: org.json.JSONObject) { try { sp.edit().putString("jeyp_pend", o.toString()).apply() } catch (_: Exception) {} }
+    fun hit(a: JeypItem?, id: Int) {
+        if (a != null) a.plays = a.plays + 1
+        synchronized(this) { val o = load(); o.put("$id", o.optInt("$id") + 1); save(o) }
+        flush(a)
+    }
+    fun flush(a: JeypItem? = null) {
+        if (Store.me == null || busy) return
+        busy = true
+        Store.scope.launch {
+            try {
+                val ids = synchronized(this@JeypCount) { val o = load(); o.keys().asSequence().toList() }
+                for (k in ids) {
+                    val n = synchronized(this@JeypCount) { load().optInt(k) }.coerceAtMost(50)
+                    if (n <= 0) { synchronized(this@JeypCount) { val o = load(); o.remove(k); save(o) }; continue }
+                    var drop = false
+                    try {
+                        val j = Api.req("POST", "/jeyp/$k/play", org.json.JSONObject().put("n", n))
+                        if (a != null && "${a.id}" == k && j.has("plays")) a.plays = j.optInt("plays")
+                        drop = true
+                    } catch (e: ApiErr) { if (e.code == "network") break else drop = true }
+                    if (drop) synchronized(this@JeypCount) { val o = load(); val r = o.optInt(k) - n; if (r <= 0) o.remove(k) else o.put(k, r); save(o) }
+                }
+            } finally { busy = false }
+        }
+    }
+}
+
+suspend fun likeJeyp(a: JeypItem) {
+    val s = Store
+    if (s.me == null) { go("/login"); return }
+    val l0 = a.liked; val n0 = a.likes
+    a.liked = !l0; a.likes = (n0 + if (l0) -1 else 1).coerceAtLeast(0)
+    try { val j = Api.req(if (l0) "DELETE" else "POST", "/jeyp/${a.id}/like"); a.liked = j.optBoolean("liked"); a.likes = j.optInt("likes") }
+    catch (e: Exception) { a.liked = l0; a.likes = n0; toast(s.err(e), true) }
+}
+
+/** Sheet komentar sebuah Jeyp: tamu boleh membaca, menulis perlu login. */
+@Composable fun JeypComments(a: JeypItem) {
+    val s = Store; val sc = rememberCoroutineScope()
+    val list = remember { mutableStateListOf<org.json.JSONObject>() }
+    var next by remember { mutableIntStateOf(0) }; var loading by remember { mutableStateOf(true) }; var more by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    suspend fun load(off: Int) {
+        try {
+            val j = Api.req("GET", "/jeyp/${a.id}/comments?off=$off")
+            if (off == 0) list.clear()
+            list.addAll((j.optJSONArray("items") ?: org.json.JSONArray()).objects().filter { n -> list.none { it.optInt("id") == n.optInt("id") } }); next = j.optInt("next", 0)
+        } catch (_: Exception) {}
+        loading = false; more = false
+    }
+    LaunchedEffect(Unit) { load(0) }
+    suspend fun send() {
+        if (s.me == null) { go("/login"); return }
+        val b = text.trim(); if (b.isEmpty() || busy) return
+        busy = true
+        try {
+            val j = Api.req("POST", "/jeyp/${a.id}/comments", org.json.JSONObject().put("body", b))
+            text = ""; if (j.has("comments")) a.comments = j.optInt("comments"); load(0)
+        } catch (e: Exception) { toast(s.err(e), true) }
+        busy = false
+    }
+    suspend fun del(c: org.json.JSONObject) {
+        try { Api.req("DELETE", "/jeyp/comments/${c.optInt("id")}"); list.remove(c); a.comments = (a.comments - 1).coerceAtLeast(0) } catch (e: Exception) { toast(s.err(e), true) }
+    }
+    Column(Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp).imePadding().padding(20.dp, 8.dp, 20.dp, 16.dp)) {
+        HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (!loading && list.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(vertical = 30.dp), contentAlignment = Alignment.Center) { HText(s.t("jeyp_cmt_empty"), 14.5f, color = sub()) } }
+            itemsIndexed(list, key = { _, c -> c.optInt("id") }) { i, c ->
+                Row(verticalAlignment = Alignment.Top) {
+                    Avatar("/users/${c.optString("owner")}/avatar?v=${c.optInt("av_ver")}", c.optString("name").ifEmpty { c.optString("owner") }, 34.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        HText("${c.optString("name").ifEmpty { c.optString("owner") }} · @${c.optString("owner")}", 12.5f, FontWeight.Bold, color = sub(), maxLines = 1)
+                        HText(c.optString("body"), 14.5f, lh = 20f)
+                    }
+                    if (c.optBoolean("can_del")) Tap(onTap = { sc.launch { del(c) } }) { Icon(Icons.Rounded.Close, null, Modifier.padding(6.dp).size(18.dp), tint = sub()) }
+                }
+                if (i >= list.size - 3 && next > 0 && !more) { more = true; sc.launch { load(next) } }
+            }
+        }
+        Row(Modifier.padding(top = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(16.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                if (text.isEmpty()) HText(s.t("jeyp_cmt_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
+                androidx.compose.foundation.text.BasicTextField(text, { if (it.length <= 500) text = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()))
+            }
+            Tap(onTap = { sc.launch { send() } }) { HText(s.t("jeyp_cmt_send"), 14f, FontWeight.ExtraBold, modifier = Modifier.padding(10.dp, 6.dp)) }
+        }
+    }
 }
 
 /** Muat daftar Jeyp (semua, atau milik satu akun lewat [by]); pasangan (item, offset berikutnya). */
@@ -105,10 +226,15 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
             }
             if (onDelete != null && a.mine) Tap(onTap = { onDelete() }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
         }
-        FileBar(-a.id, "/jeyp/${a.id}/file", a.secs, needLogin = true)
+        FileBar(-a.id, "/jeyp/${a.id}/file", a.secs, needLogin = true, onStart = { JeypCount.hit(a, a.id) })
+        HText(s.t("jeyp_uses").replace("{n}", s.fmt(a.uses)) + " · " + s.t("jeyp_plays").replace("{n}", s.fmt(a.plays)), 12f, color = sub(), modifier = Modifier.padding(top = 8.dp, start = 2.dp))
+        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            ActBtn(HK.sorot, a.liked, a.likes) { sc.launch { likeJeyp(a) } }
+            ActBtn(HK.comment, false, a.comments) { sc.launch { sheet<Boolean>(full = true) { _ -> JeypComments(a) } } }
+        }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tap(onTap = { if (onPick != null) onPick(a) else if (s.me == null) go("/login") else useJeyp(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
-            Tap(onTap = { if (s.me == null) { go("/login"); return@Tap }; sc.launch { val on = !a.saved; try { Api.req(if (on) "POST" else "DELETE", "/jeyp/${a.id}/save"); a.saved = on } catch (e: Exception) { toast(s.err(e), true) } } }) { Box(Modifier.background(if (a.saved) ink().copy(alpha = .12f) else soft(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (a.saved) "jeyp_saved" else "jeyp_save"), 13.5f, FontWeight.ExtraBold) } }
+            Tap(onTap = { if (s.me == null) { go("/login"); return@Tap }; sc.launch { val on = !a.saved; try { Api.req(if (on) "POST" else "DELETE", "/jeyp/${a.id}/save"); a.saved = on; JeypOff.pin(a.id, on) } catch (e: Exception) { toast(s.err(e), true) } } }) { Box(Modifier.background(if (a.saved) ink().copy(alpha = .12f) else soft(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (a.saved) "jeyp_saved" else "jeyp_save"), 13.5f, FontWeight.ExtraBold) } }
         }
     }
 }
@@ -133,7 +259,7 @@ object JeypShuffle {
             try {
                 while (running) {
                     if (bag.isEmpty()) { bag = pool.shuffled().toMutableList(); if (bag.size > 1 && bag[0].id == last) bag.add(bag.removeAt(0)) }
-                    val it = bag.removeAt(0); last = it.id; current = it
+                    val it = bag.removeAt(0); last = it.id; current = it; JeypCount.hit(it, it.id)
                     try { Store.playUrl(-it.id, "/jeyp/${it.id}/file", force = true, loop = false) } catch (_: Exception) { kotlinx.coroutines.delay(800); continue }
                     // tunggu selesai; bila pengguna memutar audio lain, putar acak berhenti
                     while (running && Store.playing == -it.id) kotlinx.coroutines.delay(400)

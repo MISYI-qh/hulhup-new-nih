@@ -72,7 +72,7 @@ function pw(p: string, b: any) {
 export const Api = {
   token: null as string | null,
   get hasSession() { return !!this.token; },
-  setSession(v: string | null) { this.token = v; v ? ls.set('hulhup_token', v) : ls.del('hulhup_token'); },
+  setSession(v: string | null) { this.token = v; v ? ls.set('hulhup_token', v) : (ls.del('hulhup_token'), Cache.clear()); },
   headers(type?: string): Record<string, string> {
     const n = new Date();
     return { ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}), 'X-Today': `${n.getFullYear()}-${d2(n.getMonth() + 1)}-${d2(n.getDate())}`, ...(type ? { 'Content-Type': type } : {}) };
@@ -90,14 +90,21 @@ export const Api = {
       body = { ...(body || {}), slot: `${slot.getFullYear()}-${d2(slot.getMonth() + 1)}-${d2(slot.getDate())}`, slot_ms: slot.getTime() };
     }
     if (p === '/register') body = { ...(body || {}), slot: '' };
+    const ck = m === 'GET' ? Cache.key(p, this.token) : null;
+    if (ck && typeof navigator !== 'undefined' && navigator.onLine === false) { const c = await Cache.get(ck); if (c !== undefined) { Cache.hit(); return c; } }
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), ms);
     try {
       const r = await fetch(API + p, { method: m, headers: this.headers(body == null ? undefined : 'application/json'), body: body == null ? undefined : JSON.stringify(body), signal: ctl.signal });
       const j = await this.out(r);
+      if (ck) Cache.put(ck, j);
       if ((p === '/login' || p === '/register' || p === '/auth/google') && typeof j?.token === 'string') this.setSession(j.token);
       if ((p === '/logout' && m === 'POST') || (p === '/me' && m === 'DELETE')) this.setSession(null);
       return j;
-    } catch (e) { if (e instanceof ApiErr) throw e; throw new Error('network'); } finally { clearTimeout(to); }
+    } catch (e) {
+      if (e instanceof ApiErr) throw e;
+      if (ck) { const c = await Cache.get(ck); if (c !== undefined) { Cache.hit(); return c; } }
+      throw new Error('network');
+    } finally { clearTimeout(to); }
   },
   async send(p: string, b: Blob | ArrayBuffer, type = 'application/octet-stream'): Promise<any> {
     const r = await fetch(API + p, { method: 'POST', headers: this.headers(type), body: b as any });
@@ -109,20 +116,69 @@ export const Api = {
     if (url.startsWith('file:') || url.startsWith('mem:')) return Offline.get(url.slice(url.indexOf(':') + 1));
     if (!url.startsWith('/')) return null;
     const c = this.media.get(url); if (c) return c;
+    const jm = /^\/jeyp\/(\d+)\/file$/.exec(url);
+    if (jm) { const o = await Offline.get(`jeyp${jm[1]}`); if (o) { JeypOff.touch(Number(jm[1])); return o; } }
     const r = await fetch(API + url, { headers: this.headers() });
     if (r.status !== 200) throw new ApiErr('network');
     const b = await r.blob();
+    if (jm) JeypOff.keep(Number(jm[1]), b);
     if (this.media.size >= 6) this.media.delete(this.media.keys().next().value!);
     this.media.set(url, b); return b;
   },
 };
 
 // ---------- blob offline (IndexedDB) ----------
-const idb = (): Promise<IDBDatabase> => new Promise((res, rej) => { const o = indexedDB.open('hulhup', 1); o.onupgradeneeded = () => o.result.createObjectStore('blobs'); o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
+const idb = (): Promise<IDBDatabase> => new Promise((res, rej) => { const o = indexedDB.open('hulhup', 2); o.onupgradeneeded = () => { if (!o.result.objectStoreNames.contains('blobs')) o.result.createObjectStore('blobs'); if (!o.result.objectStoreNames.contains('cache')) o.result.createObjectStore('cache'); }; o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
 export const Offline = {
   async put(k: string, b: Blob): Promise<boolean> { try { const d = await idb(); return await new Promise((r) => { const t = d.transaction('blobs', 'readwrite'); t.objectStore('blobs').put(b, k); t.oncomplete = () => r(true); t.onerror = () => r(false); }); } catch { return false; } },
   async get(k: string): Promise<Blob | null> { try { const d = await idb(); return await new Promise((r) => { const q = d.transaction('blobs').objectStore('blobs').get(k); q.onsuccess = () => r((q.result as Blob) || null); q.onerror = () => r(null); }); } catch { return null; } },
   async del(k: string) { try { const d = await idb(); await new Promise<void>((r) => { const t = d.transaction('blobs', 'readwrite'); t.objectStore('blobs').delete(k); t.oncomplete = () => r(); t.onerror = () => r(); }); } catch {} },
+};
+
+// ---------- cache GET generik (JSON terakhir yang sukses, per akun) ----------
+const CACHE_MAX = 200, CACHE_BYTES = 400_000;
+const NOCACHE = /^\/(random|logout|login|register|me\/password|me\/reminders|me\/checkin|stats|taps)\b|otp|auth|password|token|\/play\b/;
+let cacheN = 0;
+export const Cache = {
+  key(p: string, token: string | null): string | null {
+    if (NOCACHE.test(p)) return null;
+    let h = 0; const t = token || ''; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+    return `${t ? 'u' + (h >>> 0).toString(36) : 'g'}|${p}`;
+  },
+  async get(k: string): Promise<any | undefined> { try { const d = await idb(); return await new Promise((r) => { const q = d.transaction('cache').objectStore('cache').get(k); q.onsuccess = () => r(q.result ? q.result.j : undefined); q.onerror = () => r(undefined); }); } catch { return undefined; } },
+  async put(k: string, j: any) {
+    try {
+      const str = JSON.stringify(j); if (!str || str.length > CACHE_BYTES) return;
+      const d = await idb(); const st = d.transaction('cache', 'readwrite').objectStore('cache'); st.put({ j, t: Date.now() }, k);
+      if (++cacheN % 25 === 0) this.prune();
+    } catch {}
+  },
+  async prune() {
+    try {
+      const d = await idb(); const t = d.transaction('cache', 'readwrite'); const st = t.objectStore('cache'); const all: { k: IDBValidKey; t: number }[] = [];
+      const q = st.openCursor(); q.onsuccess = () => { const c = q.result; if (c) { all.push({ k: c.key, t: c.value?.t ?? 0 }); c.continue(); } else if (all.length > CACHE_MAX) { all.sort((a, b) => a.t - b.t).slice(0, all.length - CACHE_MAX).forEach((e) => st.delete(e.k)); } };
+    } catch {}
+  },
+  async clear() { try { const d = await idb(); d.transaction('cache', 'readwrite').objectStore('cache').clear(); } catch {} },
+  hit() { try { dispatchEvent(new Event('hh:cache')); } catch {} },
+};
+// ---------- audio Jeyp offline (diputar / disimpan) ----------
+const JMAX = 30;
+export const JeypOff = {
+  map(): Record<string, { t: number; pin: boolean }> { return ls.json('jeyp_off', {}); },
+  save(m: Record<string, { t: number; pin: boolean }>) { ls.set('jeyp_off', JSON.stringify(m)); },
+  touch(id: number) { const m = this.map(); if (m[id]) { m[id].t = Date.now(); this.save(m); } },
+  async keep(id: number, b: Blob, pin = false) {
+    if (!(await Offline.put(`jeyp${id}`, b))) return;
+    const m = this.map(); m[id] = { t: Date.now(), pin: pin || !!m[id]?.pin };
+    const free = Object.keys(m).filter((k) => !m[k].pin).sort((a, b2) => m[a].t - m[b2].t);
+    while (Object.keys(m).length > JMAX && free.length) { const k = free.shift()!; delete m[k]; await Offline.del(`jeyp${k}`); }
+    this.save(m);
+  },
+  async pin(id: number, on: boolean) {
+    if (on) { try { const b = await Api.bytes(`/jeyp/${id}/file`); if (b) await this.keep(id, b, true); } catch {} return; }
+    const m = this.map(); if (m[id]) { m[id].pin = false; this.save(m); }
+  },
 };
 
 // ---------- Store ----------

@@ -2566,5 +2566,9 @@
 "adm_k_cmt": ["Komentar", "Comments"],
 "adm_find_ph": ["Cari teks post/komentar", "Search post/comment text"],
 "adm_taken": ["sudah di-take down", "taken down"],
-"pa_save": ["Simpan", "Save"]
+"pa_save": ["Simpan", "Save"],
+"jeyp_uses": ["dipakai {n} kali sebagai backsound", "used {n} times as backsound"],
+"jeyp_plays": ["{n} kali diputar", "{n} plays"],
+"jeyp_cmt_empty": ["Belum ada komentar.", "No comments yet."],
+"offline_cache": ["Kamu offline, menampilkan data tersimpan", "You are offline, showing saved data"]
 }
