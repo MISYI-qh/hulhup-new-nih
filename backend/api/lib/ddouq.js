@@ -62,6 +62,15 @@ const noteOpening = (t) => { const w = String(t).split(/\s+/).slice(0, 4).join('
 
 // mata dan telinga: AI multimodal hanya mendeskripsikan media jadi teks; AI lain yang menjawab pakai deskripsi itu (hemat token)
 const seeCache = new Map();
+/** Animasi langkah harus mencerminkan yang benar-benar dikerjakan: jenis media dilihat dari berkas yang sungguh terbuka. */
+function mediaStep(env, parts, ket = '') {
+  const ms = parts.map((x) => String(x.mimeType || x.inlineData?.mimeType || ''));
+  const has = (t) => ms.some((m) => m.startsWith(t + '/'));
+  if (has('video')) env.step('video', 'nonton video' + ket);
+  else if (has('audio')) env.step('audio', 'dengerin audio' + ket);
+  else if (has('image')) env.step('image', 'ngelihat gambar' + ket);
+  else env.step('media', 'buka media' + ket);
+}
 async function see(raw, label, env) {
   const parts = raw.map(toPart); // lampiran dari alat berbentuk {mimeType, data}; mesin butuh inlineData/fileData
   const key = label + '|' + parts.map((p) => (p.fileData?.fileUri || p.inlineData?.mimeType + (p.inlineData?.data?.length || 0) + (p.inlineData?.data || '').slice(0, 30))).join(',');
@@ -277,13 +286,13 @@ async function runTool(fc, env) {
       case 'pantau_hulhup': { env.step('hulhup', 'ngecek data Hulhup'); return { json: await T.pantau(a.jenis) }; }
       case 'get_post': { env.step('hulhup', 'baca post Hulhup'); const r = await T.getPost(a.ref, env.allowId); if (r.post) env.link(r.post.url); return { json: r }; }
       case 'get_account': { env.step('hulhup', `buka profil @${T.clip(String(a.username || '').replace(/^@/, ''), 20)}`); return { json: await T.getAccount(a.username) }; }
-      case 'view_avatar': { env.step('media', `ngelihat foto profil @${T.clip(String(a.username || '').replace(/^@/, ''), 20)}`); const m = await T.viewAvatar(a.username, env.uid); if (!m.parts?.length) return { json: m.info }; const d = await see(m.parts, 'av:' + a.username, env); return { json: { ...m.info, deskripsi_foto: d || 'gagal dibaca mesin pengelihatan, bilang jujur kamu gak bisa liat fotonya sekarang' } }; }
+      case 'view_avatar': { env.step('image', `ngelihat foto profil @${T.clip(String(a.username || '').replace(/^@/, ''), 20)}`); const m = await T.viewAvatar(a.username, env.uid); if (!m.parts?.length) return { json: m.info }; const d = await see(m.parts, 'av:' + a.username, env); return { json: { ...m.info, deskripsi_foto: d || 'gagal dibaca mesin pengelihatan, bilang jujur kamu gak bisa liat fotonya sekarang' } }; }
       case 'search_web': { env.step('web', `nyari di web: ${T.clip(a.q, 50)}`); const r = await T.searchWeb(a.q, (b) => gcall(b, Date.now() + 14000, 12000)); for (const h of (r.hasil || []).slice(0, 4)) { const u = h?.url || h?.link || h?.tautan; if (u) env.sources.push(u); } return { json: r }; }
       case 'open_url': {
         let h = ''; try { h = new URL(a.url).hostname.replace(/^www\./, ''); } catch {}
         env.step('page', `buka ${h || 'halaman'}`); const r = await T.openUrl(a.url); if (r.url && !r.error) { env.link(r.url); env.sources.push(r.url); } return { json: r };
       }
-      case 'view_media': { env.step('media', 'lagi liat/dengerin media'); const cached = await mediaGet(a.url, env.allowId); if (cached) return { json: { ok: true, deskripsi_media: cached, catatan: 'hasil pemeriksaan mata/telinga yang tersimpan sejak post dibuat' } }; const m = await T.viewMedia(a.url, env.allowId); if (!m.parts?.length) return { json: m.info }; const d = await see(m.parts, 'vm:' + a.url, env); return { json: { ...m.info, deskripsi_media: d || 'GAGAL diproses mesin pengelihatan/pendengaran; bilang jujur gak bisa liat/dengar sekarang, jangan mengarang' } }; }
+      case 'view_media': { const cached = await mediaGet(a.url, env.allowId); if (cached) { env.step('media', 'baca hasil periksa media'); return { json: { ok: true, deskripsi_media: cached, catatan: 'hasil pemeriksaan mata/telinga yang tersimpan sejak post dibuat' } }; } const m = await T.viewMedia(a.url, env.allowId); if (!m.parts?.length) return { json: m.info }; mediaStep(env, m.parts); const d = await see(m.parts, 'vm:' + a.url, env); return { json: { ...m.info, deskripsi_media: d || 'GAGAL diproses mesin pengelihatan/pendengaran; bilang jujur gak bisa liat/dengar sekarang, jangan mengarang' } }; }
       default: return { json: { error: 'alat tidak dikenal' } };
     }
   } catch (e) { return { json: { error: 'alat gagal' } }; }
@@ -306,17 +315,15 @@ async function converse({ hist = [], userText, ctx = '', mem = '', env, extraSys
     for (const u of urls) {
       if (deadline - Date.now() < 15000) break;
       const cd = await mediaGet(u, env.allowId); if (cd) { notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${cd}`); continue; }
-      env.step('media', 'lagi liat/dengerin media');
       const r = await T.viewMedia(u, env.allowId);
-      if (r.parts?.length) { const d = await see(r.parts, 'vm:' + u, env); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.info?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
+      if (r.parts?.length) { mediaStep(env, r.parts); const d = await see(r.parts, 'vm:' + u, env); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.info?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
       else notes.push(`media dari ${u} GAGAL dibuka (${r.info?.error || 'tidak ada media'}${r.info?.caption ? '; keterangan yang terbaca: ' + r.info.caption : ''}). Bilang jujur kamu cuma bisa baca keterangannya, bukan nonton/mendengar isinya, dan JANGAN mengarang isi videonya.`);
     }
     const cp = !urls.length && env.allowId ? await mediaGet(T.postUrl(env.allowId), env.allowId) : null;
     if (cp) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${cp}`);
     else if (!urls.length && env.allowId && deadline - Date.now() > 15000) { // post tempat di-tag berisi audio: buka audionya
-      env.step('media', 'lagi liat/dengerin media');
       const r = await T.viewMedia(T.postUrl(env.allowId), env.allowId);
-      if (r.parts?.length) { const d = await see(r.parts, 'vm:post' + env.allowId, env); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
+      if (r.parts?.length) { mediaStep(env, r.parts, ' di post ini'); const d = await see(r.parts, 'vm:post' + env.allowId, env); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
     }
     if (notes.length) turn.parts[0].text = `[sistem] ${notes.join(' ')}\n` + turn.parts[0].text;
   }

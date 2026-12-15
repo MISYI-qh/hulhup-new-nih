@@ -44,7 +44,7 @@ export const PhTag = () => <Link href="/@ddouq" className="phtag" onClick={(e) =
 /** Baris "ddouq lagi mikir/nyari" (animasi). label = "run:<jenis>|<teks>". */
 export function PhRun({ label, size = 26 }: { label?: string; size?: number }) {
   const m = /^run:([a-z]+)(?:\|(.*))?$/.exec(label ?? ''); const k = m?.[1] ?? 'mikir'; const t = m?.[2] || 'mikir…';
-  const ic = k === 'web' ? 'language_rounded' : k === 'page' ? 'link_rounded' : k === 'media' ? 'headphones_rounded' : null;
+  const ic = k === 'web' ? 'language_rounded' : k === 'page' ? 'link_rounded' : k === 'audio' || k === 'media' ? 'headphones_rounded' : k === 'image' ? 'image_rounded' : k === 'video' ? 'videocam_rounded' : null;
   return <div className="phrun"><span className="phlogo" style={{ width: size, height: size }}><img src="/ddouq.png" alt="" width={size} height={size} /></span>{ic ? <Icon n={ic} size={16} color="var(--sub)" /> : null}<span className="phl">{t}</span><i /><i /><i /></div>;
 }
 export function MentionText({ text, className, style, clamp, hideQuote, ptag }: { text: string; className?: string; style?: React.CSSProperties; clamp?: number; hideQuote?: boolean; ptag?: boolean }) {

@@ -38,7 +38,9 @@ val DdouqGrad = Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF8B5CF6)
         when (k) {
             "web" -> Icon(Icons.Rounded.Language, null, Modifier.size(16.dp), tint = sub())
             "page" -> Icon(Icons.Rounded.Link, null, Modifier.size(16.dp), tint = sub())
-            "media" -> Icon(Icons.Rounded.Headphones, null, Modifier.size(16.dp), tint = sub())
+            "audio", "media" -> Icon(Icons.Rounded.Headphones, null, Modifier.size(16.dp), tint = sub())
+            "image" -> Icon(Icons.Rounded.Image, null, Modifier.size(16.dp), tint = sub())
+            "video" -> Icon(Icons.Rounded.Videocam, null, Modifier.size(16.dp), tint = sub())
             else -> DdouqLogo(16.dp)
         }
         Spacer(Modifier.width(8.dp))
