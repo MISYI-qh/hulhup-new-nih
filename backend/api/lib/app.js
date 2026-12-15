@@ -1467,22 +1467,22 @@ route('DELETE', /^\/jeyp\/(\d+)$/, async (c, m) => {
 });
 
 route('GET', /^\/jeyp\/(\d+)\/file$/, async (c, m) => {
+  c.need(); // melihat daftar Jeyp boleh tamu, memutar audionya harus masuk
   const j = await one('select j.store, j.blob_key, j.mime from jeyp j join users u on u.id=j.owner where j.id=$1 and u.status=$2', [m[1], 'active']);
   if (!j) throw new ApiErr('not_found', 404);
   const b = await getAudio(j.store, j.blob_key);
   if (!b) throw new ApiErr('not_found', 404);
-  return { binary: b, mime: j.mime, cache: 'public, max-age=86400' };
+  return { binary: b, mime: j.mime, cache: 'private, max-age=86400' };
 });
 
 route('GET', /^\/jeyp$/, async (c) => {
-  c.need(); // Jeyp hanya untuk akun yang sudah masuk
   const off = Math.max(0, parseInt(c.query.off, 10) || 0);
   const qs = String(c.query.q || '').trim().slice(0, 60), ps = []; let ex = '';
   const by = String(c.query.by || '').trim().toLowerCase();
   const kind = String(c.query.kind || '');
   const lim = Math.min(300, Math.max(1, parseInt(c.query.lim, 10) || 20));
   // saved = album (Jeyp yang disimpan akun itu), mine = Jeyp yang diunggahnya, all = keduanya (tanpa `by` = seluruh Jeyp)
-  const meId = Number(c.me.id);
+  const meId = c.me ? Number(c.me.id) : 0;
   let tid = meId;
   if (by) { const t = await one("select id from users where username=$1 and status='active'", [by]); if (!t) return { items: [], next: 0 }; tid = Number(t.id); }
   const sv = `exists(select 1 from jeyp_saves sv where sv.jeyp_id=j.id and sv.user_id=${tid})`;

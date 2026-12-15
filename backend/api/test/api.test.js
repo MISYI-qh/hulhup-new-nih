@@ -818,7 +818,8 @@ test('Jeyp: galeri audio terpisah dari post, dipanggil (bukan disalin), pemilik 
   assert.equal((await kl('saved', 'jeypb')).length, 0);
   assert.equal((await call('POST', `/jeyp/${jid}/save`, { token: b })).ok, true);
   assert.equal((await call('GET', '/jeyp?lim=2', { token: b })).items.length, 2);
-  assert.equal((await call('GET', '/jeyp')).error, 'unauthorized');
+  assert.ok(Array.isArray((await call('GET', '/jeyp')).items)); // tamu boleh melihat daftar
+  assert.equal((await call('GET', `/jeyp/${jid}/file`)).error, 'unauthorized'); // memutar harus masuk
   // dipakai sebagai backsound: menunjuk berkas yang sama, ada nama pemilik
   const n = await call('POST', '/posts', { token: b, body: { in_rand: true, in_hups: true, text: 'pakai', audios: 1, bgm: true, bgm_src: jid } });
   assert.ok(n.id, JSON.stringify(n));

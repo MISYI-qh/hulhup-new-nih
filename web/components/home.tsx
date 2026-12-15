@@ -136,7 +136,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
         <div key={s.taps} className="bignum rise" style={{ marginTop: 20 }}>{s.fmt(s.taps)}</div>
         <div style={{ marginTop: 16 }}><FilterChip /></div>
         <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
-      </div> : mode === 2 ? (s.me ? <><JeypFeed /><button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('jeyp_new')} onClick={() => { if (s.needNet()) n.push('/jeyp/new'); }}><HIcon k="add" size={26} /></button></> : <GuestJeyp />) : <>
+      </div> : mode === 2 ? (<><JeypFeed />{s.me ? <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('jeyp_new')} onClick={() => { if (s.needNet()) n.push('/jeyp/new'); }}><HIcon k="add" size={26} /></button> : null}</>) : <>
         <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip hups /></div>
         <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>

@@ -219,14 +219,14 @@ fun Modifier.visTrack(on: (Boolean) -> Unit): Modifier = composed {
         if (last != vis) { last = vis; on(vis) }
     }
 }
-@Composable fun FileBar(keyId: Int, url: String, secs: Int, scope: Any? = null, onStart: (() -> Unit)? = null) {
+@Composable fun FileBar(keyId: Int, url: String, secs: Int, scope: Any? = null, onStart: (() -> Unit)? = null, needLogin: Boolean = false) {
     val s = Store; val sc = rememberCoroutineScope(); s.rev
     val on = s.playing == keyId
     val ms = s.posMs
     val total = (if (on && s.dur > 0) s.dur else if (secs > 0) secs * 1000 else 15000).coerceAtLeast(1)
     DisposableEffect(keyId) { onDispose { if (Store.playing == keyId) Store.stop() } }
     Row(Modifier.visTrack { v -> if (!v && Store.playing == keyId) Store.stop() }.padding(top = 10.dp).fillMaxWidth().border(if (on) 1.4.dp else 1.dp, ink().copy(alpha = if (on) .5f else .12f), RoundedCornerShape(16.dp)).padding(8.dp, 8.dp, 12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tap(onTap = { if (!on) onStart?.invoke(); sc.launch { try { s.playUrl(keyId, url, scope = scope) } catch (_: Exception) { toast(s.t("e_server"), true) } } }) {
+        Tap(onTap = { if (needLogin && s.me == null) { go("/login"); return@Tap }; if (!on) onStart?.invoke(); sc.launch { try { s.playUrl(keyId, url, scope = scope) } catch (_: Exception) { toast(s.t("e_server"), true) } } }) {
             val r by animateDpAsState(if (on) 12.dp else 20.dp, tween(220), label = "fb")
             Box(Modifier.size(40.dp).background(if (on) Brand else btnBg(), RoundedCornerShape(r)), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(22.dp), tint = if (on) Color.White else Cream) }
         }

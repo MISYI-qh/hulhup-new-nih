@@ -23,7 +23,8 @@ export async function removeJeyp(a: JeypItem): Promise<boolean> {
 
 export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: JeypItem) => void; onDelete?: () => void }) {
   const s = useStore(); const r = useRouter(); const [saved, setSaved] = useState(a.saved);
-  const toggleSave = async () => { const on = !saved; try { await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/save`); setSaved(on); a.saved = on; } catch (e) { toast(store.err(e), { bad: true }); } };
+  const login = () => { if (store.me) return false; r.push('/login'); return true; };
+  const toggleSave = async () => { if (login()) return; const on = !saved; try { await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/save`); setSaved(on); a.saved = on; } catch (e) { toast(store.err(e), { bad: true }); } };
   return <div style={{ border: '1px solid color-mix(in srgb,var(--ink) 10%,transparent)', borderRadius: 20, padding: '12px 14px 14px' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       {a.cover ? <img src={`${API}/jeyp/${a.id}/cover`} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', background: 'var(--soft)', flex: 'none' }} /> : null}
@@ -34,8 +35,8 @@ export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: Jey
       </div>
       {onDelete && a.mine ? <IconBtn n="close_rounded" color="var(--sub)" onClick={onDelete} /> : null}
     </div>
-    <FileBar keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} />
-    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button className="tap" onClick={() => { if (onPick) onPick(a); else { store.pendingJeyp = a; r.push('/new'); } }} style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
+    <div onClickCapture={(e) => { if (!store.me) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}><FileBar keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} /></div>
+    <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button className="tap" onClick={() => { if (onPick) onPick(a); else { if (login()) return; store.pendingJeyp = a; r.push('/new'); } }} style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
       <button className="tap" onClick={toggleSave} style={{ background: saved ? 'color-mix(in srgb,var(--ink) 12%,transparent)' : 'var(--soft)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(saved ? 'jeyp_saved' : 'jeyp_save')}</button></div>
   </div>;
 }
@@ -107,8 +108,8 @@ export async function pickShuffle(by: string | null) {
   if (k) startShuffle(by, k);
 }
 export function ShuffleBtn({ by }: { by: string | null }) {
-  const s = useStore(); const w = useShuffle();
-  return <button className="tap" onClick={() => { if (w.running) stopShuffle(); else pickShuffle(by); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: w.running ? 'var(--ink)' : 'var(--soft)', color: w.running ? 'var(--bg)' : 'var(--ink)', borderRadius: 50, padding: '8px 14px', fontWeight: 800, fontSize: 13.5 }}><Icon n={w.running ? 'stop_rounded' : 'shuffle_rounded'} size={18} />{s.t(w.running ? 'jeyp_stop' : 'jeyp_shuffle')}</button>;
+  const s = useStore(); const w = useShuffle(); const r = useRouter();
+  return <button className="tap" onClick={() => { if (w.running) stopShuffle(); else if (!s.me) r.push('/login'); else pickShuffle(by); }} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: w.running ? 'var(--ink)' : 'var(--soft)', color: w.running ? 'var(--bg)' : 'var(--ink)', borderRadius: 50, padding: '8px 14px', fontWeight: 800, fontSize: 13.5 }}><Icon n={w.running ? 'stop_rounded' : 'shuffle_rounded'} size={18} />{s.t(w.running ? 'jeyp_stop' : 'jeyp_shuffle')}</button>;
 }
 export function NowBar() {
   const w = useShuffle(); const c = w.cur; if (!c) return null;

@@ -116,10 +116,9 @@ val kBuild get() = BuildConfig.BUILD
                             filterChip(false)
                         }
                     } else if (m == 2) {
-                        if (s.me == null) { LaunchedEffect(Unit) { go("/login") }; Box(Modifier.fillMaxSize()) }
-                        else Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize()) {
                             JeypFeed()
-                            Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 14.dp)) {
+                            if (s.me != null) Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 14.dp)) {
                                 Tap(onTap = { if (s.needNet()) Nav.go(Screen("/jeyp/new") { JeypCompose() }) }) {
                                     Box(Modifier.size(56.dp).shadow(14.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).background(btnBg(), CircleShape), contentAlignment = Alignment.Center) { HIcon(HK.add, size = 26.dp, color = Cream) }
                                 }

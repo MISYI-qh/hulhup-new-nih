@@ -105,10 +105,10 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
             }
             if (onDelete != null && a.mine) Tap(onTap = { onDelete() }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
         }
-        FileBar(-a.id, "/jeyp/${a.id}/file", a.secs)
+        FileBar(-a.id, "/jeyp/${a.id}/file", a.secs, needLogin = true)
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tap(onTap = { if (onPick != null) onPick(a) else useJeyp(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
-            Tap(onTap = { sc.launch { val on = !a.saved; try { Api.req(if (on) "POST" else "DELETE", "/jeyp/${a.id}/save"); a.saved = on } catch (e: Exception) { toast(s.err(e), true) } } }) { Box(Modifier.background(if (a.saved) ink().copy(alpha = .12f) else soft(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (a.saved) "jeyp_saved" else "jeyp_save"), 13.5f, FontWeight.ExtraBold) } }
+            Tap(onTap = { if (onPick != null) onPick(a) else if (s.me == null) go("/login") else useJeyp(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
+            Tap(onTap = { if (s.me == null) { go("/login"); return@Tap }; sc.launch { val on = !a.saved; try { Api.req(if (on) "POST" else "DELETE", "/jeyp/${a.id}/save"); a.saved = on } catch (e: Exception) { toast(s.err(e), true) } } }) { Box(Modifier.background(if (a.saved) ink().copy(alpha = .12f) else soft(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (a.saved) "jeyp_saved" else "jeyp_save"), 13.5f, FontWeight.ExtraBold) } }
         }
     }
 }
@@ -162,7 +162,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
 
 @Composable fun JeypShuffleBtn(by: String?) {
     val sc = rememberCoroutineScope()
-    Tap(onTap = { if (JeypShuffle.running) JeypShuffle.stop() else sc.launch { pickShuffle(sc, by) } }) {
+    Tap(onTap = { if (JeypShuffle.running) JeypShuffle.stop() else if (Store.me == null) go("/login") else sc.launch { pickShuffle(sc, by) } }) {
         Row(Modifier.background(if (JeypShuffle.running) ink() else soft(), RoundedCornerShape(50)).padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (JeypShuffle.running) Icons.Rounded.Stop else Icons.Rounded.Shuffle, null, Modifier.size(18.dp), tint = if (JeypShuffle.running) bgOf() else ink())
             Spacer(Modifier.width(8.dp))
