@@ -219,7 +219,7 @@ fun Modifier.visTrack(on: (Boolean) -> Unit): Modifier = composed {
         if (last != vis) { last = vis; on(vis) }
     }
 }
-@Composable fun FileBar(keyId: Int, url: String, secs: Int, scope: Any? = null, onStart: (() -> Unit)? = null, needLogin: Boolean = false) {
+@Composable fun FileBar(keyId: Int, url: String, secs: Int, scope: Any? = null, needLogin: Boolean = false, onStart: (() -> Unit)? = null) {
     val s = Store; val sc = rememberCoroutineScope(); s.rev
     val on = s.playing == keyId
     val ms = s.posMs
