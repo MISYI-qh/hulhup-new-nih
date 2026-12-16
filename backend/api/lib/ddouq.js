@@ -99,7 +99,9 @@ async function mediaGet(u, allowId = 0) {
   } catch { return null; }
 }
 async function mediaSet(u, d) { try { await q('insert into ddouq_media(ref, descr, created) values ($1,$2,$3) on conflict (ref) do update set descr=excluded.descr, created=excluded.created', [mkey(u), d, now()]); } catch {} }
-const toPart = (m) => (m.inlineData || m.fileData ? m : m.fileUri ? { fileData: { mimeType: m.mimeType, fileUri: m.fileUri } } : { inlineData: m });
+// Gemini hanya menerima jenis audio tertentu: samakan nama mime (m4a/mp4/webm) dengan yang didukung
+const fixMime = (t) => { const m = String(t || '').split(';')[0].trim().toLowerCase(); if (!m.startsWith('audio/')) return m || t; if (/mpeg|mp3/.test(m)) return 'audio/mp3'; if (/wav|wave/.test(m)) return 'audio/wav'; if (/ogg|opus|webm/.test(m)) return 'audio/ogg'; if (/flac/.test(m)) return 'audio/flac'; if (/aiff/.test(m)) return 'audio/aiff'; return 'audio/aac'; };
+const toPart = (m) => (m.inlineData ? { inlineData: { ...m.inlineData, mimeType: fixMime(m.inlineData.mimeType) } } : m.fileData ? m : m.fileUri ? { fileData: { mimeType: m.mimeType, fileUri: m.fileUri } } : { inlineData: { ...m, mimeType: fixMime(m.mimeType) } });
 const JUDGE = 'Kamu pemeriksa keaslian media untuk platform sosial. Deteksi berbasis metadata sudah dijalankan dan tidak menemukan bukti. Nilai apakah media terlampir (foto/video/audio) DIBUAT atau DIUBAH oleh AI generatif. Cari bukti NYATA: watermark/logo generator yang terlihat (Sora, Veo, Gemini, Kling, dll), tulisan rusak/tak terbaca, jari/tangan/gigi/mata janggal, tekstur terlalu halus, fisika/gerak mustahil, bayangan tak konsisten, suara robotik dengan napas/jeda tak wajar. Foto atau suara biasa yang tampak asli = BUKAN AI. Jangan menuduh tanpa bukti jelas; ragu berarti bukan. Jawab HANYA JSON satu baris: {"ai":true|false,"keyakinan":0..1,"bukti_kuat":true|false,"bukti":"satu kalimat"}';
 async function judge(parts, label) {
   try {
@@ -251,6 +253,7 @@ export async function readSse(r, onText) {
 
 async function gcall(body0, deadline, perCall = 12000) {
   const { __media, __tier, __onText, ...body } = body0; body0.__media = __media; body0.__tier = __tier; body0.__onText = __onText;
+  if (__media) perCall = Math.max(perCall, 25000); // audio/gambar butuh waktu proses lebih lama dari teks
   const keys = [...new Set([process.env.GEMINI_API_KEY, ...String(process.env.GEMINI_API_KEYS || '').split(',')].map((x) => (x || '').trim()).filter(Boolean))];
   const once = async (model, vi, ms, key) => {
     const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), ms);

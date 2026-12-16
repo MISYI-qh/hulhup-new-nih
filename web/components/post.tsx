@@ -102,15 +102,16 @@ export function ProgBar({ on, totalMs }: { on: boolean; totalMs: number }) {
 
 const rateText = (r: number) => (Number.isInteger(r) ? `${r}×` : `${String(r).replace(/0+$/, '')}×`);
 /** Pemutar satu audio: tombol putar, gelombang suara, waktu, dan kecepatan (0.5×–2×). */
-export function FileBar({ keyId, url, secs, scope, onStart }: { keyId: number; url: string; secs: number; scope?: unknown; onStart?: () => void }) {
+export function FileBar({ keyId, url, secs, scope, onStart, keep }: { keyId: number; url: string; secs: number; scope?: unknown; onStart?: () => void; keep?: boolean }) {
   const s = useStore(); const on = s.playing === keyId;
   const box = useRef<HTMLDivElement>(null);
   // berhenti sendiri saat bar hilang dari layar (scroll) atau komponen dilepas (popup/halaman ditutup)
   useEffect(() => {
+    if (keep) return;
     const el = box.current; let io: IntersectionObserver | null = null;
     if (el && typeof IntersectionObserver !== 'undefined') { io = new IntersectionObserver(([e]) => { if (!e.isIntersecting && store.playing === keyId) store.stop(); }, { threshold: 0 }); io.observe(el); }
     return () => { io?.disconnect(); if (store.playing === keyId) queueMicrotask(() => { if (store.playing === keyId) store.stop(); }); };
-  }, [keyId]);
+  }, [keyId, keep]);
   const total = Math.max(1, on && s.dur > 0 ? s.dur : secs > 0 ? secs * 1000 : 15000);
   return <div ref={box} className={`fbar${on ? ' on' : ''}`} onClick={(e) => e.stopPropagation()}>
     <button className={`tap pbtn2${on ? ' on' : ''}`} aria-label={on ? 'Jeda' : 'Putar'} onClick={() => { if (!on) onStart?.(); s.playUrl(keyId, url, { scope }).catch(() => toast(s.t('e_server'), { bad: true })); }}><Icon n={on ? 'pause_rounded' : 'play_arrow_rounded'} size={24} /></button>

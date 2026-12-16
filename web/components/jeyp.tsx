@@ -72,6 +72,7 @@ export async function removeJeyp(a: JeypItem): Promise<boolean> {
 
 export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: JeypItem) => void; onDelete?: () => void }) {
   const s = useStore(); const r = useRouter(); const [saved, setSaved] = useState(a.saved); const [liked, setLiked] = useState(a.liked === true); const [likes, setLikes] = useState(a.likes ?? 0); const [cmts, setCmts] = useState(a.comments ?? 0); const [plays, setPlays] = useState(a.plays ?? 0);
+  useEffect(() => { setLikes(a.likes ?? 0); setCmts(a.comments ?? 0); setPlays(a.plays ?? 0); setLiked(a.liked === true); }, [a.likes, a.comments, a.plays, a.liked]);
   const login = () => { if (store.me) return false; r.push('/login'); return true; };
   const toggleSave = async () => { if (login()) return; const on = !saved; try { await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/save`); setSaved(on); a.saved = on; JeypOff.pin(a.id, on); } catch (e) { toast(store.err(e), { bad: true }); } };
   const toggleLike = async () => {
@@ -91,7 +92,7 @@ export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: Jey
       </div>
       {onDelete && a.mine ? <IconBtn n="close_rounded" color="var(--sub)" onClick={onDelete} /> : null}
     </div>
-    <div onClickCapture={(e) => { if (!store.me) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}><FileBar keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} onStart={() => { countJeypPlay(a.id); setPlays((n) => n + 1); }} /></div>
+    <div onClickCapture={(e) => { if (!store.me) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}><FileBar keep keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} onStart={() => { countJeypPlay(a.id); setPlays((n) => n + 1); }} /></div>
     <div style={{ display: 'flex', gap: 6, marginTop: 6 }}><ActBtn k="sorot" on={liked} count={likes} onClick={toggleLike} /><ActBtn k="comment" count={cmts} onClick={openCmts} /></div>
     <div style={{ color: 'var(--sub)', fontSize: 12, marginTop: 2 }}>{s.t('jeyp_uses').replace('{n}', store.fmt(a.uses ?? 0))} · {s.t('jeyp_plays').replace('{n}', store.fmt(plays))}</div>
     <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button className="tap" onClick={() => { if (onPick) onPick(a); else { if (login()) return; store.pendingJeyp = a; r.push('/new'); } }} style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
@@ -111,8 +112,14 @@ export function JeypFeed({ onPick }: { onPick?: (a: JeypItem) => void }) {
     } catch { if (off === 0) setFailed(true); }
     setLoading(false); more.current = false;
   }, []);
+  useEffect(() => {
+    const t = setInterval(async () => {
+      if (document.hidden) return;
+      try { const { items: got } = await loadJeyp(null, qRef.current, 0); setItems((cur) => cur.map((o) => { const g = got.find((x) => x.id === o.id); return g ? { ...o, likes: g.likes, comments: g.comments, uses: g.uses, plays: g.plays, liked: g.liked } : o; })); } catch {}
+    }, 10000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => { qRef.current = q; const t = setTimeout(() => load(0), q ? 350 : 0); return () => clearTimeout(t); }, [q, load]);
-  useEffect(() => () => { if (sh.running) stopShuffle(); else store.stop(); }, []);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = end.current; if (!el) return;

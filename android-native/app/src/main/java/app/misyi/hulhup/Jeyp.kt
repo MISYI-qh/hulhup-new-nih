@@ -178,7 +178,7 @@ fun useJeyp(it: JeypItem) { Store.pendingJeyp = it; Nav.go(Screen("/new") { Comp
         loading = false; more = false
     }
     LaunchedEffect(query) { if (query.isNotEmpty()) kotlinx.coroutines.delay(350); load(0) }
-    DisposableEffect(Unit) { onDispose { if (JeypShuffle.running) JeypShuffle.stop() else Store.stop() } }
+    LaunchedEffect(query) { while (true) { kotlinx.coroutines.delay(10_000); try { val (got, _) = loadJeyp(null, query, 0); got.forEach { g -> items.firstOrNull { it.id == g.id }?.let { it.likes = g.likes; it.comments = g.comments; it.uses = g.uses; it.plays = g.plays; it.liked = g.liked } } } catch (_: Exception) {} } }
     val body: @Composable BoxScope.() -> Unit = {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 6.dp, 20.dp, 110.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
