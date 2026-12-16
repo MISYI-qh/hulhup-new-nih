@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Icon, HIcon } from './Icon';
 import { Api, arr, store, useStore } from '@/lib/store';
-import { toast, PBtn } from './ui';
+
 import { useRouter } from 'next/navigation';
-import { firstUrl, kindOfUrl, linkRe, linkUri, proxied, trimLink, mediaUrl, quoteRef, mediaRef, mediaRefs, embedOf, socialHost, postCode } from '@/lib/links';
+import { firstUrl, kindOfUrl, linkRe, linkUri, proxied, trimLink, mediaUrl, quoteRef, mediaRefs, embedOf, socialHost, postCode } from '@/lib/links';
 import { A } from '@/lib/store';
 import { FileBar, MediaView, fileKey } from './post';
 import { PollView, ExpiryChip, PinTag } from './pollx';
@@ -23,7 +23,6 @@ export function Avatar({ url, name, size }: { url?: string | null; name: string;
 }
 /** Warna centang dari server (GET /badges): ungu = segelintir akun, biru = organisasi/perusahaan >2 orang, oranye = pengguna biasa. */
 const BADGE_MAP: Record<string, string> = {};
-const BADGE_COL: Record<string, string> = { purple: '#8B5CF6', blue: 'var(--blue)', orange: '#FF7A1A' };
 if (typeof window !== 'undefined') Api.req('GET', '/badges').then((j: any) => { Object.assign(BADGE_MAP, j.badges || {}); store.poke(); }).catch(() => {});
 export const badgeColor = (u?: string) => '#8B5CF6';
 export const Verified = ({ size = 15, u }: { size?: number; u?: string }) => <Icon n="verified_rounded" size={size} color={badgeColor(u)} style={{ marginLeft: 4 }} />;
@@ -31,12 +30,6 @@ export const Verified = ({ size = 15, u }: { size?: number; u?: string }) => <Ic
 export function AiTag({ label }: { label: string }) { return <div className="aitag"><Icon n="auto_awesome_rounded" size={13} color="#d6336c" />{label}</div>; }
 
 /** Buka tautan: halaman Hulhup dibuka di dalam situs, situs lain di tab baru. */
-export function openLink(raw: string, push: (p: string) => void) {
-  const u = linkUri(raw); if (!u) return;
-  const h = u.hostname.toLowerCase();
-  if (h === 'hulhup.my.id' || h === 'www.hulhup.my.id') { push((u.pathname || '/') + u.search); return; }
-  window.open(u.toString(), '_blank', 'noopener,noreferrer');
-}
 
 /** Teks dengan @nama dan tautan yang bisa diketuk. */
 /** Tag khusus @ddouq (ala Meta AI di Threads): hanya untuk akun yang punya akses. */

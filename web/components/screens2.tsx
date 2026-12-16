@@ -2,9 +2,9 @@
 import { googleToken, gErr, warmGoogle, googleRedirectResult } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon, HIcon } from './Icon';
+import { Icon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
-import { Empty, Field, IconBtn, Loader, PBtn, Seg, Toggle, confirmDlg, sheet, toast } from './ui';
+import { Empty, Field, IconBtn, Loader, PBtn, Seg, confirmDlg, sheet, toast } from './ui';
 import { AiTag, Avatar, MentionText, badgeColor } from './rich';
 import { Pick, askLabel, audIcon, chooseSheet, profileAud, relKinds, reportSheet, withLabels } from './aud';
 import { PostCard } from './post';

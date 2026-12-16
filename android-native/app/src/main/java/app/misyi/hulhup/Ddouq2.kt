@@ -75,18 +75,4 @@ fun withQuote(t: String, q: String?): String = if (q == null) t else if (t.isBla
     }
 }
 
-/** Teks tanpa URL yang sudah menjadi kartu. */
-fun textWithout(text: String, urls: List<String>): String {
-    var t = text
-    for (u in urls) if (u.isNotEmpty()) t = t.replace(u, "")
-    return t.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
-}
 
-/** Kartu di bawah gelembung/komentar: kutipan untuk URL post Hulhup, pratinjau/pemutar untuk URL lain. */
-@Composable fun LinkCards(urls: List<String>) {
-    if (urls.isEmpty()) return
-    val quotes = urls.mapNotNull { quoteRef(it) }.distinctBy { it.id }
-    quotes.forEach { QuoteCard(it.id) }
-    val others = urls.filter { quoteRef(it) == null }
-    if (others.isNotEmpty()) MediaStrip(others)
-}

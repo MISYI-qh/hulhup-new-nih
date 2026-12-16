@@ -42,7 +42,6 @@ export function Screen({ title, back = true, actions, center, children }: { titl
   return <div className="app"><TopBar title={title} back={back} actions={actions} center={center} />{children}</div>;
 }
 /** Tunggu penyimpanan siap (agar sesi dari localStorage terbaca) sebelum menampilkan layar yang butuh akun. */
-export function useReady() { const s = useStore(); return s.ready; }
 export function NeedLogin() {
   const s = useStore(); const n = useNav();
   return <Empty icon="person_outline_rounded" text={`${s.t('guest')}\n${s.t('guest_note')}`} action={<button className="tap pbtn" style={{ width: 200 }} onClick={() => n.push('/login')}>{s.t('login')}</button>} />;

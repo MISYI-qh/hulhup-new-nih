@@ -60,14 +60,6 @@ fun linkUri(raw: String): Uri? {
     return u
 }
 
-/** Tautan pertama di teks post (tanpa tanda baca di ujung), atau null. */
-fun firstUrl(text: String): String? {
-    for (m in linkRe.findAll(text)) {
-        val u = trimLink(m.value); if (u.isEmpty() || u.startsWith("@")) continue
-        linkUri(u)?.let { return it.toString() }
-    }
-    return null
-}
 
 /** Buka tautan: halaman Hulhup di dalam aplikasi, situs lain lewat peramban dalam aplikasi. */
 fun openLink(raw: String) {
@@ -513,7 +505,6 @@ fun mediaRef(text: String, images: Boolean = true): QuoteRef? {
     return null
 }
 /** Bagian teks yang disembunyikan: URL kutipan post Hulhup, atau URL media yang tampil langsung. */
-fun hiddenRef(text: String): QuoteRef? = quoteRef(text) ?: mediaRef(text, Store.me != null)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable private fun FrameEmbed(e: FrameSpec, url: String) {

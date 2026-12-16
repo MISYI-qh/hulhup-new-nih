@@ -5,7 +5,7 @@ import { PostScreen } from '@/components/postpage';
 import { pub, media, ORIGIN, type Post, type Comment } from '@/lib/api';
 import { clip } from '@/lib/format';
 import Link from 'next/link';
-import { dec, enc } from '@/lib/code';
+import { dec } from '@/lib/code';
 
 export const revalidate = 120;
 type Props = { params: Promise<{ code: string; rest?: string[] }> };

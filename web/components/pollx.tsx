@@ -3,7 +3,7 @@ import { DateTimePick, fmtFull } from './dtpick';
 import { GuestHide } from './guest';
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
-import { Api, store, useStore, type A, type Poll } from '@/lib/store';
+import { Api, store, useStore, type A } from '@/lib/store';
 import { Toggle, toast } from './ui';
 
 /* ───────── waktu tersisa ───────── */

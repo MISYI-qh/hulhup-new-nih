@@ -44,7 +44,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.pow
 
-val kBuild get() = BuildConfig.BUILD
 
 /** Beranda: Acak (tombol besar) dan Hups (linimasa), dengan menu samping (padanan home.dart). */
 @Composable fun HomePage(mode0: Int? = null) {

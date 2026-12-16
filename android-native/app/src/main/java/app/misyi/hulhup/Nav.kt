@@ -85,7 +85,6 @@ fun pageFor(name: String): Screen? {
 fun profileScreen(u: String?, tab: Int) = Screen(if (u == null) "/me" else "/@$u") { ProfilePage(u, tab) }
 
 /** Alamat yang dibagikan untuk profil dan post (sama dengan web). */
-fun profileLink(u: String) = "https://hulhup.my.id/@$u"
 fun postLink(id: Int) = "https://hulhup.my.id/p/${PostCode.enc(id.toLong())}"
 fun commentLink(post: Int, c: Int) = "https://hulhup.my.id/p/${PostCode.enc(post.toLong())}/c/$c"
 

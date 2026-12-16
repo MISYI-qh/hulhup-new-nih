@@ -6,10 +6,10 @@ import AnimMark from './AnimMark';
 import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Seg, confirmDlg, sheet, toast } from './ui';
-import { audIcon, audText, AudChip } from './aud';
-import { Avatar, MediaStrip, MentionText, Verified } from './rich';
+import { AudChip } from './aud';
+import { Avatar, MediaStrip } from './rich';
 import { fmtWhen } from './pollx';
-import { PostCard, FileBar, savePost, likeAudio, toggleOfflinePost, TimeText } from './post';
+import { PostCard, likeAudio, TimeText } from './post';
 import { postCode } from '@/lib/links';
 import { reportSheet } from './aud';
 import { A, Api, arr, store, useStore } from '@/lib/store';
@@ -134,7 +134,7 @@ export function RecoverScreen() {
 
 // ---------- baris audio ----------
 export function AudioRow({ a, mine, onDelete, showOwner, scope }: { a: A; mine?: boolean; onDelete?: () => void; showOwner?: boolean; scope?: unknown }) {
-  const s = useStore(); const n = useNav(); const on = s.playing === a.id; const off = s.isOffline(a.id);
+  const s = useStore(); const n = useNav(); const on = s.playing === a.id;
   return <div className="tap" style={{ display: 'flex', alignItems: 'center', gap: 12, background: 'var(--soft)', borderRadius: 26, padding: '12px 6px 12px 12px', marginBottom: 10, cursor: 'pointer' }} onClick={() => n.push(`/p/${postCode(a.id)}`)}>
     {!a.url ? <span style={{ width: 46, height: 46, borderRadius: '50%', background: 'color-mix(in srgb, var(--ink) 10%, transparent)', display: 'grid', placeItems: 'center', flex: 'none' }}><HIcon k="hups" size={22} /></span>
       : <button className="tap" aria-label={on ? 'Jeda' : 'Putar'} onClick={(e) => { e.stopPropagation(); s.play(a, { scope }).catch(() => toast(s.t('e_server'), { bad: true })); }} style={{ width: 46, height: 46, borderRadius: '50%', flex: 'none', background: on ? 'var(--ink)' : 'var(--brand)', color: on ? 'var(--bg)' : '#fff', display: 'grid', placeItems: 'center', transition: 'background .25s' }}><Icon n={on ? 'pause_rounded' : 'play_arrow_rounded'} size={26} /></button>}
@@ -237,7 +237,7 @@ export function SentScreen({ to }: { to?: string }) {
 
 // ---------- menunggu tayang ----------
 export function ScheduledScreen() {
-  const s = useStore(); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [tick, setTick] = useState(0);
+  const s = useStore(); const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [, setTick] = useState(0);
   const load = () => Api.req('GET', '/me/scheduled').then((j) => setItems(arr(j.items))).catch((e) => setErr(store.err(e)));
   useEffect(() => { load(); const t = setInterval(() => setTick((x) => x + 1), 30000); return () => clearInterval(t); }, []);
   const left = (ms: number) => { const m = Math.max(1, Math.ceil((ms - Date.now()) / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} ${s.t('u_day')}` : m >= 60 ? `${Math.floor(m / 60)} ${s.t('u_hour')}` : `${m} ${s.t('u_min')}`; };

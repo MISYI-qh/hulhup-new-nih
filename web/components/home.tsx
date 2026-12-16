@@ -9,9 +9,9 @@ import { Brand, useNav } from './shell';
 import { IconBtn, PBtn, TopBar, confirmDlg, sheet, toast } from './ui';
 import { audIcon, audSplit, audText, filterAud, multiSheet, withLabels, reportSheet } from './aud';
 import { HupsFeed, keepFeed } from './feed';
-import { LinkEmbed, PostMedia, QuoteCard, MentionText, Avatar, Verified, firstUrl, quoteRef } from './rich';
+import { PostMedia, MentionText, Avatar, Verified } from './rich';
 import { JeypFeed } from './jeyp';
-import { PostActions, toggleOfflinePost } from './post';
+import { PostActions } from './post';
 import { postCode } from '@/lib/links';
 import { ProgBar, TimeText } from './post';
 import { type A, store, useStore } from '@/lib/store';
@@ -43,7 +43,6 @@ export function SpeedRow() {
 export function PopupBody({ a, close }: { a: A; close: () => void }) {
   const s = useStore(); const n = useNav(); useUnlock(a); const on = s.playing === a.id;
   const total = Math.max(1, s.dur > 0 ? s.dur : a.secs * 1000);
-  const off = s.isOffline(a.id), q = quoteRef(a.desc), url = q ? null : firstUrl(a.desc);
   const open = (p: string) => { close(); n.push(s.ready && !s.me ? '/login' : p); };
   return <div className="stack" style={{ gap: 0 }}>
     {a.pprof ? <button className="tap row2" style={{ textAlign: 'left' }} onClick={() => open(`/@${a.owner}`)}>
@@ -148,4 +147,3 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
 }
 
 /** Tamu tidak bisa melihat Jeyp: langsung diarahkan ke halaman masuk. */
-function GuestJeyp() { const n = useNav(); useEffect(() => { n.push('/login'); }, []); return null; }

@@ -4,9 +4,6 @@ import { q, one } from './db.js';
 export const PHOTOS_PER_WEEK = 3, MAX_VIDEO_SECS = 20;
 const WIB = 7 * 3600e3, DAY = 86400e3;
 
-export const kvGet = async (k, d = '') => (await one('select v from kv where k=$1', [k]))?.v ?? d;
-export const kvSet = (k, v) => q('insert into kv(k, v) values ($1,$2) on conflict (k) do update set v=excluded.v', [k, String(v)]);
-
 /** Awal minggu berjalan: Minggu 00.00 WIB (jadi reset terjadi pada malam Sabtu menuju Minggu). */
 export function weekStart(t = Date.now()) {
   const d = Math.floor((t + WIB) / DAY), dow = (d + 4) % 7; // 1 Jan 1970 hari Kamis; 0 = Minggu

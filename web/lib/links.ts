@@ -47,9 +47,6 @@ export function embedOf(url: string): FrameEmbed | null {
   const u = linkUri(url); if (!u) return null;
   const h = u.hostname.toLowerCase().replace(/^(www|m|mobile|music)\./, ''); const seg = u.pathname.split('/').filter(Boolean);
   const idOk = (x?: string) => !!x && /^[\w-]{5,40}$/.test(x);
-  if (h === 'youtube.com') {
-    const v = u.searchParams.get('v');
-  }
   if (h === 'vimeo.com' && /^\d{5,12}$/.test(seg[0] ?? '')) return { src: `https://player.vimeo.com/video/${seg[0]}`, ratio: '16/9', host: 'Vimeo' };
   if (h === 'open.spotify.com') {
     const j = seg[0]?.startsWith('intl-') ? 1 : 0; const t = seg[j], id = seg[j + 1];
@@ -75,14 +72,4 @@ export function mediaRefs(text: string, images = true): { at: number; len: numbe
     if (k !== 'page' || embedOf(url) || socialHost(url)) out.push({ at: m.index!, len: raw.length, url });
   }
   return out;
-}
-export function mediaRef(text: string, images = true): { at: number; len: number } | null {
-  for (const m of text.matchAll(linkRe())) {
-    const raw = trimLink(m[0]); if (!raw || raw.startsWith('@')) continue;
-    const uri = linkUri(raw); if (!uri) continue;
-    const url = uri.toString();
-    const k = kindOfUrl(url); if (k === 'image' && !images) return null;
-    return k !== 'page' || embedOf(url) || socialHost(url) ? { at: m.index!, len: raw.length } : null;
-  }
-  return null;
 }

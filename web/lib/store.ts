@@ -18,7 +18,6 @@ export { ls };
 export const arr = (x: unknown): any[] => (Array.isArray(x) ? x : []);
 
 // ---------- model ----------
-export type Label = { id: number; name: string };
 export class U {
   username: string; name: string; bio: string; birth: string; email: string; pvis: string; rvis: string;
   avatar: string | null; cover: string | null; age: number; audios: number; streak: number; days: number; taps: number; rels: number;

@@ -17,7 +17,6 @@ function run(op, text) {
   return dec.decode(new Uint8Array(wasm.memory.buffer, Number(r >> 32n), Number(r & 0xffffffffn)));
 }
 
-export const FILTERS = run(0, '').split(',');
 
 export function parseAud(x, allowMe = false, allowAccounts = false, collapse = true) {
   const raw = Array.isArray(x) ? x : String(x ?? '').split(',');
@@ -25,7 +24,6 @@ export function parseAud(x, allowMe = false, allowAccounts = false, collapse = t
   return run(1, [flags, ...raw.map(clean)].join(SEP)) || null;
 }
 
-export const audCond = (f) => run(2, String(f || ''));
 
 export function audPlan(mode) {
   const p = Number(run(3, clean(mode || '')));

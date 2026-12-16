@@ -300,7 +300,6 @@ suspend fun reportSheet(audio: Int? = null, user: String? = null, comment: Int? 
     }
 }
 var introDone = false
-private fun Modifier.graphicsLayerScale(s: Float) = this.graphicsLayer { scaleX = s; scaleY = s }
 private fun easeInC(x: Float) = x * x * x
 private fun easeOutCubicC(x: Float) = 1 - (1 - x) * (1 - x) * (1 - x)
 private fun easeInOutC(x: Float) = if (x < .5f) 4 * x * x * x else 1 - Math.pow((-2 * x + 2).toDouble(), 3.0).toFloat() / 2

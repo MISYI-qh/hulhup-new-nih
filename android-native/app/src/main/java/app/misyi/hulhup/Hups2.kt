@@ -151,10 +151,6 @@ suspend fun likeAudio(a: A) {
     try { s.like(a) } catch (e: Exception) { toast(s.err(e), true) }
 }
 
-suspend fun toggleOfflinePost(a: A) {
-    val s = Store
-    try { s.toggleOffline(a); toast(s.t(if (s.isOffline(a.id)) "offline_added" else "offline_removed")) } catch (e: Exception) { toast(s.err(e), true) }
-}
 
 suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val s = Store; val mine = s.me?.username == a.owner
@@ -229,7 +225,6 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     var loading by remember { mutableStateOf(cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var next by remember { mutableIntStateOf(cached?.next ?: 0) }
-    var refreshing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var newN by remember { mutableIntStateOf(0) }

@@ -67,7 +67,3 @@ export function SkRows({ n = 4 }: { n?: number }) {
 }
 
 /** Kerangka tingkat rute (muncul saat berpindah halaman): bilah atas + isi sesuai halaman tujuan. */
-export function SkRoute({ k, back = true }: { k: 'feed' | 'profile' | 'notif' | 'post' | 'users' | 'streak' | 'form' | 'rows'; back?: boolean }) {
-  const body = k === 'profile' ? <SkProfile /> : k === 'notif' ? <SkNotif /> : k === 'post' ? <SkPostPage /> : k === 'users' ? <SkUsers /> : k === 'streak' ? <SkStreak /> : k === 'form' ? <SkForm /> : k === 'rows' ? <SkRows /> : <SkFeed />;
-  return <div className="app"><div className="topbar">{back ? <div className="ibtn" /> : <div style={{ width: 44 }} />}<div className="mid" style={{ display: 'flex', justifyContent: 'center' }}><div className="sk" style={{ width: 110, height: 20 }} /></div><div className="ibtn" /></div>{body}</div>;
-}

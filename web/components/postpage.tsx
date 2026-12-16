@@ -5,8 +5,8 @@ import { GuestCover } from './guest';
 import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast } from './ui';
-import { Pick, askLabel, reportSheet, uploadAud, audSplit, withLabels } from './aud';
-import { Avatar, LinkEmbed, PostMedia, QuoteCard, MentionBar, MentionText, PhRun, QuoteSlot, pullQuote, firstUrl, quoteRef, badgeColor } from './rich';
+import { Pick, reportSheet, uploadAud, audSplit, withLabels } from './aud';
+import { Avatar, PostMedia, MentionBar, MentionText, PhRun, QuoteSlot, pullQuote, quoteRef, badgeColor } from './rich';
 import { ActBtn, TopicTag, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
 import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
 import { mp4Meta, packMeta, prepAudio, prepImage, prepVideo } from '@/lib/mediaprep';
@@ -14,13 +14,12 @@ import { packAvatar } from './screens2';
 import { kindOfUrl, proxied } from '@/lib/links';
 import { fmtFull } from './dtpick';
 import { LockedParts, UnlockChip, useUnlock } from './lock';
-import { ExpiryEditor, fmtWhen, PollEditor, expMs, newExp, newPoll, pollError, leftText, ExpiryChip, PollView, PinTag, type ExpDraft, type PollDraft } from './pollx';
+import { ExpiryEditor, PollEditor, expMs, newExp, newPoll, pollError, leftText, ExpiryChip, PollView, PinTag, type ExpDraft, type PollDraft } from './pollx';
 
 // ---------- kolom media (hanya URL yang disimpan) ----------
 function MediaEditor({ items, set }: { items: string[]; set: (v: string[]) => void }) {
   const s = useStore(); const [open, setOpen] = useState(false), [v, setV] = useState('');
   const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-  const label = (u: string) => { const k = kindOfUrl(u); return k === 'image' ? ['open_in_new_rounded', 'Foto'] : k === 'video' ? ['play_arrow_rounded', 'Video'] : k === 'audio' ? ['music_note_rounded', 'Audio'] : ['open_in_new_rounded', 'Link']; };
   const move = (i: number, d: number) => { const j = i + d; if (j < 0 || j >= items.length) return; const n = items.slice(); [n[i], n[j]] = [n[j], n[i]]; set(n); };
   const commit = () => {
     const t = v.trim(); if (!t) { setOpen(false); return; }
@@ -156,7 +155,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
     void walk; return out;
   };
   useUnlock(a);
-  const p = a; const shown = text || p?.text || ''; const q = quoteRef(shown), url = q ? null : firstUrl(shown);
+  const p = a; const shown = text || p?.text || '';
   return <div className="app" style={{ height: '100dvh' }}>
     <div className="topbar" style={{ position: 'static' }}>
       <IconBtn n="arrow_back_ios_new_rounded" onClick={() => n.back()} label="Kembali" /><div className="ttl" role="heading" aria-level={1}>{s.t('hups')}</div>

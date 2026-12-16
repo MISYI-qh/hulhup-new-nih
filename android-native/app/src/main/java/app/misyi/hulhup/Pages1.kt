@@ -448,17 +448,6 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     }
 }
 
-@Composable fun OfflinePage() {
-    val s = Store; @Suppress("UNUSED_EXPRESSION") s.rev
-    val owner = remember { Any() }; DisposableEffect(Unit) { onDispose { s.leave(owner) } }
-    Column(Modifier.fillMaxSize()) {
-        TopBar(back = true, title = s.t("offline_t"))
-        if (s.offline.isEmpty()) Empty(Icons.Outlined.DownloadForOffline, s.t("empty_offline"))
-        else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) {
-            itemsIndexed(s.offline.toList(), key = { _, a -> "o${a.id}" }) { i, a -> In(i) { AudioRow(a, showOwner = true, scope = owner) } }
-        }
-    }
-}
 
 @Composable fun GoogleG(size: androidx.compose.ui.unit.Dp) {
     val parts = remember { listOf(

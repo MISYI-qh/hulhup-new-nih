@@ -7,7 +7,7 @@ import { Icon, HIcon } from './Icon';
 import { Api, store, useStore, type A } from '@/lib/store';
 import { PBtn, IconBtn, sheet, toast, confirmDlg } from './ui';
 import { AudChip, reportSheet } from './aud';
-import { Avatar, AiTag, ImageEmbed, VideoEmbed, LinkEmbed, PostMedia, QuoteCard, MentionText, Verified, firstUrl, quoteRef } from './rich';
+import { Avatar, AiTag, ImageEmbed, VideoEmbed, PostMedia, MentionText, Verified } from './rich';
 import { postCode, ORIGIN_URL } from '@/lib/links';
 import { PollView, ExpiryChip, PinTag } from './pollx';
 import { LockedParts, UnlockChip, useUnlock } from './lock';
@@ -35,10 +35,6 @@ export async function savePost(a: A) {
 export async function likeAudio(a: A) {
   if (!store.me) { toast(store.t('need_login')); return; }
   try { await store.like(a); } catch (e) { toast(store.err(e), { bad: true }); }
-}
-export async function toggleOfflinePost(a: A) {
-  const was = store.isOffline(a.id);
-  try { await store.toggleOffline(a); toast(store.t(was ? 'removed_off' : 'saved_off')); } catch { toast(store.t('off_fail'), { bad: true }); }
 }
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -227,7 +223,6 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); loadFullText(a.id).then((t) => t != null && setFull(t)); } }, { rootMargin: '700px 0px' });
     io.observe(el); return () => io.disconnect();
   }, [a.id, a.long, a.text, full]);
-  const q = quoteRef(text), url = q ? null : firstUrl(text);
   return <article ref={ref} className="hcard tap" style={{ display: 'block', cursor: 'pointer', textAlign: 'left' }} data-id={a.id} onClick={() => r.push(guest ? '/login' : `/p/${postCode(a.id)}`)}
     itemScope itemType="https://schema.org/SocialMediaPosting">
     <OwnerRow a={a} more={() => postMenu(a, onDeleted)} />

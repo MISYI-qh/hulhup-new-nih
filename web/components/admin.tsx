@@ -143,7 +143,7 @@ function ContentFinder() {
 
 /** Sematkan post publik di Hups dengan lama bebas; daftar pin aktif + lepas pin. */
 function Pins() {
-  const s = useStore(); const [ref, setRef] = useState(''); const [dur, setDur] = useState<ExpDraft>({ custom: true, n: '1', unit: 'day' });
+  const [ref, setRef] = useState(''); const [dur, setDur] = useState<ExpDraft>({ custom: true, n: '1', unit: 'day' });
   const [items, setItems] = useState<any[] | null>(null);
   const load = useCallback(async () => { try { const j = await Api.req('GET', '/admin/pins'); setItems(Array.isArray(j.items) ? j.items : []); } catch (e) { err(e); } }, []);
   useEffect(() => { load(); }, [load]);

@@ -266,8 +266,6 @@ fun DrawScope.peek(eye: Color, pupil: Color, wall: Color, p: MarkP = MarkP()) {
 @Composable fun markColors(): List<Color> = if (isDark()) listOf(Color.White, Brand, Brand) else listOf(Brand, Color.White, BrandDeep)
 
 @Composable fun Logo(width: Dp) = Canvas(Modifier.size(width, width * .5f / .72f)) { peek(Color.White, Brand, BrandDeep) }
-@Composable fun LogoMark(width: Dp) { val m = markColors(); Canvas(Modifier.size(width, width * .5f / .72f)) { peek(m[0], m[1], m[2]) } }
-@Composable fun LogoTile(size: Dp) = Box(Modifier.size(size).background(Brand, RoundedCornerShape(size * .225f)), contentAlignment = Alignment.Center) { Logo(size * .6f) }
 
 class M { var rise = 1f; var look = .3f; var lookY = 0f; var cross = 0f; var blink = 0f; var winkL = 0f; var winkR = 0f; var sep = 0f; var eyeSc = 1f; var pupSc = 1f; var wallDy = 0f; var wallSx = 1f; var dx = 0f; var dy = 0f; var sc = 1f; var rot = 0f }
 const val kMarkAnims = 50
@@ -275,9 +273,6 @@ const val kMarkAnims = 50
 private fun easeOutBack(x: Float): Float { val c1 = 1.70158f; val c3 = c1 + 1; return 1 + c3 * (x - 1).pow(3) + c1 * (x - 1).pow(2) }
 private fun easeInOut(x: Float) = if (x < .5f) 2 * x * x else 1 - (-2 * x + 2).pow(2) / 2
 private fun easeIn(x: Float) = x * x
-private fun easeInCubic(x: Float) = x * x * x
-private fun easeOutCubic(x: Float) = 1 - (1 - x).pow(3)
-private fun easeInOutCubic(x: Float) = if (x < .5f) 4 * x * x * x else 1 - (-2 * x + 2).pow(3) / 2
 
 /** 50 animasi logo (padanan markMotion di ui.dart). [v] 0..49, [t] 0..1. */
 fun markMotion(v: Int, t: Float): M {
