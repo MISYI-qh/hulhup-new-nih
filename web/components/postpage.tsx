@@ -52,8 +52,19 @@ function MediaEditor({ items, set }: { items: string[]; set: (v: string[]) => vo
 }
 
 // ---------- komentar ----------
+/** Jawaban ddouq muncul bertahap seperti diketik; teks lama (sudah selesai) langsung tampil utuh. */
+function Typed({ text, from0, ...rest }: { text: string; from0: boolean; [k: string]: any }) {
+  const [n, setN] = useState(from0 ? 0 : text.length);
+  useEffect(() => {
+    if (n >= text.length) return;
+    const t = setTimeout(() => setN((x) => Math.min(text.length, x + Math.max(1, Math.ceil((text.length - x) / 8)))), 28);
+    return () => clearTimeout(t);
+  }, [n, text]);
+  return <MentionText text={n >= text.length ? text : text.slice(0, n)} {...rest} />;
+}
 function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDelete, onPin }: { c: any; depth: number; postId: number; postOwner: string; scope: unknown; onReply: () => void; onLike: () => void; onDelete: () => void; onPin: () => void }) {
   const s = useStore(); const n = useNav(); const [full, setFull] = useState<string | null>(null); const [lf, setLf] = useState(false);
+  const wasRun = useRef(false); if (c.ph) wasRun.current = true;
   const iAmOwner = s.me?.username === postOwner; const isAuthor = `${c.username}` === postOwner; const shown = full ?? `${c.text}`;
   const loadFull = async () => { setLf(true); try { setFull((await Api.req('GET', `/comments/${c.id}/text`)).text); } catch (e) { toast(store.err(e), { bad: true }); } setLf(false); };
   const menu = () => sheet((close) => <div className="stack" style={{ gap: 10 }}>
@@ -69,8 +80,8 @@ function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDe
         {isAuthor ? <span style={{ marginLeft: 6, padding: '2px 7px', borderRadius: 8, background: 'var(--ink)', color: 'var(--bg)', fontSize: 10.5, fontWeight: 800 }}>{s.t('author')}</span> : null}
         <span style={{ marginLeft: 8, color: 'var(--sub)', fontSize: 12 }}>{s.when(Number(c.created))}</span></div>
       {c.pinned ? <div className="row2" style={{ gap: 4, marginTop: 2, color: 'var(--sub)', fontSize: 11.5, fontWeight: 700 }}><Icon n="push_pin_rounded" size={12} />{s.t('pinned')}</div> : null}
-      {c.ph ? <PhRun label={`${c.ph}`} /> : null}
-      {!c.ph && shown ? <div style={{ marginTop: 3 }}><MentionText text={shown} ptag={c.ptag === true} hideQuote={c.username === 'ddouq'} style={{ fontSize: 15, lineHeight: 1.45 }} /></div> : null}
+      {c.ph && !shown ? <PhRun label={`${c.ph}`} /> : null}
+      {shown ? <div style={{ marginTop: 3 }}>{c.username === 'ddouq' ? <Typed text={shown} from0={wasRun.current} ptag={c.ptag === true} hideQuote style={{ fontSize: 15, lineHeight: 1.45 }} /> : <MentionText text={shown} ptag={c.ptag === true} hideQuote={false} style={{ fontSize: 15, lineHeight: 1.45 }} />}</div> : null}
       {!c.ph && c.username === 'ddouq' && shown ? <div style={{ marginTop: 6 }}><PostMedia text={shown} /></div> : null}
       {c.long === true && full == null ? <button className="tap" style={{ paddingTop: 4, color: 'var(--acc)', fontWeight: 700, fontSize: 13.5 }} onClick={lf ? undefined : loadFull}>{lf ? '…' : s.t('read_more')}</button> : null}
       {arr(c.audios).map((x, i) => <FileBar key={i} keyId={-(1000000000 + c.id * 4 + i)} url={`${x.url}`} secs={Number(x.secs)} scope={scope} />)}
@@ -97,12 +108,16 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
     setLoading(false);
   };
   useEffect(() => { if (!s.ready) return; if (seed) store.countView(seed); load(); const sc = scope.current; return () => { store.leave(sc); store.leaveBgm(sc); }; }, [id, s.ready]); // eslint-disable-line
+  const fastUntil = useRef(0); const cmtsRef = useRef<any[]>([]); cmtsRef.current = cmts;
   useEffect(() => {
+    let last = 0;
     const t = setInterval(async () => {
-      if (loading || sending || busy.current || document.visibilityState !== 'visible') return; busy.current = true;
+      const fast = fastUntil.current > Date.now() || cmtsRef.current.some((c) => c.ph);
+      if (!fast && Date.now() - last < 5000) return;
+      if (loading || sending || busy.current || document.visibilityState !== 'visible') return; busy.current = true; last = Date.now();
       try { const p = await Api.req('GET', `/posts/${id}`); const cm = await Api.req('GET', `/posts/${id}/comments`); if (!sending) { { const np = new A(p.post); setA(np); setText((x: string) => p.text || np.text || np.desc || x); } setCmts(arr(cm.items).map((c) => ({ ...c }))); } } catch {}
       busy.current = false;
-    }, 5000); return () => clearInterval(t);
+    }, 700); return () => clearInterval(t);
   }, [id, loading, sending]);
   useEffect(() => { const e = ta.current; if (e) { e.style.height = 'auto'; e.style.height = Math.min(140, e.scrollHeight) + 'px'; } }, [input]);
 
@@ -111,6 +126,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
   const [cq, setCq] = useState<string | null>(null);
   const onInput = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setInput(r.text); return; } } setInput(v); };
   const send = async () => {
+    if (/@ddouq/i.test(input)) fastUntil.current = Date.now() + 25000;
     const t0 = input.trim(); const t = (t0 + (cq ? `${t0 ? '\n' : ''}${cq}` : '')).trim(); if (sendLock.current || !t0 && !cq || t0 === autoTag.current.trim() && !cq) return; sendLock.current = true; setSending(true); let cid: number | null = null;
     try { const j = await Api.req('POST', `/posts/${id}/comments`, { text: t, parent: replyTo?.id }); cid = Number(j.id); setInput(''); setCq(null); setReplyTo(null); autoTag.current = ''; await comments(); await refreshPost(); }
     catch (e) { if (cid != null) { try { await Api.req('DELETE', `/comments/${cid}`); } catch {} } toast(s.err(e), { bad: true }); }

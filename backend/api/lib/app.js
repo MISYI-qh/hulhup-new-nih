@@ -1923,7 +1923,7 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
     const priv = !isPub(post.rand);
     let reply, links = [];
     try {
-      const r = await PH.askFull(u.id, clean, { ctx, allowId: Number(postId), who: `@${u.username}`, where: 'komentar', priv, free, onStep: (st) => { q('update comments set ph_state=$2 where id=$1', [cid, label(st)]).catch(() => {}); } });
+      const r = await PH.askFull(u.id, clean, { ctx, allowId: Number(postId), who: `@${u.username}`, where: 'komentar', priv, free, onStep: (st) => { q('update comments set ph_state=$2 where id=$1', [cid, label(st)]).catch(() => {}); }, onText: PH.throttleText((t) => q('update comments set body=$2, body_len=$3 where id=$1 and ph_state<>\'\'', [cid, t.slice(0, 4000), Math.min(4000, t.length)]).catch(() => {})) });
       reply = r.reply; links = r.links;
     } catch (e) { if (e.code === 'ddouq_limit') reply = PH.LIMIT_LINES[Math.floor(Math.random() * PH.LIMIT_LINES.length)]; else throw e; }
     const web = links.filter((x) => !/hulhup\.my\.id\/p\//.test(x)), hul = links.find((x) => /hulhup\.my\.id\/p\//.test(x));

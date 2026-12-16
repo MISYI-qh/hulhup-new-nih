@@ -46,6 +46,7 @@ import org.json.JSONObject
     var tick by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var sending by remember { mutableStateOf(false) }
+    val fastUntil = remember { longArrayOf(0L) } // setelah menyebut @ddouq: cek balasan lebih sering
     var error by remember { mutableStateOf<String?>(null) }
     var input by remember { mutableStateOf(TextFieldValue("")) }
     var replyTo by remember { mutableStateOf<JSONObject?>(null) }
@@ -71,13 +72,17 @@ import org.json.JSONObject
     LaunchedEffect(id) { seed?.let { s.countView(it) }; load() }
     // Real-time: komentar dan angka baru muncul sendiri tanpa memuat ulang halaman.
     LaunchedEffect(id) {
+        var tick = 0
         while (true) {
-            delay(5000)
+            delay(700)
+            // Saat ddouq bekerja, langkah dan jawabannya diperbarui cepat; selain itu tiap ±5 detik.
+            val fast = fastUntil[0] > System.currentTimeMillis() || cmts.any { it.optString("ph").isNotEmpty() }
+            if (!fast && ++tick % 7 != 0) continue
             if (loading || sending || Nav.stack.lastOrNull() !== me) continue
             try {
-                val p = Api.req("GET", "/posts/$id"); val cm = Api.req("GET", "/posts/$id/comments")
+                val p = if (fast) null else Api.req("GET", "/posts/$id"); val cm = Api.req("GET", "/posts/$id/comments")
                 if (sending) continue
-                a = A(p.getJSONObject("post")); text = (p.strN("text") ?: "").ifBlank { a!!.text ?: a!!.desc }.ifBlank { text }
+                if (p != null) { a = A(p.getJSONObject("post")); text = (p.strN("text") ?: "").ifBlank { a!!.text ?: a!!.desc }.ifBlank { text } }
                 cmts.clear(); cmts.addAll((cm.optJSONArray("items") ?: JSONArray()).objects())
             } catch (_: Exception) {}
         }
@@ -93,6 +98,7 @@ import org.json.JSONObject
         var cid: Int? = null
         try {
             val j = Api.req("POST", "/posts/$id/comments", JSONObject().put("text", t).put("parent", replyTo?.optInt("id") ?: JSONObject.NULL))
+            if (t.contains("@ddouq", true)) fastUntil[0] = System.currentTimeMillis() + 25000
             cid = j.optInt("id"); input = TextFieldValue(""); replyTo = null; autoTag = ""; cq = null
             loadComments(); reloadPost()
             if (t.contains("@ddouq", true)) sc.launch(kotlinx.coroutines.Dispatchers.IO) { delay(12000); try { Store.app.getSharedPreferences("hulhup", 0).getString("token", null)?.let { DdouqQuota.check(Store.app, it) } } catch (_: Exception) {} } // HP memeriksa sendiri jatah ddouq
@@ -221,6 +227,8 @@ import org.json.JSONObject
     val liked = c.optBoolean("liked"); val isAuthor = c.optString("username") == postOwner
     val audios = (c.optJSONArray("audios") ?: JSONArray()).objects()
     val shown = full ?: c.optString("text").ifBlank { c.optString("body") }
+    val wasRun = remember { mutableStateOf(false) }; if (c.optString("ph").startsWith("run:")) wasRun.value = true
+    val typed = if (c.optString("username") == "ddouq") rememberTyped(shown, wasRun.value) else shown
     suspend fun menu() {
         val iAmOwner = s.me?.username == postOwner
         val r = sheet<String> { done ->
@@ -247,10 +255,10 @@ import org.json.JSONObject
             }
             if (c.optBoolean("pinned")) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PushPin, null, Modifier.size(12.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("pinned"), 11.5f, FontWeight.Bold, sub()) }
             val ph = c.optString("ph"); val isPh = c.optString("username") == "ddouq"
-            if (ph.startsWith("run:")) Box(Modifier.padding(top = 5.dp, bottom = 3.dp)) { DdouqRunFromPh(ph) }
+            if (ph.startsWith("run:") && shown.isEmpty()) Box(Modifier.padding(top = 5.dp, bottom = 3.dp)) { DdouqRunFromPh(ph) }
             else {
-                if (shown.isNotEmpty()) Box(Modifier.padding(top = 3.dp)) { MentionText(shown, TextStyle(fontSize = 15.sp, lineHeight = (15 * 1.45).sp), selectable = true, hideQuote = isPh, ptag = c.optBoolean("ptag")) }
-                if (isPh) { quoteRef(shown)?.let { QuoteCard(it.id) }; MediaStrip(postMedia(shown, emptyList())) }
+                if (typed.isNotEmpty()) Box(Modifier.padding(top = 3.dp)) { MentionText(typed, TextStyle(fontSize = 15.sp, lineHeight = (15 * 1.45).sp), selectable = true, hideQuote = isPh, ptag = c.optBoolean("ptag")) }
+                if (isPh && !ph.startsWith("run:") && typed.length >= shown.length) { quoteRef(shown)?.let { QuoteCard(it.id) }; MediaStrip(postMedia(shown, emptyList())) }
             }
             if (c.optBoolean("long") && full == null) Tap(onTap = if (loadingFull) null else ({ sc.launch { loadingFull = true; try { full = Api.req("GET", "/comments/${c.optInt("id")}/text").optString("text") } catch (e: Exception) { toast(s.err(e), true) }; loadingFull = false } })) {
                 HText(if (loadingFull) "…" else s.t("read_more"), 13.5f, FontWeight.Bold, acc(), Modifier.padding(top = 4.dp))
@@ -505,3 +513,10 @@ import org.json.JSONObject
     }
 }
 private fun Modifier.alpha2(a: Float) = this.then(Modifier.alpha(a))
+
+/** Jawaban ddouq muncul bertahap seperti diketik; teks yang sudah selesai sejak awal tampil utuh. */
+@Composable fun rememberTyped(full: String, fromStart: Boolean): String {
+    var n by remember { mutableIntStateOf(if (fromStart) 0 else full.length) }
+    LaunchedEffect(full) { while (n < full.length) { n = minOf(full.length, n + maxOf(1, (full.length - n) / 8)); delay(28) } }
+    return if (n >= full.length) full else full.take(n)
+}
