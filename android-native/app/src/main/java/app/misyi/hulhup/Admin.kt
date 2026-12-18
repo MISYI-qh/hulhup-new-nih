@@ -90,7 +90,7 @@ private suspend fun takedown(body: JSONObject, done: suspend () -> Unit) {
                 HText("${s.t(if (cm != 0) "adm_rep_cmt" else if (post != 0) "adm_rep_post" else "adm_rep_user")} @${r.optString("target")}", 14.5f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 HText(s.t("adm_rep_from").replace("{u}", r.optString("reporter").ifEmpty { "?" }), 12f, color = sub())
             }
-            val tx = r.optString("comment_text").ifEmpty { r.optString("post_text") }
+            val tx = (if (r.isNull("comment_text")) "" else r.optString("comment_text")).ifEmpty { if (r.isNull("post_text")) "" else r.optString("post_text") }
             if (tx.isNotEmpty()) HText(tx, 14.5f, modifier = Modifier.padding(top = 6.dp), maxLines = 6, lh = 20f)
             HText(s.t("adm_rep_why").replace("{r}", r.optString("reason")), 13f, color = sub(), modifier = Modifier.padding(top = 6.dp, bottom = 10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

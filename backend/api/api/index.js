@@ -6,6 +6,14 @@ const ORIGINS = new Set(['https://hulhup.my.id', 'https://www.hulhup.my.id']);
 
 function cors(req, res) {
   const o = req.headers.origin;
+  // Aplikasi admin terpisah (berkas mandiri, asal tidak dikenal): hanya jalur admin/login/me, tanpa cookie (token lewat header Authorization)
+  if (o && !ORIGINS.has(o) && /^\/(admin|login|me|ddouq\/admin)(\/|\?|$)/.test(String(req.url || ''))) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Today');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    return;
+  }
   if (o && (ORIGINS.has(o) || (process.env.VERCEL_ENV !== 'production' && /^http:\/\/localhost(:\d+)?$/.test(o)))) {
     res.setHeader('Access-Control-Allow-Origin', o);
     res.setHeader('Vary', 'Origin');
