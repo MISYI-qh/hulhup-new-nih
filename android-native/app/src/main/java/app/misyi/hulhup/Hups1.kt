@@ -164,13 +164,21 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
 
 // ---------- pemutar kecil ----------
 fun fileKey(a: A, i: Int) = if (i == 0) a.id else -(a.id * 20 + i)
-fun bgmUrl(a: A) = a.files[a.bgmIdx.coerceIn(0, a.files.size - 1)].optString("url")
+fun bgmUrl(a: A) = a.files[(a.files.indices.firstOrNull { a.isBgmFile(it) } ?: a.bgmIdx).coerceIn(0, a.files.size - 1)].optString("url")
 
-/** Audio sebuah post, dengan tanda bila terdeteksi buatan AI. */
-@Composable fun AudioBars(a: A, scope: Any?) { if (Store.me == null) return; if (a.kind != "audio") { PostMediaFile(a); return }; Column {
-    a.files.forEachIndexed { i, f -> FileBar(fileKey(a, i), f.optString("url"), f.optInt("secs"), scope) { Store.countPlay(a) } }
-    if (a.ai) AiTag(Store.t(if (a.aiKind == "edited") "ai_audio_edit" else "ai_audio"))
-} }
+/** Berkas sebuah post: foto (galeri), tiap audio biasa dengan pemutarnya sendiri, dan backsound. Post lama (satu jenis berkas) tampil seperti dulu. */
+@Composable fun PostFiles(a: A, scope: Any?) {
+    if (Store.me == null) return
+    val photos = a.photoIdx; val audios = a.audioIdx
+    Column {
+        if (photos.isNotEmpty()) PostGallery(a, photos)
+        if (audios.isNotEmpty()) {
+            audios.forEach { i -> FileBar(fileKey(a, i), a.files[i].optString("url"), a.files[i].optInt("secs"), scope) { Store.countPlay(a) } }
+            if (a.ai && audios.first() == 0) AiTag(Store.t(if (a.aiKind == "edited") "ai_audio_edit" else "ai_audio")) // deteksi AI hanya untuk berkas pertama
+        }
+        if (a.hasBgmFile) BgmBar(a, scope)
+    }
+}
 
 /** Gelombang suara khas Hulhup: tinggi batang diturunkan dari kunci audio, jadi tiap post punya bentuknya sendiri. */
 fun waveShape(seed: Int, n: Int): List<Double> {
@@ -250,18 +258,8 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
     }
 }
 
-/** Tempat audio pada form post: kosong = ajakan merekam/memilih; terisi = gelombang + putar + ganti/hapus. */
-@Composable fun AudioSlot(clip: AudioClip?, playing: Boolean, onPlay: () -> Unit, onPick: (() -> Unit)?, onClear: () -> Unit) {
-    val s = Store
-    if (clip == null) {
-        Tap(scale = .98f, onTap = onPick) {
-            Column(Modifier.fillMaxWidth().border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 26.dp, horizontal = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(54.dp).background(btnBg(), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, null, Modifier.size(26.dp), tint = Cream) }
-                Spacer(Modifier.height(12.dp)); HText(s.t("add_audio"), 16f, FontWeight.ExtraBold); Spacer(Modifier.height(3.dp)); HText(s.t("audio_req"), 12.5f, color = sub())
-            }
-        }
-        return
-    }
+/** Satu audio pada form post: gelombang + putar + ganti/hapus. */
+@Composable fun AudioSlot(clip: AudioClip, playing: Boolean, onPlay: () -> Unit, onPick: (() -> Unit)?, onClear: () -> Unit) {
     Row(Modifier.fillMaxWidth().border(1.4.dp, ink().copy(alpha = .5f), RoundedCornerShape(20.dp)).padding(10.dp, 10.dp, 6.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Tap(onTap = onPlay) { Box(Modifier.size(44.dp).background(if (playing) Brand else btnBg(), RoundedCornerShape(if (playing) 13.dp else 22.dp)), contentAlignment = Alignment.Center) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(24.dp), tint = if (playing) Color.White else Cream) } }
         Spacer(Modifier.width(12.dp))

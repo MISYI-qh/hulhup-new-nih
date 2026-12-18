@@ -10,7 +10,7 @@ import { Api, arr, store, useStore } from '@/lib/store';
 import { useRouter } from 'next/navigation';
 import { firstUrl, kindOfUrl, linkRe, linkUri, proxied, trimLink, mediaUrl, quoteRef, mediaRefs, embedOf, socialHost, postCode } from '@/lib/links';
 import { A } from '@/lib/store';
-import { FileBar, MediaView, fileKey } from './post';
+import { FileBar, Pics, fileKey } from './post';
 import { PollView, ExpiryChip, PinTag } from './pollx';
 import { VPlayer } from './vplayer';
 
@@ -39,6 +39,16 @@ export function PhRun({ label, size = 26 }: { label?: string; size?: number }) {
   const m = /^run:([a-z]+)(?:\|(.*))?$/.exec(label ?? ''); const k = m?.[1] ?? 'mikir'; const t = m?.[2] || 'mikir…';
   const ic = k === 'web' ? 'language_rounded' : k === 'page' ? 'link_rounded' : k === 'audio' || k === 'media' ? 'headphones_rounded' : k === 'image' ? 'image_rounded' : k === 'video' ? 'videocam_rounded' : null;
   return <div className="phrun"><span className="phlogo" style={{ width: size, height: size }}><img src="/ddouq.png" alt="" width={size} height={size} /></span>{ic ? <Icon n={ic} size={16} color="var(--sub)" /> : null}<span className="phl">{t}</span><i /><i /><i /></div>;
+}
+/** Teks balasan ddouq yang muncul perlahan (mengetik); from0 = mulai dari kosong. */
+export function Typed({ text, from0, ...rest }: { text: string; from0: boolean; [k: string]: any }) {
+  const [n, setN] = useState(from0 ? 0 : text.length);
+  useEffect(() => {
+    if (n >= text.length) return;
+    const t = setTimeout(() => setN((x) => Math.min(text.length, x + Math.max(1, Math.ceil((text.length - x) / 8)))), 28);
+    return () => clearTimeout(t);
+  }, [n, text]);
+  return <MentionText text={n >= text.length ? text : text.slice(0, n)} {...rest} />;
 }
 export function MentionText({ text, className, style, clamp, hideQuote, ptag }: { text: string; className?: string; style?: React.CSSProperties; clamp?: number; hideQuote?: boolean; ptag?: boolean }) {
   const out: React.ReactNode[] = []; let last = 0, k = 0; const qr = hideQuote ? quoteRef(text) : null; const hid = hideQuote ? (qr ? [qr] : mediaRefs(text, !!store.me)) : []; const hat = new Set(hid.map((x) => x.at)); const q = hid.length ? hid[0] : null;
@@ -106,8 +116,8 @@ export function QuoteCard({ id }: { id: number }) {
     {text ? <div className="qt"><MentionText text={text.replace(/\s+$/, '')} hideQuote ptag={a.ptag} /></div> : null}
     {quoteRef(text) ? <MediaStrip items={a.media ?? []} /> : <div className="qm"><PostMedia text={text} media={a.media} /></div>}
     {a.hidden.length ? <LockedParts a={a} /> : null}
-    {a.files.length && (a.kind === 'image' || a.kind === 'video') ? <MediaView a={a} /> : null}
-    {a.files.length && !a.bgm && a.kind !== 'image' && a.kind !== 'video' ? <div style={{ padding: '4px 0 0' }}><FileBar keyId={fileKey(a, 0)} url={a.files[0].url} secs={a.files[0].secs ?? 0} onStart={() => store.countPlay(a)} /></div> : null}
+    <Pics a={a} />
+    {(() => { const i = a.files.findIndex((f) => f.kind === 'audio' && !f.bgm); return i >= 0 ? <div style={{ padding: '4px 0 0' }}><FileBar keyId={fileKey(a, i)} url={a.files[i].url} secs={a.files[i].secs ?? 0} onStart={() => store.countPlay(a)} /></div> : null; })()}
     {a.poll || a.pinned || a.expiresAt ? <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} style={{ cursor: 'default' }}>{a.poll ? <PollView a={a} /> : null}<div style={{ display: 'flex', flexWrap: 'wrap' }}>{a.pinned ? <PinTag /> : null}<ExpiryChip a={a} /></div></div> : null}
     <div className="qf"><span><HIcon k="sorot" size={16} />{a.likes}</span><span><HIcon k="comment" size={16} />{a.comments}</span></div>
   </div>;
@@ -199,7 +209,7 @@ export function ZoomBox({ children }: { children: React.ReactNode }) {
     onPointerUp={(e) => { pts.current.delete(e.pointerId); last.current.d = 0; }} onPointerCancel={(e) => { pts.current.delete(e.pointerId); last.current.d = 0; }}
     style={{ touchAction: 'none', transform: `translate(${t.x}px,${t.y}px) scale(${t.s})`, transition: pts.current.size ? 'none' : 'transform .15s', cursor: t.s > 1 ? 'grab' : 'zoom-in' }}>{children}</div>;
 }
-function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
+export function Lightbox({ src, onClose }: { src: string; onClose: () => void }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); const o = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { window.removeEventListener('keydown', k); document.body.style.overflow = o; }; }, []);
   return createPortal(<div className="lbx" onClick={(e) => { e.stopPropagation(); onClose(); }}><ZoomBox><img src={src} alt="" draggable={false} /></ZoomBox><button className="lbx-x tap" aria-label="Tutup" onClick={(e) => { e.stopPropagation(); onClose(); }}><Icon n="close_rounded" size={24} /></button></div>, document.body);
 }

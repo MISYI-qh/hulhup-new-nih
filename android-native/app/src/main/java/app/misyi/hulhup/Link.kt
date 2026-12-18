@@ -167,6 +167,22 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     })
 }
 
+private fun blurBitmap(blur: String): androidx.compose.ui.graphics.ImageBitmap? =
+    if (blur.isEmpty()) null else runCatching { val by = android.util.Base64.decode(blur, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() }.getOrNull()
+
+/** Satu ubin foto dalam kisi galeri post: memenuhi kotaknya (terpotong), ketuk untuk layar penuh. */
+@Composable fun PhotoTile(fileUri: String, blur: String, modifier: Modifier) {
+    var bad by remember(fileUri) { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Tap(modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(fileUri, "") }) }) {
+        Box(Modifier.fillMaxSize().clip(shape).background(soft()).border(1.dp, ink().copy(alpha = .08f), shape), contentAlignment = Alignment.Center) {
+            val bb = remember(blur) { blurBitmap(blur) }
+            if (bb != null) androidx.compose.foundation.Image(bb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (bad) Icon(Icons.Rounded.BrokenImage, null, Modifier.size(26.dp), tint = sub()) else ImgR(fileUri, Modifier.fillMaxSize(), onErr = { bad = true }) { }
+        }
+    }
+}
+
 @Composable private fun ImageEmbed(url: String, orig: String, quiet: Boolean = false, blur: String = "") {
     var bad by remember(url) { mutableStateOf(false) }
     val host = try { Uri.parse(orig.ifEmpty { url }).host ?: "" } catch (_: Exception) { "" }
@@ -179,7 +195,7 @@ private suspend fun fetchPreview(url: String): JSONObject? {
         val w = if (maxWidth < (maxH * r).dp) maxWidth else (maxH * r).dp
         Tap(Modifier, .99f, onTap = { Nav.go(Screen("image") { ImageViewer(url, host) }) }) {
             Box(Modifier.width(w).aspectRatio(r).clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(20.dp))) {
-                val bb = remember(blur) { if (blur.isEmpty()) null else runCatching { val by = android.util.Base64.decode(blur, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(by, 0, by.size)?.asImageBitmap() }.getOrNull() }
+                val bb = remember(blur) { blurBitmap(blur) }
                 if (bb != null) androidx.compose.foundation.Image(bb, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 ImgR(url, Modifier.fillMaxSize(), onErr = { bad = true }) { ratio = it }
             }
@@ -457,8 +473,8 @@ private suspend fun fetchQuote(id: Int): A? {
             }
             if (text.isNotEmpty()) HText(text.trimEnd(), 15f, modifier = Modifier.padding(top = 8.dp), maxLines = 6, overflow = TextOverflow.Ellipsis, lh = 21f)
             if (qMedia.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 6.dp).wrapContentHeight().clipToBounds()) { androidx.compose.runtime.CompositionLocalProvider(LocalQuoted provides true) { MediaStrip(qMedia) } }
-            if (q.kind != "audio" && q.files.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 2.dp)) { PostMediaFile(q) }
-            if (q.kind == "audio" && q.files.isNotEmpty() && !q.bgm) Box(Modifier.padding(top = 4.dp)) { FileBar(fileKey(q, 0), q.files[0].optString("url"), q.files[0].optInt("secs")) { Store.countPlay(q) } }
+            if (q.photoIdx.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(top = 2.dp)) { PostGallery(q, q.photoIdx) }
+            if (q.audioIdx.isNotEmpty()) Box(Modifier.padding(top = 4.dp)) { Column { q.audioIdx.forEach { i -> FileBar(fileKey(q, i), q.files[i].optString("url"), q.files[i].optInt("secs")) { Store.countPlay(q) } } } }
             LockedParts(q)
             if (q.poll != null) PollView(q)
             if (q.pinned || q.expiresAt > 0) Row { if (q.pinned) PinTag(); ExpiryChip(q) }

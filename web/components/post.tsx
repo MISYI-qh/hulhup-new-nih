@@ -4,10 +4,10 @@ import { GuestHide, useGuest, GuestCover } from './guest';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon, HIcon } from './Icon';
-import { Api, store, useStore, type A } from '@/lib/store';
+import { Api, store, useStore, type A, type File } from '@/lib/store';
 import { PBtn, IconBtn, sheet, toast, confirmDlg } from './ui';
 import { AudChip, reportSheet } from './aud';
-import { Avatar, AiTag, ImageEmbed, VideoEmbed, PostMedia, MentionText, Verified } from './rich';
+import { Avatar, AiTag, ImageEmbed, VideoEmbed, PostMedia, MentionText, Verified, Lightbox } from './rich';
 import { postCode, ORIGIN_URL } from '@/lib/links';
 import { PollView, ExpiryChip, PinTag } from './pollx';
 import { LockedParts, UnlockChip, useUnlock } from './lock';
@@ -122,21 +122,45 @@ export function FileBar({ keyId, url, secs, scope, onStart, keep }: { keyId: num
 }
 export const TopicTag = ({ t }: { t: string }) => t ? <div style={{ padding: '8px 8px 0 0' }}><span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, maxWidth: '100%', background: 'var(--soft)', borderRadius: 12, padding: '4px 10px', fontSize: 12.5, fontWeight: 700, color: 'var(--sub)' }}><Icon n="label_outline_rounded" size={14} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t}</span></span></div> : null;
 export const fileKey = (a: A, i: number) => (i === 0 ? a.id : -(a.id * 20 + i));
-export const bgmUrl = (a: A) => a.files[Math.min(a.files.length - 1, Math.max(0, a.bgmIdx))].url;
+export const bgmUrl = (a: A) => (a.files.find((f) => f.bgm) ?? a.files[0]).url;
 /** Foto/video post (upload langsung): berkas diambil dengan sesi login, lalu tampil PERSIS seperti media dari URL (ImageEmbed / VideoEmbed). */
-export function MediaView({ a }: { a: A }) {
+export function MediaView({ a, file }: { a: A; file?: File }) {
   const [src, setSrc] = useState<string | null>(null); const [err, setErr] = useState(false);
-  useEffect(() => { if (a.gone) return; let u = ''; let live = true; Api.bytes(a.files[0]?.url ?? a.url).then((b) => { if (!live) return; if (b) { u = URL.createObjectURL(b); setSrc(u); } else setErr(true); }).catch(() => live && setErr(true)); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [a.id]);
+  useEffect(() => { if (a.gone) return; let u = ''; let live = true; Api.bytes((file ?? a.files[0])?.url ?? a.url).then((b) => { if (!live) return; if (b) { u = URL.createObjectURL(b); setSrc(u); } else setErr(true); }).catch(() => live && setErr(true)); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [a.id, file?.url]);
   if (a.gone) return <div className="embed" style={{ display: 'grid', placeItems: 'center', minHeight: 90, marginRight: 8, padding: 14, textAlign: 'center', color: 'var(--sub)', fontWeight: 600, fontSize: 14 }}>{store.t('video_gone')}</div>;
   if (err) return <div className="embed" style={{ display: 'grid', placeItems: 'center', height: 120, marginRight: 8, color: 'var(--sub)' }}><Icon n="broken_image_outlined" size={28} /></div>;
   if (!src) return <div className="embed" style={{ marginRight: 8, aspectRatio: '4/3', overflow: 'hidden', background: a.blur ? `url(data:image/jpeg;base64,${a.blur}) center/cover` : 'var(--soft)', filter: a.blur ? 'blur(6px)' : undefined }} />;
   return <div>{a.kind === 'video' ? <VideoEmbed url={src} /> : <ImageEmbed src={src} orig="" />}
-    {a.ai ? <AiTag label={store.t(a.kind === 'video' ? (a.aiKind === 'edited' ? 'ai_video_edit' : 'ai_video') : (a.aiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo'))} /> : null}</div>;
+    {a.ai && (!file || file === a.files[0]) ? <AiTag label={store.t(a.kind === 'video' ? (a.aiKind === 'edited' ? 'ai_video_edit' : 'ai_video') : (a.aiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo'))} /> : null}</div>;
 }
-function AudioBarsRaw({ a, scope }: { a: A; scope?: unknown }) {
-  if (a.kind === 'image' || a.kind === 'video') return <MediaView a={a} />;
-  return <div>{a.files.map((f, i) => <FileBar key={i} keyId={fileKey(a, i)} url={f.url} secs={f.secs ?? 0} scope={scope} onStart={() => store.countPlay(a)} />)}
-    {a.ai ? <AiTag label={store.t(a.aiKind === 'edited' ? 'ai_audio_edit' : 'ai_audio')} /> : null}</div>;
+/** Foto post: satu foto (atau video lama) seperti biasa; 2-3 foto jadi petak rapi. */
+export function Pics({ a }: { a: A }) {
+  const pics = a.files.filter((f) => f.kind === 'image' && !f.bgm);
+  if (a.kind === 'video' || (a.kind === 'image' && pics.length <= 1)) return a.files.length ? <MediaView a={a} /> : null;
+  if (pics.length === 1) return <MediaView a={a} file={pics[0]} />;
+  return pics.length ? <PhotoGrid a={a} pics={pics} /> : null;
+}
+function PhotoTile({ url, blur, wide }: { url: string; blur: string; wide: boolean }) {
+  const [src, setSrc] = useState<string | null>(null), [err, setErr] = useState(false), [full, setFull] = useState(false);
+  useEffect(() => { let u = '', live = true; Api.bytes(url).then((b) => { if (!live) return; if (b) { u = URL.createObjectURL(b); setSrc(u); } else setErr(true); }).catch(() => live && setErr(true)); return () => { live = false; if (u) URL.revokeObjectURL(u); }; }, [url]);
+  return <button className="tap embed" aria-label="Perbesar" disabled={!src} onClick={(e) => { e.stopPropagation(); setFull(true); }} style={{ margin: 0, padding: 0, display: 'grid', placeItems: 'center', aspectRatio: wide ? '2/1' : '1/1', gridColumn: wide ? '1 / -1' : undefined, background: blur ? `url(data:image/jpeg;base64,${blur}) center/cover` : undefined }}>
+    {src ? <img src={src} alt="" decoding="async" style={{ width: '100%', height: '100%', maxHeight: 'none', objectFit: 'cover' }} /> : err ? <Icon n="broken_image_outlined" size={28} color="var(--sub)" /> : null}
+    {full && src ? <Lightbox src={src} onClose={() => setFull(false)} /> : null}</button>;
+}
+function PhotoGrid({ a, pics }: { a: A; pics: File[] }) {
+  return <div style={{ marginTop: 10 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginRight: 8 }}>{pics.map((f, i) => <PhotoTile key={f.url} url={f.url} blur={a.blur} wide={pics.length === 3 && i === 0} />)}</div>
+    {a.ai && a.files[0]?.kind === 'image' ? <AiTag label={store.t(a.aiKind === 'edited' ? 'ai_photo_edit' : 'ai_photo')} /> : null}</div>;
+}
+/** Isi berkas post: backsound, foto, lalu tiap audio biasa. Post lama (satu jenis berkas) tampil seperti dulu. */
+function PostFilesRaw({ a, scope }: { a: A; scope?: unknown }) {
+  const aud = a.files.map((f, i) => ({ f, i })).filter(({ f }) => f.kind === 'audio' && !f.bgm);
+  return <>
+    {a.bgm ? <BgmBarRaw a={a} /> : null}
+    <Pics a={a} />
+    {aud.length ? <div>{aud.map(({ f, i }) => <FileBar key={i} keyId={fileKey(a, i)} url={f.url} secs={f.secs ?? 0} scope={scope} onStart={() => store.countPlay(a)} />)}
+      {a.ai && a.files[0]?.kind !== 'image' ? <AiTag label={store.t(a.aiKind === 'edited' ? 'ai_audio_edit' : 'ai_audio')} /> : null}</div> : null}
+  </>;
 }
 /** Penanda backsound: terputar otomatis saat post terlihat; pembaca bisa mematikannya. */
 function BgmBarRaw({ a }: { a: A }) {
@@ -178,7 +202,7 @@ export function PostActions({ a, onComments }: { a: A; onComments?: () => void }
       <ActBtn k="save" on={a.saved} onClick={() => savePost(a)} />
       <ActBtn k="share" onClick={() => sharePost(a)} />
     </div>
-    <div className="cnts">{a.files.length && !a.bgm && a.kind !== 'image' && a.kind !== 'video' ? `${s.fmt(a.views)} ${s.t('views')} · ${s.fmt(a.plays)} ${s.t('plays')}` : `${s.fmt(a.views)} ${s.t('views')}`}</div>
+    <div className="cnts">{a.files.some((f) => f.kind === 'audio' && !f.bgm) ? `${s.fmt(a.views)} ${s.t('views')} · ${s.fmt(a.plays)} ${s.t('plays')}` : `${s.fmt(a.views)} ${s.t('views')}`}</div>
   </div>;
 }
 
@@ -233,13 +257,11 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     <PostMedia text={text} media={a.media} />
     <LockedParts a={a} /><GuestCover a={a} text={text} />
     <PollView a={a} />
-    {a.files.length ? <div style={{ paddingRight: 8 }}>{a.bgm ? <BgmBar a={a} /> : <AudioBars a={a} scope={scope} />}</div> : a.bgmGone ? <div className="bgm" style={{ color: 'var(--sub)' }}><Icon n="volume_off_rounded" size={18} color="var(--sub)" /><span style={{ flex: 1 }}>{s.t('bgm_gone')}</span></div> : null}
+    {a.files.length ? <div style={{ paddingRight: 8 }}><PostFiles a={a} scope={scope} /></div> : a.bgmGone ? <div className="bgm" style={{ color: 'var(--sub)' }}><Icon n="volume_off_rounded" size={18} color="var(--sub)" /><span style={{ flex: 1 }}>{s.t('bgm_gone')}</span></div> : null}
     <div style={{ display: 'flex', flexWrap: 'wrap', paddingTop: 2 }}>{a.pinned ? <PinTag /> : null}<UnlockChip a={a} /><ExpiryChip a={a} /></div>
     <div style={{ height: 4 }} />
     <PostActions a={a} />
   </article>;
 }
 
-export const AudioBars = (p: React.ComponentProps<typeof AudioBarsRaw>) => <GuestHide><AudioBarsRaw {...p} /></GuestHide>;
-
-export const BgmBar = (p: React.ComponentProps<typeof BgmBarRaw>) => <GuestHide><BgmBarRaw {...p} /></GuestHide>;
+export const PostFiles = (p: React.ComponentProps<typeof PostFilesRaw>) => <GuestHide><PostFilesRaw {...p} /></GuestHide>;

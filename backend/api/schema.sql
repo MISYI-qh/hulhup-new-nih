@@ -523,3 +523,7 @@ CREATE TABLE IF NOT EXISTS jeyp_comments (
   created  BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS jeyp_comments_j ON jeyp_comments(jeyp_id, id);
+
+-- Post campuran: jenis tiap berkas ('bgm' paling depan, 'audio', 'image'), dipisah koma. Kosong = post lama (semua berkas sejenis).
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS plan TEXT;
+ALTER TABLE jeyp_comments ADD COLUMN IF NOT EXISTS ph_state TEXT NOT NULL DEFAULT '';

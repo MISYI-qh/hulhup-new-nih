@@ -2132,8 +2132,28 @@
 "No photos left this week (3 per week). Resets on Sunday."
 ],
 "mp_photo_left": [
-"Sisa foto minggu ini: {n} dari 3 (reset tiap Minggu). Video: 1 jatah per 2 minggu untuk semua akun, maks 20 detik.",
-"Photos left this week: {n} of 3 (resets every Sunday). Video: 1 slot every 2 weeks for all accounts, max 20 seconds."
+"Sisa foto minggu ini: {n} dari 3 (reset tiap Minggu).",
+"Photos left this week: {n} of 3 (resets every Sunday)."
+],
+"cp_bgm": [
+"Backsound",
+"Backsound"
+],
+"cp_cnt_audio": [
+"audio {n}/5",
+"audio {n}/5"
+],
+"cp_cnt_photo": [
+"foto {n}/{m}",
+"photo {n}/{m}"
+],
+"cp_cnt_bgm": [
+"backsound {n}/1",
+"backsound {n}/1"
+],
+"e_too_many_files": [
+"Terlalu banyak berkas (maks 1 backsound, 5 audio, dan foto sesuai sisa jatah).",
+"Too many files (max 1 backsound, 5 audio, and photos within your remaining quota)."
 ],
 "e_photo_limit": [
 "Jatah foto minggu ini habis (3 per minggu). Reset hari Minggu.",
@@ -2198,6 +2218,7 @@
 "jeyp_use2": ["Pakai backsound ini", "Use this backsound"],
 "jeyp_in": ["Masuk Jeyp", "Added to Jeyp"],
 "jeyp_by": ["oleh", "by"],
+"jeyp_all": ["Buka semua Jeyp", "Open all Jeyp"],
 "jeyp_empty": ["Belum ada audio di Jeyp", "No audio in Jeyp yet"],
 "jeyp_toggle": ["Masukkan ke Jeyp", "Add to Jeyp"],
 "jeyp_toggle_d": ["Siapa pun boleh memakai audio ini sebagai backsound.", "Anyone may use this audio as a backsound."],

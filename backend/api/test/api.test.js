@@ -859,3 +859,33 @@ assert.ok(Array.isArray((await call('GET', '/jeyp')).items)); // tamu boleh meli
   const gp = (await call('GET', `/posts/${n.id}`, { token: b })).post; // post tetap ada, ditandai backsound-nya dihapus pembuat
   assert.equal(gp.bgm_gone, true); assert.equal(gp.bgm, false);
 });
+
+test('post campuran: 1 backsound + audio + foto sesuai kuota', async () => {
+  const t = await reg('mixer'), jpg = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64');
+  const body = (files, extra = {}) => ({ in_rand: true, in_hups: true, text: 'campur', files, ...extra });
+  assert.equal((await call('POST', '/posts', { token: t, body: body(['bgm', 'bgm']) })).error, 'too_many_files');
+  assert.equal((await call('POST', '/posts', { token: t, body: body(Array(6).fill('audio')) })).error, 'too_many_files');
+  assert.equal((await call('POST', '/posts', { token: t, body: body(Array(4).fill('image')) })).error, 'too_many_files');
+  const r = await call('POST', '/posts', { token: t, body: body(['audio', 'image', 'bgm', 'audio', 'image']) });
+  assert.ok(r.id, JSON.stringify(r));
+  // urutan unggah: bgm dulu, lalu sisanya sesuai urutan kirim
+  for (const k of ['bgm', 'audio', 'image', 'audio', 'image']) { const u = await call('POST', `/posts/${r.id}/audio?secs=3`, { token: t, raw: k === 'image' ? jpg : mp3() }); assert.equal(u.ok, true, k + JSON.stringify(u)); }
+  const p = (await call('GET', `/posts/${r.id}`, { token: t })).post;
+  assert.deepEqual(p.files.map((x) => x.kind + (x.bgm ? '*' : '')), ['audio*', 'audio', 'image', 'audio', 'image']);
+  assert.equal(p.kind, 'mixed'); assert.equal(p.bgm, true); assert.equal(p.bgm_idx, 0);
+  assert.ok((await call('GET', `/audios/${r.id}/file?i=2`, { token: t })).binary);
+  // kuota foto: 2 terpakai, sisa 1
+  assert.equal((await call('POST', '/posts', { token: t, body: body(['image', 'image']) })).error, 'photo_limit');
+  assert.ok((await call('POST', '/posts', { token: t, body: body(['audio', 'image']) })).id);
+  assert.equal((await call('POST', '/posts', { token: t, body: body(['image']) })).error, 'photo_limit');
+  assert.ok((await call('POST', '/posts', { token: t, body: body(['audio', 'audio', 'audio', 'audio', 'audio', 'bgm']) })).id);
+});
+
+test('Jeyp: satu Jeyp lewat ?id= dan komentar membawa field ph', async () => {
+  const t = await reg('jeypone'), up = await call('POST', '/jeyp?secs=5&title=Satu', { token: t, raw: mp3() }); assert.ok(up.id || up.ok, JSON.stringify(up));
+  const all = await call('GET', '/jeyp', { token: t }); const id = all.items.find((x) => x.title === 'Satu').id;
+  const one = await call('GET', `/jeyp?id=${id}`, { token: t }); assert.equal(one.items.length, 1); assert.equal(one.items[0].id, id);
+  assert.equal((await call('POST', `/jeyp/${id}/comments`, { token: t, body: { body: 'halo' } })).ok, true);
+  assert.equal((await call('GET', `/jeyp/${id}/comments`, { token: t })).items[0].ph, '');
+  assert.equal((await call('POST', `/jeyp/${id}/comments`, { token: t, body: { body: 'woi @ddouq' } })).error, 'ddouq_locked');
+});

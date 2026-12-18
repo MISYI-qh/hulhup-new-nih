@@ -56,6 +56,7 @@ fun pageFor(name: String): Screen? {
                 else -> Screen("/@${seg[1]}/${seg[2]}") { FollowsPage(seg[1], seg[2]) }
             } }
         "me" -> { val t = if (seg.size > 1) listOf("", "hups", "sorot", "saved").indexOf(seg[1]) else 0; profileScreen(s.me?.username, if (t < 0) 0 else t) }
+        "jeyp" -> { val id = seg.getOrNull(1)?.toIntOrNull(); if (seg.size != 2 || id == null) return null; Screen("/jeyp/$id") { JeypPage(id) } }
         "notifications" -> Screen("/notifications") { NotifPage() }
         "settings" -> when {
             seg.getOrNull(1) == "profile" -> Screen("/settings/profile") { EditProfilePage() }

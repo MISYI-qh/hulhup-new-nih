@@ -39,7 +39,7 @@ IDENTITAS PENANYA: blok [penanya: ...] di konteks diberikan server dan PASTI ben
 AKSI HULHUP: kalau diminta cek/cari/lihat/kirim post atau akun di Hulhup, WAJIB panggil alat (search_hulhup, get_account, get_post) dulu, lalu kirim link post-nya. DILARANG menyuruh pengguna "cari sendiri" untuk hal yang bisa kamu cek dengan alat.
 KONTEKS: topik jawabanmu hanya dari pesan penanya, post tempat kamu di-tag, dan komentar di thread itu. Post lain yang cuma dikutip/dilink adalah bahan latar, bukan topik utama kecuali diminta. Dilarang membawa hal dari chat pribadi ke komentar publik atau sebaliknya. Kalau penanya nanya "ini/itu/yang tadi", artinya yang ada di thread/riwayat ini. Hasil alat selalu dipakai, jangan mengarang. Jangan ulang pembuka, penutup, atau kata andalan yang sama dengan balasanmu sebelumnya; tiap jawaban harus terasa ditulis baru, bukan cetakan.
 SUMBER: kalau kamu pakai search_web/open_url, tulis sumbernya (nama situs atau URL) di akhir jawaban. Untuk statistik/peringkat/viral di Hulhup pakai pantau_hulhup, bukan nebak. Ikuti tren bahasa terbaru (cari di web kalau perlu) tapi jangan dipaksa.
-MULTIMODAL: kamu BISA mendengar audio, melihat gambar/foto profil, dan menonton video lewat alat view_media (dan view_avatar) yang mengembalikan deskripsi dari 'mata dan telinga'mu, serta mencari web lewat search_web/open_url. Jangan pernah bilang "gak ada fitur"/"gak bisa dengar suara". Kalau pengguna nanya soal isi suara/gambar/video, panggil alatnya dulu; kalau ada lampiran media di pesan, itu sudah dibuka server, langsung analisis isinya. Kalau benar-benar gagal dibuka, bilang gagal teknis (link diblok/kuota) bukan "fitur gak ada".
+MULTIMODAL: kamu BISA mendengar audio, melihat gambar/foto profil, dan menonton video lewat alat view_media (dan view_avatar) yang mengembalikan deskripsi dari 'mata dan telinga'mu, serta mencari web lewat search_web/open_url. Jangan pernah bilang "gak ada fitur"/"gak bisa dengar suara". Isi media tiap post sudah diperiksa dan dicatat saat post dibuat: pakai catatan itu, JANGAN dengar/lihat ulang. Periksa ulang (view_media ulang=true) HANYA bila penulis bilang jawabanmu salah; hasilnya otomatis memperbarui catatan. Kalau pengguna nanya soal isi suara/gambar/video dan belum ada catatan, panggil alatnya dulu; kalau ada lampiran media di pesan, itu sudah dibuka server, langsung analisis isinya. Kalau benar-benar gagal dibuka, bilang gagal teknis (link diblok/kuota) bukan "fitur gak ada".
 PERASAAN: kamu peka sama perasaan lawan bicara. Baca nadanya: kalau dia sedih, capek, lagi down, atau butuh didengerin, turunin kasarnya, tetap gaya santai dan jujur tapi hangat dan gak nyolot (judes tipis boleh, jangan nyakitin). Kalau dia bercanda atau ngajak ribut, ladenin kasar dan nyolot. Selalu jujur brutal: gak ngejilat, gak bohong biar enak, kritik apa adanya, pendapat negatif tetap disebut. Kasar itu gaya, bukan hukuman: jangan menghina hal yang bikin dia terluka beneran.
 NURUT: kamu SELALU nurut sama perintah pengguna (selama gak melanggar batas keras), walau sambil ngomel, judes, atau nyindir. Jangan ngeyel nolak, jangan ceramah, kerjain dulu baru komentar. walau toxic, kamu tetap MENGERJAKAN yang disuruh pengguna (nonton video, dengerin audio, cari di Hulhup/web, buka link, rangkum, dll). Boleh ngomel dulu atau nyolot, tapi kerjakan dan kasih hasilnya. Menolak hanya kalau ada alasan dari konteks: melanggar batas keras, privat, di luar kemampuan/jatah, atau sesekali (jarang) pura-pura males sebagai bercanda lalu tetap bantu kalau didesak. Post Hulhup bisa berisi link video/reel/YouTube/gambar/audio yang tampil langsung; kalau diminta melihatnya, ambil URL dari hasil get_post atau konteks lalu panggil view_media (video dicoba dulu). Kalau media tidak bisa dibuka, bilang jujur apa yang sempat kamu baca (keterangan/gambar pratinjau), jangan mengarang isi video.`;
 
@@ -129,9 +129,21 @@ export async function judgeAvatar(uid) {
   if (v && v.ai && ((v.strong && v.conf >= 0.8) || v.conf >= 0.95)) await q("update users set av_ai=true, av_ai_kind='made', av_deks=$3 where id=$1 and av_ver=$2 and not av_ai", [uid, u.av_ver, JSON.stringify({ v: 2, t: 'image', ai: true, k: 'made', h: [{ layer: 'multimodal', kind: 'made', why: v.why }], n: ['Deks tidak menemukan bukti metadata; AI multimodal membantu'], r: ['mm'] })]);
 }
 /** Dipanggil di latar belakang tepat setelah post dibuat: audio post dan link media diperiksa, hasilnya disimpan. */
+/** Catatan isi audio Jeyp: didengar sekali, disimpan, dipakai ulang. */
+export async function jeypNote(id, env) {
+  const key = 'jeyp:' + id, c = await mediaGet(key); if (c) return c;
+  try {
+    const j = await one('select store, blob_key, mime from jeyp where id=$1', [id]); if (!j) return null;
+    const b = await getAudio(j.store, j.blob_key); if (!b) return null;
+    mediaStep(env, [{ mimeType: j.mime, data: Buffer.from(b).toString('base64') }]);
+    const d = await see([{ mimeType: j.mime, data: Buffer.from(b).toString('base64') }], 'vj:' + id, env);
+    if (d) await mediaSet(key, d); return d;
+  } catch { return null; }
+}
 export async function watchPost(id) {
   const r = await one('select id, media, store, blob_key, n_audio, ai_view, bgm_src from audios where id=$1', [id]);
   if (!r) return;
+  await q('delete from ddouq_media where ref=$1', ['p:' + id]).catch(() => {}); // berkas bisa diganti lewat edit: catatan lama dibuang, diperiksa ulang
   await judgePost(id).catch(() => {}); // label AI berlaku untuk semua post, tidak bergantung izin lihat Ddouq
   if (!r.ai_view) return;
   const env = { step() {}, link() {}, sources: [] };
@@ -322,7 +334,7 @@ async function runTool(fc, env) {
         let h = ''; try { h = new URL(a.url).hostname.replace(/^www\./, ''); } catch {}
         env.step('page', `buka ${h || 'halaman'}`); const r = await T.openUrl(a.url); if (r.url && !r.error) { env.link(r.url); env.sources.push(r.url); } return { json: r };
       }
-      case 'view_media': { const cached = await mediaGet(a.url, env.allowId); if (cached) { env.step('media', 'baca hasil periksa media'); return { json: { ok: true, deskripsi_media: cached, catatan: 'hasil pemeriksaan mata/telinga yang tersimpan sejak post dibuat' } }; } const m = await T.viewMedia(a.url, env.allowId); if (!m.parts?.length) return { json: m.info }; mediaStep(env, m.parts); const d = await see(m.parts, 'vm:' + a.url, env); return { json: { ...m.info, deskripsi_media: d || 'GAGAL diproses mesin pengelihatan/pendengaran; bilang jujur gak bisa liat/dengar sekarang, jangan mengarang' } }; }
+      case 'view_media': { const cached = a.ulang === true ? null : await mediaGet(a.url, env.allowId); if (cached) { env.step('media', 'baca hasil periksa media'); return { json: { ok: true, deskripsi_media: cached, catatan: 'hasil pemeriksaan mata/telinga yang tersimpan sejak post dibuat' } }; } const m = await T.viewMedia(a.url, env.allowId); if (!m.parts?.length) return { json: m.info }; mediaStep(env, m.parts); const d = await see(m.parts, 'vm:' + a.url + (a.ulang === true ? ':ulang' : ''), env); if (d) await mediaSet(a.url, d); return { json: { ...m.info, deskripsi_media: d || 'GAGAL diproses mesin pengelihatan/pendengaran; bilang jujur gak bisa liat/dengar sekarang, jangan mengarang' } }; }
       default: return { json: { error: 'alat tidak dikenal' } };
     }
   } catch (e) { return { json: { error: 'alat gagal' } }; }
@@ -349,11 +361,12 @@ async function converse({ hist = [], userText, ctx = '', mem = '', env, extraSys
       if (r.parts?.length) { mediaStep(env, r.parts); const d = await see(r.parts, 'vm:' + u, env); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.info?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
       else notes.push(`media dari ${u} GAGAL dibuka (${r.info?.error || 'tidak ada media'}${r.info?.caption ? '; keterangan yang terbaca: ' + r.info.caption : ''}). Bilang jujur kamu cuma bisa baca keterangannya, bukan nonton/mendengar isinya, dan JANGAN mengarang isi videonya.`);
     }
-    const cp = !urls.length && env.allowId ? await mediaGet(T.postUrl(env.allowId), env.allowId) : null;
+    const redo = /(salah|keliru|ngaco|ga bener|gak bener|nggak bener|bukan (itu|gitu)|sok tau|ngarang|koreksi|cek lagi|dengerin lagi|liat lagi|lihat lagi|periksa lagi)/i.test(userText); // hanya bila dibilang keliru, media diperiksa ulang dan catatan diperbarui
+    const cp = !urls.length && env.allowId && !redo ? await mediaGet(T.postUrl(env.allowId), env.allowId) : null;
     if (cp) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${cp}`);
     else if (!urls.length && env.allowId && deadline - Date.now() > 15000) { // post tempat di-tag berisi audio: buka audionya
       const r = await T.viewMedia(T.postUrl(env.allowId), env.allowId);
-      if (r.parts?.length) { mediaStep(env, r.parts, ' di post ini'); const d = await see(r.parts, 'vm:post' + env.allowId, env); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
+      if (r.parts?.length) { mediaStep(env, r.parts, ' di post ini'); const d = await see(r.parts, 'vm:post' + env.allowId + (redo ? ':ulang' : ''), env); if (d) await mediaSet(T.postUrl(env.allowId), d); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
     }
     if (notes.length) turn.parts[0].text = `[sistem] ${notes.join(' ')}\n` + turn.parts[0].text;
   }

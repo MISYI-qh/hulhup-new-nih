@@ -64,7 +64,8 @@ import kotlin.math.pow
                 if (a == null) { toast(s.t(if (s.fromOffline) "no_net_empty" else if (s.me != null && s.filter != "public") "nofilter" else "nobody")); return@launch }
                 if (s.fromOffline) toast(s.t("no_net"))
                 s.countView(a)
-                if (a.url.isNotEmpty() && !(a.bgm && s.bgmMuted)) launch { try { s.play(a, force = true) } catch (_: Exception) { toast(s.t("e_server"), true) } }
+                if (a.files.size > 1 || a.kind == "mixed") { if (a.hasBgmFile && !s.bgmMuted && s.me != null) launch { try { s.playBgm(a.id, bgmUrl(a)) } catch (_: Exception) { toast(s.t("e_server"), true) } } } // berkas campuran: tiap audio diputar dari pemutarnya, backsound otomatis
+                else if (a.url.isNotEmpty() && !(a.bgm && s.bgmMuted)) launch { try { s.play(a, force = true) } catch (_: Exception) { toast(s.t("e_server"), true) } }
                 sheet<Unit> { done -> PopupBody(a) { done(null) } }
                 if (s.playing == a.id) s.stop()
             } catch (e: Exception) { toast(s.err(e), true) } finally { busy = false }
@@ -252,7 +253,7 @@ import kotlin.math.pow
         if (qr != null) QuoteCard(qr.id)
         MediaStrip(postMedia(d, a.media)); GuestCover(a, d)
         Spacer(Modifier.height(if (a.pprof || d.isNotEmpty()) 14.dp else 4.dp))
-        if (s.me == null) Unit else if (a.kind != "audio") PostMediaFile(a) else if (a.url.isNotEmpty()) {
+        if (s.me == null) Unit else if (a.files.size > 1 || a.kind == "mixed") PostFiles(a, null) else if (a.kind != "audio") PostMediaFile(a) else if (a.url.isNotEmpty()) {
             val on = s.playing == a.id
             Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(8.dp, 8.dp, 6.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val bg by animateColorAsState(if (on) Brand else btnBg(), tween(250), label = "pb")

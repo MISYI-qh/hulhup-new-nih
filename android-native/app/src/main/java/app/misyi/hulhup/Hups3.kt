@@ -170,7 +170,7 @@ import org.json.JSONObject
                             MediaStrip(postMedia(text, p.media))
                             LockedParts(p); GuestCover(p, text)
                             PollView(p)
-                            if (p.files.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { if (p.bgm) BgmBar(p, owner) else AudioBars(p, owner) }
+                            if (p.files.isNotEmpty()) Box(Modifier.padding(top = 6.dp)) { PostFiles(p, owner) }
                             if (p.pinned || p.expiresAt > 0 || p.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (p.pinned) PinTag(); UnlockChip(p); ExpiryChip(p) }
                             Spacer(Modifier.height(10.dp))
                             PostActions(p) { try { focus.requestFocus() } catch (_: Exception) {} }
@@ -275,44 +275,56 @@ import org.json.JSONObject
 }
 
 // ---------- tulis post ----------
+/** Satu audio di penulis post: klip hasil rekam/pilih, dan apakah dipakai sebagai backsound. */
+class AudioDraft(val clip: AudioClip, bgm: Boolean = false) { var bgm by mutableStateOf(bgm) }
+private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, bytes) else packMeta(orig ?: ByteArray(0), bytes)
+
 @Composable fun ComposePage(quote0: String? = null, editId: Int? = null) {
     val s = Store; val sc = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
-    var clip by remember { mutableStateOf<AudioClip?>(null) }
-    var playing by remember { mutableStateOf(false) }
+    val clips = remember { mutableStateListOf<AudioDraft>() }
+    var playingClip by remember { mutableStateOf<AudioClip?>(null) }
     var pprof by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
-    var bgm by remember { mutableStateOf(false) }
     var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<JeypItem?>(Store.pendingJeyp.also { Store.pendingJeyp = null }) }; var jtitle by remember { mutableStateOf("") }
     var rand by remember { mutableStateOf("public") }
     var picked by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
     val media = remember { mutableStateListOf<String>() }
     var quote by remember { mutableStateOf(quote0) }
-    var mclip by remember { mutableStateOf<MediaClip?>(null) }; var slot by remember { mutableStateOf<JSONObject?>(null) }; var prep by remember { mutableStateOf(false) }
+    val photos = remember { mutableStateListOf<MediaClip>() }; var slot by remember { mutableStateOf<JSONObject?>(null) }; var prep by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (Store.me != null) { try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {}} }
     var inR by remember { mutableStateOf(false) }; var inH by remember { mutableStateOf(false) }; var aiV by remember { mutableStateOf(true) }; var aiC by remember { mutableStateOf(true) }
     var trimReq by remember { mutableStateOf<Pair<android.net.Uri, Long>?>(null) }; var trimStart by remember { mutableStateOf(0f) }
     var mediaOpen by remember { mutableStateOf(false) }; var linkOpen by remember { mutableStateOf(false) }; var more by remember { mutableStateOf(false) }
     var poll by remember { mutableStateOf<PollDraft?>(null) }; val exp = remember { ExpDraft() }; val sch = remember { ExpDraft() }; val lockOff = remember { mutableStateListOf<String>() }; var schOpen by remember { mutableStateOf(false) }; var expOpen by remember { mutableStateOf(false) }
+    // Batas satu post: 1 backsound, 5 audio biasa, dan foto sebanyak sisa jatah minggu ini.
+    val audioN = clips.count { !it.bgm }; val hasBgm = jeypSrc != null || clips.any { it.bgm }
+    val photoLeft = slot?.optJSONObject("photo")?.optInt("left", 3) ?: 3
+    val jeypOk = editId == null && photos.isEmpty() && jeypSrc == null && clips.size == 1 && !clips[0].bgm // masuk Jeyp hanya untuk tepat 1 audio biasa
+    val jeypOn = jeypOk && toJeyp && audSplit(rand) == listOf("public")
     DisposableEffect(Unit) { onDispose { Store.stop() } }
     var old by remember { mutableStateOf<A?>(null) }; var fileRemoved by remember { mutableStateOf(false) }
     LaunchedEffect(editId) {
         if (editId == null) return@LaunchedEffect
         try {
             val j = Api.req("GET", "/posts/$editId"); val p = A(j.getJSONObject("post")); old = p
-            text = j.optString("text").ifEmpty { p.text ?: p.desc }; media.clear(); media.addAll(p.media); rand = p.rand; inR = p.inRand; inH = p.inHups; pprof = p.pprof; bgm = p.bgm
+            text = j.optString("text").ifEmpty { p.text ?: p.desc }; media.clear(); media.addAll(p.media); rand = p.rand; inR = p.inRand; inH = p.inHups; pprof = p.pprof
             if (p.expiresAt > 0) { exp.custom = true; exp.at = p.expiresAt }
             if (p.unlockAt > System.currentTimeMillis()) { sch.custom = true; sch.at = p.unlockAt; lockOff.clear(); lockOff.addAll(listOf("text", "audio", "media", "poll").filter { it !in p.lock }) }
             if (p.to.isNotEmpty()) picked = p.to.associateWith { JSONObject().put("username", it).put("name", it) }
         } catch (e: Exception) { toast(s.err(e), true) }
     }
 
-    suspend fun add() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c; playing = false; mediaOpen = false }
-    suspend fun play() {
-        val c = clip ?: return
-        if (playing) { Store.stop(); playing = false; return }
-        playing = true
-        try { Store.playBytes(-777, c.bytes, loop = false) { playing = false } } catch (_: Exception) { playing = false }
+    /** Menambah audio baru, atau (at >= 0) mengganti isi audio ke-at dengan rekaman/berkas baru. */
+    suspend fun add(at: Int = -1) {
+        val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return
+        Store.stop(); playingClip = null; mediaOpen = false
+        if (at >= 0 && at < clips.size) clips[at] = AudioDraft(c, clips[at].bgm) else clips.add(AudioDraft(c))
+    }
+    suspend fun play(c: AudioClip) {
+        if (playingClip === c) { Store.stop(); playingClip = null; return }
+        playingClip = c
+        try { Store.playBytes(-777, c.bytes, loop = false) { if (playingClip === c) playingClip = null } } catch (_: Exception) { playingClip = null }
     }
     suspend fun pickAcc() {
         val r = sheet<Map<String, JSONObject>> { done -> AccountPickSheet(picked) { done(it) } } ?: return
@@ -320,42 +332,49 @@ import org.json.JSONObject
         if (r.isEmpty()) { val l = audSplit(rand).toMutableList().also { it.remove("accounts") }; rand = if (l.isEmpty()) "public" else l.joinToString(",") }
     }
     suspend fun send() {
-        val t = withQuote(text.trim(), quote); val c = clip; val mc = mclip
-        val pd = poll
-        if (c == null && mc == null && jeypSrc == null && t.isEmpty() && media.isEmpty() && pd == null) { toast(s.t("e_empty"), true); return }
+        val t = withQuote(text.trim(), quote)
+        val pd = poll; val hasAudio = clips.isNotEmpty() || jeypSrc != null
+        if (!hasAudio && photos.isEmpty() && t.isEmpty() && media.isEmpty() && pd == null) { toast(s.t("e_empty"), true); return }
         if (pd != null && pd.bad()) { toast(s.t("poll_need"), true); return }
         if (pd != null && pd.ends.custom && pd.ends.ms() <= 0) { toast(s.t("exp_bad"), true); return }
         if (exp.custom && exp.ms() <= 0) { toast(s.t("exp_bad"), true); expOpen = true; return }
         if (sch.custom && sch.ms() < 60000) { toast(s.t("sched_bad"), true); schOpen = true; return }
-        val lockParts = buildList { if (t.isNotEmpty()) add("text"); if (c != null) add("audio"); if (mc != null || media.isNotEmpty()) add("media"); if (pd != null) add("poll") }
+        val lockParts = buildList { if (t.isNotEmpty()) add("text"); if (hasAudio) add("audio"); if (photos.isNotEmpty() || media.isNotEmpty()) add("media"); if (pd != null) add("poll") }
         val lockSel = lockParts.filter { it !in lockOff }
         if (sch.custom && lockSel.isEmpty()) { toast(s.t("e_need_lock_part"), true); schOpen = true; return }
         if (sch.custom && exp.custom && exp.at <= sch.at + 60000) { toast(s.t("e_expiry_before_unlock"), true); expOpen = true; return }
-        val jOnly = toJeyp && c != null && mc == null && editId == null && jeypSrc == null && audSplit(rand) == listOf("public") && !inR && !inH
-        if (toJeyp && c != null && jeypSrc == null && jtitle.isBlank()) { toast(s.t("jeyp_need_title"), true); return }
+        val jOnly = jeypOn && !inR && !inH
+        if (jeypOn && jtitle.isBlank()) { toast(s.t("jeyp_need_title"), true); return }
         if (!inR && !inH && !jOnly) { toast(s.t("e_need_where"), true); return }
         if (jOnly) {
             busy = true
-            try { Api.multi("/jeyp", c!!.paket(), mapOf("secs" to "${c.secs}", "title" to jtitle.trim())); Nav.back(); toast(s.t("jeyp_posted")) } catch (e: Exception) { toast(s.err(e), true); busy = false }
+            val c = clips[0].clip
+            try { Api.multi("/jeyp", c.paket(), mapOf("secs" to "${c.secs}", "title" to jtitle.trim())); Nav.back(); toast(s.t("jeyp_posted")) } catch (e: Exception) { toast(s.err(e), true); busy = false }
             return
         }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
+        if (photos.size > photoLeft) { toast(s.t("e_photo_limit"), true); return }
+        // Rencana berkas: backsound paling depan, lalu audio biasa, lalu foto; diunggah satu per satu persis berurutan.
+        val bgmClip = clips.firstOrNull { it.bgm }?.clip; val audios = clips.filter { !it.bgm }.map { it.clip }
+        val kinds = listOfNotNull(if (hasBgm) "bgm" else null) + List(audios.size) { "audio" } + List(photos.size) { "image" }
+        suspend fun upload(pid: Int) {
+            bgmClip?.let { Api.multi("/posts/$pid/audio", it.paket(), mapOf("secs" to "${it.secs}")) } // backsound dari Jeyp sudah diisi server
+            audios.forEach { Api.multi("/posts/$pid/audio", it.paket(), mapOf("secs" to "${it.secs}")) }
+            photos.forEach { Api.multi("/posts/$pid/audio", it.paket(), mapOf("secs" to "${it.secs}")) }
+        }
+        fun blurOf(b: JSONObject) { photos.firstOrNull()?.bmp?.let { bm -> MediaPrep.blur(bm).takeIf { it.isNotEmpty() }?.let { b.put("blur", it) } } }
         if (editId != null) {
             busy = true
             try {
-                val rep = c != null || mc != null
+                val rep = clips.isNotEmpty() || photos.isNotEmpty()
                 val b = JSONObject().put("text", t).put("media", JSONArray(media.toList())).put("pprof", pprof).put("rand", JSONArray(audSplit(rand))).put("in_rand", inR).put("in_hups", inH).put("to", JSONArray(picked.keys.toList()))
                 b.put("file", if (rep) "replace" else if (fileRemoved) "remove" else "keep")
-                if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) else mc.bmp?.let { bm -> MediaPrep.blur(bm).takeIf { it.isNotEmpty() }?.let { b.put("blur", it) } } }
-                if (c != null) b.put("bgm", bgm)
+                if (rep) { b.put("files", JSONArray(kinds)); blurOf(b) }
                 if (pd != null) b.put("poll", pd.json())
                 b.put("expires_at", if (exp.custom && exp.at > 0) exp.at else JSONObject.NULL)
                 if (sch.custom && sch.at > 0) { b.put("unlock_at", sch.at); b.put("lock", JSONArray(lockSel)) } else b.put("unlock_at", JSONObject.NULL)
                 val j = Api.req("PATCH", "/audios/$editId", b)
-                if (j.optBoolean("upload")) {
-                    if (c != null) Api.multi("/posts/$editId/audio", c.paket(), mapOf("secs" to "${c.secs}"))
-                    if (mc != null) Api.multi("/posts/$editId/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
-                }
+                if (j.optBoolean("upload")) upload(editId)
                 Store.poke(); Nav.back(); toast(s.t("edit_saved"))
             } catch (e: Exception) { toast(s.err(e), true); busy = false }
             return
@@ -363,31 +382,31 @@ import org.json.JSONObject
         busy = true
         var id: Int? = null
         try {
-            val b = JSONObject().put("text", t).put("audios", if (c == null && mc == null && jeypSrc == null) 0 else 1)
+            val b = JSONObject().put("text", t).put("files", JSONArray(kinds))
             b.put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
             val js = jeypSrc
-            if (js != null) { b.put("bgm", true).put("bgm_src", js.id) } else if (c != null) { b.put("bgm", bgm); if (toJeyp && audSplit(rand) == listOf("public")) b.put("in_jeyp", true).put("jeyp_title", jtitle.trim()) }
-            if (mc != null) { b.put("media_kind", mc.kind); if (mc.kind == "video") b.put("media_secs", mc.secs) else mc.bmp?.let { bm -> MediaPrep.blur(bm).takeIf { it.isNotEmpty() }?.let { b.put("blur", it) } } }
+            if (js != null) b.put("bgm_src", js.id) else if (jeypOn) b.put("in_jeyp", true).put("jeyp_title", jtitle.trim())
+            if (photos.isNotEmpty()) blurOf(b)
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
             if (exp.custom && exp.ms() > 0) { if (exp.at > 0) b.put("expires_at", exp.at) else b.put("expires_in", exp.ms()) }
             if (sch.custom && sch.at > 0) { b.put("unlock_at", sch.at); b.put("lock", JSONArray(lockSel)) }
-            val j = Api.req("POST", "/posts", b); id = j.optInt("id")
-            if (c != null) Api.multi("/posts/$id/audio", c.paket(), mapOf("secs" to "${c.secs}"))
-            if (mc != null) Api.multi("/posts/$id/audio", if (mc.kind == "image") packAvatar(mc.orig ?: mc.bytes, mc.bytes) else packMeta(mc.orig ?: ByteArray(0), mc.bytes), mapOf("secs" to "${mc.secs}"))
+            val j = Api.req("POST", "/posts", b); val pid = j.optInt("id"); id = pid
+            upload(pid)
             Nav.back(); toast(s.t(if (sch.custom) "sched_ok" else "posted"))
         } catch (e: Exception) {
             if (id != null) { try { Api.req("DELETE", "/audios/$id") } catch (_: Exception) {} }
             toast(s.err(e), true); busy = false
-            if (e is ApiErr && e.code == "media_slot_taken") { mclip = null; try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {} }
+            if (e is ApiErr && e.code == "photo_limit") { try { slot = Api.req("GET", "/media-slot") } catch (_: Exception) {} }
         }
     }
     suspend fun runMedia(kind: String, u: android.net.Uri, startMs: Long) {
+        if (photos.size >= photoLeft) { mediaOpen = false; toast(s.t("e_photo_limit"), true); return }
         prep = true
         try {
             val cm0 = if (kind == "image") MediaPrep.image(Store.app, u) else MediaPrep.video(Store.app, u, 20, startMs)
             val cm = if (cm0 != null && kind == "video") MediaClip(cm0.kind, cm0.bytes, cm0.ext, cm0.secs, cm0.bmp, mp4Meta(Store.app, u), cm0.src) else cm0
-            if (cm == null) { mediaOpen = false; toast(s.t("media_fail"), true) } else { Store.stop(); clip = null; playing = false; bgm = false; mclip = cm; mediaOpen = false; if (kind == "video" && cm.src > 20 && startMs == 0L && trimReq == null) toast(s.t("video_cut").replace("{n}", cm.src.toString()), true) }
+            if (cm == null) { mediaOpen = false; toast(s.t("media_fail"), true) } else { Store.stop(); playingClip = null; photos.add(cm); mediaOpen = false; if (kind == "video" && cm.src > 20 && startMs == 0L && trimReq == null) toast(s.t("video_cut").replace("{n}", cm.src.toString()), true) }
         } catch (e: ApiErr) { mediaOpen = false; toast(if (e.code == "media_big") s.t("media_big") else if (e.code == "video_big_input") s.t("e_video_big_input") else s.err(e), true) }
         prep = false
     }
@@ -404,6 +423,7 @@ import org.json.JSONObject
         }
     }
     val hasAcc = audSplit(rand).contains("accounts")
+    @Composable fun CountChip(label: String) = Box(Modifier.background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp)) { HText(label, 12f, FontWeight.Bold, sub()) }
     @Composable fun ToolBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, enabled: Boolean = true, click: () -> Unit) =
         Tap(scale = .9f, onTap = if (enabled && !busy) click else null) {
             Box(Modifier.size(38.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(19.dp), tint = if (on) bgOf() else ink()) }
@@ -418,35 +438,38 @@ import org.json.JSONObject
             quote?.let { q -> QuoteSlot(q) { quote = null } }
             MentionBar(text) { text = it }
             val o0 = old
-            if (editId != null && o0 != null && (o0.files.isNotEmpty() || o0.kind == "image" || o0.kind == "video") && !fileRemoved && clip == null && mclip == null)
+            if (editId != null && o0 != null && (o0.files.isNotEmpty() || o0.kind == "image" || o0.kind == "video") && !fileRemoved && clips.isEmpty() && photos.isEmpty())
                 Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.AttachFile, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("edit_keep"), 14f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                     Tap(onTap = { fileRemoved = true }) { Icon(Icons.Rounded.Close, null, Modifier.size(22.dp), tint = sub()) }
                 }
-            if (clip != null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(6.dp)) {
-                Column {
-                    AudioSlot(clip, playing, { sc.launch { play() } }, if (busy) null else ({ sc.launch { add() } })) { Store.stop(); clip = null; playing = false; bgm = false }
-                    Row(Modifier.padding(10.dp, 8.dp, 6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { HText(s.t("bgm_label"), 15f, FontWeight.SemiBold) }
-                        Toggle(bgm) { bgm = it }
-                    }
-                    if (audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 4.dp, 6.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { HText(s.t("jeyp_toggle"), 15f, FontWeight.SemiBold); HText(s.t("jeyp_toggle_d"), 12f, color = sub()) }
-                        Toggle(toJeyp) { toJeyp = it }
-                    }
-                    if (toJeyp && audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 2.dp, 10.dp, 8.dp).fillMaxWidth().background(bgOf(), RoundedCornerShape(16.dp)).padding(12.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            if (jtitle.isEmpty()) HText(s.t("jeyp_title_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
-                            BasicTextField(jtitle, { if (it.length <= 50 && !it.contains('\n')) jtitle = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
+            clips.forEachIndexed { i, ac ->
+                val can = if (ac.bgm) audioN < 5 else !hasBgm // satu backsound; kembali ke audio biasa hanya bila masih ada tempat
+                Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(6.dp)) {
+                    Column {
+                        AudioSlot(ac.clip, playingClip === ac.clip, { sc.launch { play(ac.clip) } }, if (busy) null else ({ sc.launch { add(i) } })) { if (playingClip === ac.clip) { Store.stop(); playingClip = null }; clips.remove(ac) }
+                        Row(Modifier.padding(10.dp, 8.dp, 6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { HText(s.t("bgm_label"), 15f, FontWeight.SemiBold) }
+                            Box(Modifier.alpha2(if (can) 1f else .4f)) { Toggle(ac.bgm) { if (can) ac.bgm = it } }
                         }
-                        HText("${jtitle.length}/50", 11.5f, color = sub())
+                        if (jeypOk && audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 4.dp, 6.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { HText(s.t("jeyp_toggle"), 15f, FontWeight.SemiBold); HText(s.t("jeyp_toggle_d"), 12f, color = sub()) }
+                            Toggle(toJeyp) { toJeyp = it }
+                        }
+                        if (jeypOn) Row(Modifier.padding(10.dp, 2.dp, 10.dp, 8.dp).fillMaxWidth().background(bgOf(), RoundedCornerShape(16.dp)).padding(12.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                if (jtitle.isEmpty()) HText(s.t("jeyp_title_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
+                                BasicTextField(jtitle, { if (it.length <= 50 && !it.contains('\n')) jtitle = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
+                            }
+                            HText("${jtitle.length}/50", 11.5f, color = sub())
+                        }
                     }
                 }
             }
             jeypSrc?.let { js -> Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 HIcon(HK.jeyp, size = 20.dp, color = ink()); Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) { HText(js.title, 14.5f, FontWeight.ExtraBold, maxLines = 1); HText("${s.t("jeyp_by")} @${js.owner} · #${js.id}", 12.5f, color = sub()) }
-                Tap(onTap = { jeypSrc = null; bgm = false }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+                Tap(onTap = { jeypSrc = null }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
             } }
             trimReq?.let { (tu, td) ->
                 val maxStart = ((td - 20_000L).coerceAtLeast(0L)) / 1000f
@@ -464,23 +487,29 @@ import org.json.JSONObject
                     }
                 }
             }
-            if (mclip != null) Box(Modifier.padding(top = 12.dp)) { MediaPickRow(mclip, prep, slot, { }) { mclip = null } }
-            if (mediaOpen && mclip == null && clip == null) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(null, prep, slot, { k -> sc.launch { pickMedia(k) } }) { } }
+            photos.forEachIndexed { i, mc -> Box(Modifier.padding(top = 12.dp)) { PhotoItem(mc) { photos.removeAt(i) } } }
+            if (mediaOpen) Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(12.dp)) { MediaPickRow(prep, slot, photos.size) { k -> sc.launch { pickMedia(k) } } }
+            if (clips.isNotEmpty() || photos.isNotEmpty() || hasBgm) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (clips.isNotEmpty()) CountChip(s.t("att_audio_n").replace("{n}", "$audioN").replace("{m}", "5"))
+                if (hasBgm) CountChip(s.t("att_bgm_n").replace("{n}", "1"))
+                if (photos.isNotEmpty()) CountChip(s.t("att_photo_n").replace("{n}", "${photos.size}").replace("{m}", "$photoLeft"))
+            }
             poll?.let { PollEditor(it) { poll = null } }
-            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true, max = if (exp.custom && exp.at > 0) exp.at - 60000 else Long.MAX_VALUE) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clip != null) add("audio"); if (mclip != null || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
+            if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true, max = if (exp.custom && exp.at > 0) exp.at - 60000 else Long.MAX_VALUE) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clips.isNotEmpty() || jeypSrc != null) add("audio"); if (photos.isNotEmpty() || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
             else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenFull(sch.at)), 12f, FontWeight.Bold, sub()) } }
             if (expOpen) ExpiryEditor(exp, { expOpen = false }, min = if (sch.custom && sch.at > 0) sch.at + 60000 else 0L)
             else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)
             Row(Modifier.padding(top = 8.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ToolBtn(Icons.Rounded.Mic, clip != null, mclip == null) { sc.launch { add() } }
-                ToolBtn(Icons.Rounded.Image, mediaOpen || mclip != null, clip == null) { mediaOpen = !mediaOpen }
+                ToolBtn(Icons.Rounded.Mic, clips.isNotEmpty(), audioN < 5) { sc.launch { add() } }
+                ToolBtn(Icons.Rounded.Image, mediaOpen || photos.isNotEmpty()) { mediaOpen = !mediaOpen }
                 ToolBtn(Icons.Rounded.Poll, poll != null) { poll = if (poll == null) PollDraft() else null }
                 ToolBtn(Icons.Rounded.Event, schOpen || (sch.custom && sch.ms() > 0)) { schOpen = !schOpen }
                 ToolBtn(Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0)) { expOpen = !expOpen }
                 ToolBtn(Icons.Rounded.Link, linkOpen || media.isNotEmpty()) { linkOpen = !linkOpen }
-                Tap(scale = .9f, onTap = if (clip == null && mclip == null && !busy) ({ sc.launch { val a = pickJeyp(); if (a != null) { jeypSrc = a; bgm = true } } }) else null) {
-                    Box(Modifier.size(38.dp).alpha(if (clip == null && mclip == null) 1f else .35f).background(if (jeypSrc != null) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { HIcon(HK.jeyp, size = 20.dp, color = if (jeypSrc != null) bgOf() else ink()) }
+                val jeypBtn = editId == null && clips.none { it.bgm }
+                Tap(scale = .9f, onTap = if (jeypBtn && !busy) ({ sc.launch { val a = pickJeyp(); if (a != null) jeypSrc = a } }) else null) {
+                    Box(Modifier.size(38.dp).alpha(if (jeypBtn) 1f else .35f).background(if (jeypSrc != null) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { HIcon(HK.jeyp, size = 20.dp, color = if (jeypSrc != null) bgOf() else ink()) }
                 }
             }
             Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(ink().copy(alpha = .07f)))

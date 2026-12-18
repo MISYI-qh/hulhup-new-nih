@@ -99,12 +99,21 @@ suspend fun likeJeyp(a: JeypItem) {
     catch (e: Exception) { a.liked = l0; a.likes = n0; toast(s.err(e), true) }
 }
 
+/** Isi komentar Jeyp: baris "sedang bekerja" menurut ph selagi ddouq bekerja, jawaban ddouq mengetik bertahap. */
+@Composable private fun JeypCommentText(c: org.json.JSONObject) {
+    val ph = c.optString("ph"); val shown = c.optString("body")
+    val wasRun = remember { mutableStateOf(false) }; if (ph.startsWith("run:")) wasRun.value = true
+    val typed = if (c.optString("owner") == "ddouq") rememberTyped(shown, wasRun.value) else shown
+    if (ph.startsWith("run:") && shown.isEmpty()) Box(Modifier.padding(top = 3.dp)) { DdouqRunFromPh(ph) } else HText(typed, 14.5f, lh = 20f)
+}
+
 /** Sheet komentar sebuah Jeyp: tamu boleh membaca, menulis perlu login. */
 @Composable fun JeypComments(a: JeypItem) {
     val s = Store; val sc = rememberCoroutineScope()
     val list = remember { mutableStateListOf<org.json.JSONObject>() }
     var next by remember { mutableIntStateOf(0) }; var loading by remember { mutableStateOf(true) }; var more by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    val fastUntil = remember { longArrayOf(0L) } // setelah menyebut @ddouq: cek balasan lebih sering
     suspend fun load(off: Int) {
         try {
             val j = Api.req("GET", "/jeyp/${a.id}/comments?off=$off")
@@ -114,12 +123,26 @@ suspend fun likeJeyp(a: JeypItem) {
         loading = false; more = false
     }
     LaunchedEffect(Unit) { load(0) }
+    // Selagi ddouq bekerja (ada komentar ber-ph) atau 25 dtk setelah menyebutnya: segarkan halaman pertama tiap 700 ms; selain itu tidak memeriksa.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(700)
+            if (loading || busy || !(fastUntil[0] > System.currentTimeMillis() || list.any { it.optString("ph").isNotEmpty() })) continue
+            try {
+                val got = (Api.req("GET", "/jeyp/${a.id}/comments?off=0").optJSONArray("items") ?: org.json.JSONArray()).objects()
+                got.forEach { g -> val i = list.indexOfFirst { it.optInt("id") == g.optInt("id") }; if (i >= 0) list[i] = g }
+                got.filter { g -> list.none { it.optInt("id") == g.optInt("id") } }.asReversed().forEach { list.add(0, it) }
+                list.removeAll { c -> c.optString("ph").isNotEmpty() && got.none { it.optInt("id") == c.optInt("id") } } // balasan yang gagal dihapus server
+            } catch (_: Exception) {}
+        }
+    }
     suspend fun send() {
         if (s.me == null) { go("/login"); return }
         val b = text.trim(); if (b.isEmpty() || busy) return
         busy = true
         try {
             val j = Api.req("POST", "/jeyp/${a.id}/comments", org.json.JSONObject().put("body", b))
+            if (b.contains("@ddouq", true)) fastUntil[0] = System.currentTimeMillis() + 25000
             text = ""; if (j.has("comments")) a.comments = j.optInt("comments"); load(0)
         } catch (e: Exception) { toast(s.err(e), true) }
         busy = false
@@ -137,7 +160,7 @@ suspend fun likeJeyp(a: JeypItem) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         HText("${c.optString("name").ifEmpty { c.optString("owner") }} · @${c.optString("owner")}", 12.5f, FontWeight.Bold, color = sub(), maxLines = 1)
-                        HText(c.optString("body"), 14.5f, lh = 20f)
+                        JeypCommentText(c)
                     }
                     if (c.optBoolean("can_del")) Tap(onTap = { sc.launch { del(c) } }) { Icon(Icons.Rounded.Close, null, Modifier.padding(6.dp).size(18.dp), tint = sub()) }
                 }
@@ -158,6 +181,30 @@ suspend fun likeJeyp(a: JeypItem) {
 suspend fun loadJeyp(by: String?, q: String, off: Int, kind: String = "all", lim: Int = 20): Pair<List<JeypItem>, Int> {
     val j = Api.req("GET", "/jeyp?off=$off&kind=$kind&lim=$lim" + (if (!by.isNullOrBlank()) "&by=" + java.net.URLEncoder.encode(by, "UTF-8") else "") + (if (q.isNotBlank()) "&q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8") else ""))
     return Pair((j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { JeypItem(it) }, j.optInt("next", 0))
+}
+
+/** Bagikan sebuah Jeyp: judul, pemilik, dan tautan ke halaman Jeyp-nya. */
+suspend fun shareJeyp(a: JeypItem) { Plat.share("${a.title}\n${Store.t("jeyp_by")} @${a.owner}\nhttps://hulhup.my.id/jeyp/${a.id}") }
+
+/** Satu Jeyp menurut id (tautan bagikan); null bila tidak ada. */
+suspend fun loadJeypOne(id: Int): JeypItem? = (Api.req("GET", "/jeyp?id=$id").optJSONArray("items") ?: org.json.JSONArray()).objects().firstOrNull()?.let { JeypItem(it) }
+
+/** Halaman satu Jeyp (/jeyp/<id>): kartu lengkap dan tombol ke semua Jeyp. Tamu boleh melihat. */
+@Composable fun JeypPage(id: Int) {
+    val s = Store
+    var item by remember { mutableStateOf<JeypItem?>(null) }; var gone by remember { mutableStateOf(false) }
+    LaunchedEffect(id) { try { item = loadJeypOne(id); gone = item == null } catch (_: Exception) { gone = true } }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(back = true, title = s.t("jeyp"))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp, 6.dp, 20.dp, 24.dp)) {
+            val a = item
+            if (a != null) {
+                JeypRow(a, null)
+                Box(Modifier.padding(top = 14.dp)) { PBtn(s.t("jeyp_open_all"), { Nav.go(Screen("/") { HomePage(2) }) }, ghost = true) }
+            } else if (gone) Empty(Icons.Rounded.Search, s.t("not_found"))
+            else Box(Modifier.fillMaxWidth()) { Loader("postpage") }
+        }
+    }
 }
 
 /** Buka halaman buat dengan audio Jeyp ini sebagai backsound. */
@@ -231,6 +278,7 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
         Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             ActBtn(HK.sorot, a.liked, a.likes) { sc.launch { likeJeyp(a) } }
             ActBtn(HK.comment, false, a.comments) { sc.launch { sheet<Boolean>(full = true) { _ -> JeypComments(a) } } }
+            ActBtn(HK.share) { sc.launch { shareJeyp(a) } }
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tap(onTap = { if (onPick != null) onPick(a) else if (s.me == null) go("/login") else useJeyp(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }

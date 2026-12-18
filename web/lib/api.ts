@@ -3,7 +3,7 @@ export const ORIGIN = 'https://hulhup.my.id';
 
 export type Post = {
   id: number; desc: string; secs: number; url: string; created: number; likes: number; plays: number; views: number; comments: number;
-  owner: string; owner_name: string; owner_avatar: string | null; owner_verified?: boolean; files: { url: string; secs: number }[];
+  owner: string; owner_name: string; owner_avatar: string | null; owner_verified?: boolean; files: { url: string; secs: number; kind?: string; bgm?: boolean }[];
   bgm: boolean; text: string | null; long: boolean; ai?: boolean;
   liked?: boolean; saved?: boolean; vis?: string; rand?: string; pprof?: boolean; popup?: boolean; in_rand?: boolean; in_hups?: boolean;
   ai_kind?: string; owner_avatar_ai?: boolean; owner_avatar_ai_kind?: string; bgm_idx?: number; bgm_gone?: boolean; to?: { username: string }[];

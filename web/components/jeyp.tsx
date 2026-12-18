@@ -1,15 +1,27 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { Screen } from './shell';
 import { Api, ApiErr, JeypOff, ls, store, useStore } from '@/lib/store';
 import { API } from '@/lib/api';
 import { HIcon, Icon } from './Icon';
 import { ActBtn, FileBar } from './post';
-import { Avatar, Verified } from './rich';
+import { Avatar, PhRun, Typed, Verified } from './rich';
+import { ORIGIN_URL } from '@/lib/links';
 import { IconBtn, confirmDlg, sheet, toast } from './ui';
 
 const fmtDate = (ms: number) => { try { return new Date(ms).toLocaleString(store.lang === 'en' ? 'en' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 
+export const jeypLink = (id: number) => `${ORIGIN_URL}/jeyp/${id}`;
+/** Bagikan: judul + pemilik + tautan; bila perangkat tak bisa berbagi, tautan disalin. */
+export async function shareJeyp(a: JeypItem) {
+  const url = jeypLink(a.id);
+  try { if (navigator.share) { await navigator.share({ text: `${a.title}\n${store.t('jeyp_by')} @${a.owner}\n\n${url}`, title: 'Hulhup' }); return; } throw 0; } catch (e) {
+    if ((e as any)?.name === 'AbortError') return;
+    try { await navigator.clipboard.writeText(url); } catch {} toast(store.t('link_copied'));
+  }
+}
 export type JeypItem = { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean; liked?: boolean; likes?: number; comments?: number; uses?: number; plays?: number };
 const toItem = (e: any): JeypItem => ({ id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true, saved: e.saved === true, liked: e.liked === true, likes: Number(e.likes ?? 0), comments: Number(e.comments ?? 0), uses: Number(e.uses ?? 0), plays: Number(e.plays ?? 0) });
 
@@ -34,24 +46,38 @@ export function countJeypPlay(id: number) {
   const q = ls.json<Record<string, number>>('jeyp_plays', {}); q[id] = (q[id] || 0) + 1; ls.set('jeyp_plays', JSON.stringify(q)); flushPlays();
 }
 
+function CmtRow({ c, onDel }: { c: { id: number; body: string; created: number; owner: string; name: string; av_ver: number; verified: boolean; can_del: boolean; ph?: string }; onDel: () => void }) {
+  const s = useStore(); const wasRun = useRef(false); if (c.ph) wasRun.current = true;
+  return <div style={{ display: 'flex', gap: 10, padding: '8px 0' }}>
+    <Avatar url={c.av_ver ? `/users/${c.owner}/avatar?v=${c.av_ver}` : null} name={c.name || c.owner} size={34} />
+    <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', fontWeight: 800, fontSize: 13.5 }}>{c.owner}{c.verified ? <Verified u={c.owner} /> : null}<span style={{ color: 'var(--sub)', fontWeight: 500, fontSize: 12, marginLeft: 8 }}>{s.when(c.created)}</span></div>
+      {c.ph && !c.body ? <PhRun label={c.ph} /> : null}
+      {c.body ? <div style={{ fontSize: 14.5, lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>{c.owner === 'ddouq' ? <Typed text={c.body} from0={wasRun.current} hideQuote /> : c.body}</div> : null}</div>
+    {c.can_del ? <IconBtn n="delete_outline_rounded" color="var(--sub)" onClick={onDel} /> : null}
+  </div>;
+}
 /** Sheet komentar Jeyp. */
 function JeypComments({ a, onCount }: { a: JeypItem; onCount: (n: number) => void }) {
   const s = useStore(); const r = useRouter();
-  type C = { id: number; body: string; created: number; owner: string; name: string; av_ver: number; verified: boolean; mine: boolean; can_del: boolean };
+  type C = { id: number; body: string; created: number; owner: string; name: string; av_ver: number; verified: boolean; mine: boolean; can_del: boolean; ph?: string };
   const [items, setItems] = useState<C[]>([]); const [next, setNext] = useState(0); const [loading, setLoading] = useState(true); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
   const load = async (off: number) => { try { const j = await Api.req('GET', `/jeyp/${a.id}/comments?off=${off}`); const got: C[] = Array.isArray(j.items) ? j.items : []; setItems((c) => off === 0 ? got : [...c, ...got.filter((n) => !c.some((o) => o.id === n.id))]); setNext(Number(j.next) || 0); } catch (e) { if (!(e instanceof Error && e.message === 'network')) toast(store.err(e), { bad: true }); } setLoading(false); };
   useEffect(() => { load(0); }, []);
-  const send = async () => { const b = txt.trim(); if (!b || busy) return; if (!store.me) { r.push('/login'); return; } setBusy(true); try { const j = await Api.req('POST', `/jeyp/${a.id}/comments`, { body: b.slice(0, 500) }); setTxt(''); if (j.comments != null) onCount(Number(j.comments)); await load(0); } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); };
+  // balasan ddouq: polling cepat selama ada komentar yang sedang diproses, atau 25 dtk setelah menandai @ddouq
+  const fastUntil = useRef(0); const itemsRef = useRef<C[]>([]); itemsRef.current = items; const polling = useRef(false);
+  useEffect(() => {
+    const t = setInterval(async () => {
+      if (polling.current || document.visibilityState !== 'visible' || !(fastUntil.current > Date.now() || itemsRef.current.some((c) => c.ph))) return;
+      polling.current = true; try { await load(0); } catch {} polling.current = false;
+    }, 700); return () => clearInterval(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const send = async () => { const b = txt.trim(); if (!b || busy) return; if (!store.me) { r.push('/login'); return; } if (/@ddouq/i.test(b)) fastUntil.current = Date.now() + 25000; setBusy(true); try { const j = await Api.req('POST', `/jeyp/${a.id}/comments`, { body: b.slice(0, 500) }); setTxt(''); if (j.comments != null) onCount(Number(j.comments)); await load(0); } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); };
   const del = async (c: C) => { try { const j = await Api.req('DELETE', `/jeyp/comments/${c.id}`); setItems((x) => x.filter((e) => e.id !== c.id)); onCount(j?.comments != null ? Number(j.comments) : Math.max(0, (a.comments ?? 0) - 1)); } catch (e) { toast(store.err(e), { bad: true }); } };
   return <div style={{ padding: '4px 0 8px' }}>
     <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 10 }}>{s.t('comments')}</div>
     <div style={{ maxHeight: '48vh', overflow: 'auto' }}>
       {!loading && !items.length ? <div style={{ color: 'var(--sub)', textAlign: 'center', padding: '24px 0' }}>{s.t('jeyp_cmt_empty')}</div> : null}
-      {items.map((c) => <div key={c.id} style={{ display: 'flex', gap: 10, padding: '8px 0' }}>
-        <Avatar url={c.av_ver ? `/users/${c.owner}/avatar?v=${c.av_ver}` : null} name={c.name || c.owner} size={34} />
-        <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', fontWeight: 800, fontSize: 13.5 }}>{c.owner}{c.verified ? <Verified u={c.owner} /> : null}<span style={{ color: 'var(--sub)', fontWeight: 500, fontSize: 12, marginLeft: 8 }}>{s.when(c.created)}</span></div><div style={{ fontSize: 14.5, lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>{c.body}</div></div>
-        {c.can_del ? <IconBtn n="delete_outline_rounded" color="var(--sub)" onClick={() => del(c)} /> : null}
-      </div>)}
+      {items.map((c) => <CmtRow key={c.id} c={c} onDel={() => del(c)} />)}
       {next > 0 ? <button className="tap" onClick={() => load(next)} style={{ width: '100%', padding: 10, color: 'var(--sub)', fontWeight: 700 }}>...</button> : null}
     </div>
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, background: 'var(--soft)', borderRadius: 24, padding: '6px 6px 6px 14px' }}>
@@ -93,7 +119,7 @@ export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: Jey
       {onDelete && a.mine ? <IconBtn n="close_rounded" color="var(--sub)" onClick={onDelete} /> : null}
     </div>
     <div onClickCapture={(e) => { if (!store.me) { e.stopPropagation(); e.preventDefault(); r.push('/login'); } }}><FileBar keep keyId={-a.id} url={`/jeyp/${a.id}/file`} secs={a.secs} onStart={() => { countJeypPlay(a.id); setPlays((n) => n + 1); }} /></div>
-    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}><ActBtn k="sorot" on={liked} count={likes} onClick={toggleLike} /><ActBtn k="comment" count={cmts} onClick={openCmts} /></div>
+    <div style={{ display: 'flex', gap: 6, marginTop: 6 }}><ActBtn k="sorot" on={liked} count={likes} onClick={toggleLike} /><ActBtn k="comment" count={cmts} onClick={openCmts} /><span style={{ flex: 1 }} /><ActBtn k="share" onClick={() => shareJeyp(a)} /></div>
     <div style={{ color: 'var(--sub)', fontSize: 12, marginTop: 2 }}>{s.t('jeyp_uses').replace('{n}', store.fmt(a.uses ?? 0))} · {s.t('jeyp_plays').replace('{n}', store.fmt(plays))}</div>
     <div style={{ display: 'flex', gap: 8, marginTop: 10 }}><button className="tap" onClick={() => { if (onPick) onPick(a); else { if (login()) return; store.pendingJeyp = a; r.push('/new'); } }} style={{ background: 'var(--ink)', color: 'var(--bg)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(onPick ? 'jeyp_use' : 'jeyp_use2')}</button>
       <button className="tap" onClick={toggleSave} style={{ background: saved ? 'color-mix(in srgb,var(--ink) 12%,transparent)' : 'var(--soft)', borderRadius: 50, padding: '8px 16px', fontWeight: 800, fontSize: 13.5 }}>{s.t(saved ? 'jeyp_saved' : 'jeyp_save')}</button></div>
@@ -183,4 +209,14 @@ export function NowBar() {
     <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 800, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.title}</div><div style={{ color: 'var(--sub)', fontSize: 12 }}>@{c.owner} · #{c.id}</div></div>
     <IconBtn n="skip_next_rounded" onClick={nextShuffle} /><IconBtn n="stop_rounded" onClick={stopShuffle} />
   </div>;
+}
+
+/** Halaman satu Jeyp (tautan bagikan): kartu lengkap + jalan ke seluruh Jeyp. */
+export function JeypPage({ id, initial }: { id: number; initial: JeypItem }) {
+  const s = useStore(); const [a, setA] = useState(initial);
+  useEffect(() => { if (!s.ready) return; Api.req('GET', `/jeyp?id=${id}`).then((j) => { const e = Array.isArray(j.items) ? j.items[0] : null; if (e) setA(toItem(e)); }).catch(() => {}); }, [id, s.ready, s.me?.username]);
+  return <Screen title={s.t('jeyp')}><div style={{ padding: '6px 20px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <JeypRow a={a} />
+    <Link href="/jeyp" className="tap" style={{ alignSelf: 'center', background: 'var(--soft)', borderRadius: 50, padding: '10px 18px', fontWeight: 800, fontSize: 14 }}>{s.t('jeyp_all')}</Link>
+  </div></Screen>;
 }

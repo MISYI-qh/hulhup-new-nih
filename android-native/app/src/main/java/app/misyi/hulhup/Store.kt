@@ -373,7 +373,7 @@ object Store {
             send(null, m.groupValues[1], m.groupValues[2].toInt())
         }
     }
-    fun countPlay(a: A) { if (!a.bgm && a.files.isNotEmpty()) count(a, "play") }
+    fun countPlay(a: A) { if (!a.onlyBgm && a.files.isNotEmpty()) count(a, "play") }
     fun countView(a: A) = count(a, "view")
 
     fun needNet(): Boolean { if (online) return true; banner?.invoke(t("need_net")); return false }

@@ -6,10 +6,10 @@ import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast } from './ui';
 import { Pick, reportSheet, uploadAud, audSplit, withLabels } from './aud';
-import { Avatar, PostMedia, MentionBar, MentionText, PhRun, QuoteSlot, pullQuote, quoteRef, badgeColor } from './rich';
-import { ActBtn, TopicTag, AudioBars, BgmBar, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
+import { Avatar, PostMedia, MentionBar, MentionText, PhRun, Typed, QuoteSlot, pullQuote, quoteRef, badgeColor } from './rich';
+import { ActBtn, TopicTag, PostFiles, bgmUrl, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
 import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
-import { mp4Meta, packMeta, prepAudio, prepImage, prepVideo } from '@/lib/mediaprep';
+import { packMeta, prepAudio, prepImage } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
 import { kindOfUrl, proxied } from '@/lib/links';
 import { fmtFull } from './dtpick';
@@ -52,15 +52,6 @@ function MediaEditor({ items, set }: { items: string[]; set: (v: string[]) => vo
 
 // ---------- komentar ----------
 /** Jawaban ddouq muncul bertahap seperti diketik; teks lama (sudah selesai) langsung tampil utuh. */
-function Typed({ text, from0, ...rest }: { text: string; from0: boolean; [k: string]: any }) {
-  const [n, setN] = useState(from0 ? 0 : text.length);
-  useEffect(() => {
-    if (n >= text.length) return;
-    const t = setTimeout(() => setN((x) => Math.min(text.length, x + Math.max(1, Math.ceil((text.length - x) / 8)))), 28);
-    return () => clearTimeout(t);
-  }, [n, text]);
-  return <MentionText text={n >= text.length ? text : text.slice(0, n)} {...rest} />;
-}
 function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDelete, onPin }: { c: any; depth: number; postId: number; postOwner: string; scope: unknown; onReply: () => void; onLike: () => void; onDelete: () => void; onPin: () => void }) {
   const s = useStore(); const n = useNav(); const [full, setFull] = useState<string | null>(null); const [lf, setLf] = useState(false);
   const wasRun = useRef(false); if (c.ph) wasRun.current = true;
@@ -98,7 +89,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
   const [input, setInput] = useState(''); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef(''); const [hl, setHl] = useState<number | null>(comment ?? null); const [openT, setOpenT] = useState<Set<number>>(new Set());
   const scope = useRef({}); const ta = useRef<HTMLTextAreaElement>(null); const busy = useRef(false);
   const comments = async () => setCmts(arr((await Api.req('GET', `/posts/${id}/comments`)).items).map((c) => ({ ...c })));
-  const bgm = (p: A) => { if (p.bgm && p.files.length) store.playBgm(p.id, p.files[Math.min(p.files.length - 1, Math.max(0, p.bgmIdx))].url, scope.current); };
+  const bgm = (p: A) => { if (p.bgm && p.files.length) store.playBgm(p.id, bgmUrl(p), scope.current); };
   const load = async () => {
     try {
       const j = await Api.req('GET', `/posts/${id}`); const p = new A(j.post); setA(p); setText(j.text || p.text || p.desc || ''); store.countView(p); await comments(); setErr(null); bgm(p);
@@ -167,7 +158,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
       <PostMedia text={shown} media={p.media} />
       <LockedParts a={p} /><GuestCover a={p} text={shown} />
       <PollView a={p} />
-      {p.files.length ? <div style={{ paddingTop: 6 }}>{p.bgm ? <BgmBar a={p} /> : <AudioBars a={p} scope={scope.current} />}</div> : null}
+      {p.files.length ? <div style={{ paddingTop: 6 }}><PostFiles a={p} scope={scope.current} /></div> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap' }}>{p.pinned ? <PinTag /> : null}<UnlockChip a={p} /><ExpiryChip a={p} /></div>
       <div style={{ height: 10 }} /><PostActions a={p} onComments={() => ta.current?.focus()} />
       <hr style={{ border: 0, borderTop: '1px solid var(--hair)', margin: '12px 0' }} />
@@ -187,6 +178,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
 }
 
 // ---------- perekam ----------
+type Att = { id: number; k: 'audio' | 'bgm' | 'image'; secs: number; clip?: Clip; blob?: Blob; url?: string; blur?: string };
 export type Clip = { blob: Blob; ext: string; ms: number; secs: number; orig?: Blob };
 /** Isi unggahan: bila dikompres, berkas asli ikut dikirim hanya untuk pemeriksaan AI di server. */
 export const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
@@ -261,69 +253,72 @@ function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: R
 // ---------- tulis post ----------
 export function ComposeScreen() {
   const s = useStore(); const n = useNav();
-  const [text, setText] = useState(''), [clip, setClip] = useState<Clip | null>(null), [playing, setPlaying] = useState(false), [pprof, setPprof] = useState(true), [pm, setPm] = useState<{ kind: 'image' | 'video'; blob: Blob; secs: number; url: string; blur?: string } | null>(null), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [bgm, setBgm] = useState(false), [toJeyp, setToJeyp] = useState(false), [jsrc, setJsrc] = useState<JeypItem | null>(() => { const p = store.pendingJeyp; store.pendingJeyp = null; return p; }), [jtitle, setJtitle] = useState(''), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
+  const [text, setText] = useState(''), [atts, setAtts] = useState<Att[]>([]), [playing, setPlaying] = useState<number | null>(null), [pprof, setPprof] = useState(true), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [toJeyp, setToJeyp] = useState(false), [jsrc, setJsrc] = useState<JeypItem | null>(() => { const p = store.pendingJeyp; store.pendingJeyp = null; return p; }), [jtitle, setJtitle] = useState(''), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
   const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [sch, setSch] = useState<ExpDraft>(newExp()), [schOpen, setSchOpen] = useState(false), [expOpen, setExpOpen] = useState(false);
   useEffect(() => { try { const u = new URLSearchParams(location.search).get('quote'); if (u && quoteRef(u)) setCq(u); } catch {} }, []);
   const onText = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setText(r.text); return; } } setText(v); };
   const [rand, setRand] = useState('public'), [picked, setPicked] = useState<Record<string, any>>({}); const au = useRef<HTMLAudioElement | null>(null);
   useEffect(() => () => { au.current?.pause(); }, []);
-  const lock = useRef(false);
+  const lock = useRef(false), nid = useRef(0);
   const [editId, setEditId] = useState<number | null>(null), [old, setOld] = useState<A | null>(null), [fileMode, setFileMode] = useState<'keep' | 'remove'>('keep');
   useEffect(() => {
     let id = 0; try { id = Number(new URLSearchParams(location.search).get('edit')) || 0; } catch {}
     if (!id) return; setEditId(id);
     Api.req('GET', `/posts/${id}`).then((j) => {
-      const p = new A(j.post); setOld(p); setText(String(j.text ?? p.text ?? p.desc ?? '')); setMedia(arr(p.media)); setRand(p.rand || 'public'); setInR(p.inRand); setInH(p.inHups); setPprof(p.pprof); setBgm(p.bgm);
+      const p = new A(j.post); setOld(p); setText(String(j.text ?? p.text ?? p.desc ?? '')); setMedia(arr(p.media)); setRand(p.rand || 'public'); setInR(p.inRand); setInH(p.inHups); setPprof(p.pprof);
       if (p.expiresAt > 0) setExp({ custom: true, n: '1', unit: 'day', at: p.expiresAt });
       if (p.unlockAt > Date.now()) { setSch({ custom: true, n: '1', unit: 'day', at: p.unlockAt }); setLockOff(['text', 'audio', 'media', 'poll'].filter((k) => !arr(p.lock).includes(k))); }
       const tos = arr(p.to).map((x: any) => (typeof x === 'string' ? x : x.username)); if (tos.length) setPicked(Object.fromEntries(tos.map((u: string) => [u, { username: u, name: u }])));
     }).catch((e) => toast(s.err(e), { bad: true }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!s.me) return <Screen title={s.t('new_post')}>{s.ready ? <NeedLogin /> : <Loader k="form" />}</Screen>;
-  const add = async () => { const c = await sheet<Clip>((close) => <RecordSheet close={close as any} />); if (!c) return; au.current?.pause(); setPlaying(false); setClip(c); setMediaOpen(false); };
-  const play = () => {
-    if (!clip) return; if (playing) { au.current?.pause(); setPlaying(false); return; }
-    const a = au.current ?? (au.current = new Audio()); a.src = URL.createObjectURL(clip.blob); a.onended = () => setPlaying(false); a.play().catch(() => {}); setPlaying(true);
+  const addClip = async (k: 'audio' | 'bgm') => { const c = await sheet<Clip>((close) => <RecordSheet close={close as any} />); if (!c) return; au.current?.pause(); setPlaying(null); setAtts((l) => [...l, { id: ++nid.current, k, clip: c, secs: c.secs }]); setMediaOpen(false); };
+  const play = (t: Att) => {
+    if (!t.clip) return; if (playing === t.id) { au.current?.pause(); setPlaying(null); return; }
+    const a = au.current ?? (au.current = new Audio()); a.src = URL.createObjectURL(t.clip.blob); a.onended = () => setPlaying(null); a.play().catch(() => {}); setPlaying(t.id);
   };
+  const drop = (t: Att) => { if (playing === t.id) { au.current?.pause(); setPlaying(null); } if (t.url) URL.revokeObjectURL(t.url); setAtts((l) => l.filter((x) => x.id !== t.id)); };
   const pickAcc = async () => {
     const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (!r) return;
     setPicked(r); if (!Object.keys(r).length) { const l = audSplit(rand).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); }
   };
   useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); }, []);
-  const pickMedia = async (kind: 'image' | 'video', f?: File | null) => {
-    if (!f) return;
-    let start = 0;
-    if (kind === 'video') {
-      const d = await new Promise<number>((ok) => { const v = document.createElement('video'), u = URL.createObjectURL(f); v.preload = 'metadata'; v.onloadedmetadata = () => { ok(v.duration || 0); URL.revokeObjectURL(u); }; v.onerror = () => { ok(0); URL.revokeObjectURL(u); }; v.src = u; });
-      if (d > 20.5) { setMediaOpen(false); const st = await sheet<number | null>((close) => <TrimPick dur={d} close={close as any} />); if (st == null) return; start = st; }
-    }
+  const nAud = atts.filter((x) => x.k === 'audio').length, nImg = atts.filter((x) => x.k === 'image').length, bgmAtt = atts.some((x) => x.k === 'bgm');
+  const imgMax = slot?.photo ? slot.photo.left : 3, solo = atts.length === 1 && atts[0].k === 'audio' && !jsrc;
+  const pickPhotos = async (fl: File[]) => {
+    const room = imgMax - nImg; if (fl.length > room) toast(s.t('e_too_many_files'), { bad: true });
     setPrep(true);
-    try { const r = kind === 'image' ? await prepImage(f) : await prepVideo(f, undefined, 20, start); if (pm) URL.revokeObjectURL(pm.url);
-      const url = URL.createObjectURL(r.blob);
-      // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
-      const blob = kind === 'image' ? new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]) : new Blob([packMeta(await mp4Meta(f), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
-      setPm({ kind, blob, secs: r.secs, url, blur: 'blur' in r ? r.blur : undefined }); setMediaOpen(false);
-      if (kind === 'video' && start === 0 && (r as any).srcSecs > 20) toast(s.t('video_cut').replace('{n}', String((r as any).srcSecs)), { bad: true }); }
-    catch (e: any) { setMediaOpen(false); toast(e?.message === 'too_big' ? s.t('mp_big') : e?.message === 'video_big_input' ? s.t('e_video_big_input') : s.t('mp_fail'), { bad: true }); }
-    setPrep(false);
+    try {
+      for (const f of fl.slice(0, Math.max(0, room))) {
+        const r = await prepImage(f); const url = URL.createObjectURL(r.blob);
+        // foto: kirim juga bahan asli untuk detektor AI (Deks), sama seperti foto profil
+        const blob = new Blob([packAvatar(new Uint8Array(await f.arrayBuffer()), new Uint8Array(await r.blob.arrayBuffer())) as BlobPart]);
+        setAtts((l) => (l.filter((x) => x.k === 'image').length >= imgMax ? l : [...l, { id: ++nid.current, k: 'image', blob, secs: r.secs, url, blur: r.blur }]));
+      }
+    } catch (e: any) { toast(e?.message === 'too_big' ? s.t('mp_big') : s.t('mp_fail'), { bad: true }); }
+    setMediaOpen(false); setPrep(false);
   };
-  const lockParts = [text.trim() || cq ? 'text' : '', clip ? 'audio' : '', pm || media.length ? 'media' : '', poll ? 'poll' : ''].filter(Boolean);
+  const lockParts = [text.trim() || cq ? 'text' : '', atts.some((x) => x.k !== 'image') || jsrc ? 'audio' : '', nImg || media.length ? 'media' : '', poll ? 'poll' : ''].filter(Boolean);
   const lockSel = lockParts.filter((k) => !lockOff.includes(k));
+  // urutan plan server: backsound dulu, lalu audio, lalu foto; backsound Jeyp tidak diunggah (slot 0 diisi server)
+  const ordered = [...atts.filter((x) => x.k === 'bgm'), ...atts.filter((x) => x.k === 'audio'), ...atts.filter((x) => x.k === 'image')];
+  const kinds = [...(jsrc ? ['bgm'] : []), ...ordered.map((x) => x.k)];
+  const upload = async (id: number) => { for (const x of ordered) await Api.send(`/posts/${id}/audio?secs=${x.secs}`, x.clip ? await clipBody(x.clip) : x.blob!, 'application/octet-stream'); };
   const submit = async () => {
     if (lock.current) return; const t = (text.trim() + (cq ? `${text.trim() ? '\n' : ''}${cq}` : '')).trim();
-    if (!clip && !pm && !jsrc && !t && !media.length && !poll) { toast(s.t('e_empty'), { bad: true }); return; }
+    if (!atts.length && !jsrc && !t && !media.length && !poll) { toast(s.t('e_empty'), { bad: true }); return; }
     if (poll && pollError(poll)) { toast(s.t('poll_need'), { bad: true }); return; }
     if (poll && poll.ends.custom && !expMs(poll.ends)) { toast(s.t('exp_bad'), { bad: true }); return; }
     const em = expMs(exp); if (exp.custom && !em) { toast(s.t('exp_bad'), { bad: true }); setExpOpen(true); return; }
     const sm = expMs(sch); if (sch.custom && (!sm || sm < 60000)) { toast(s.t('sched_bad'), { bad: true }); setSchOpen(true); return; }
     if (sm && !lockSel.length) { toast(s.t('e_need_lock_part'), { bad: true }); setSchOpen(true); return; }
     if (sm && exp.custom && exp.at != null && exp.at < (sch.at ?? 0) + 60000) { toast(s.t('e_expiry_before_unlock'), { bad: true }); setExpOpen(true); return; }
-    const jOnly = toJeyp && !!clip && !pm && !jsrc && !editId && audSplit(rand).join() === 'public' && !inR && !inH;
-    if (toJeyp && clip && !jsrc && !jtitle.trim()) { toast(s.t('jeyp_need_title'), { bad: true }); return; }
+    const jOnly = toJeyp && solo && !editId && audSplit(rand).join() === 'public' && !inR && !inH;
+    if (toJeyp && solo && !jtitle.trim()) { toast(s.t('jeyp_need_title'), { bad: true }); return; }
     if (!inR && !inH && !jOnly) { toast(s.t('e_need_where'), { bad: true }); return; }
     if (jOnly) {
       lock.current = true; setBusy(true);
-      try { await Api.send(`/jeyp?secs=${clip!.secs}&title=${encodeURIComponent(jtitle.trim())}`, await clipBody(clip!), 'application/octet-stream'); toast(s.t('jeyp_posted')); n.back(); }
+      try { await Api.send(`/jeyp?secs=${atts[0].secs}&title=${encodeURIComponent(jtitle.trim())}`, await clipBody(atts[0].clip!), 'application/octet-stream'); toast(s.t('jeyp_posted')); n.back(); }
       catch (e) { toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
       return;
     }
@@ -331,10 +326,10 @@ export function ComposeScreen() {
     if (editId) {
       lock.current = true; setBusy(true);
       try {
-        const rep = !!(clip || pm);
+        const rep = atts.length > 0, blur = atts.find((x) => x.blur)?.blur;
         const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange } : undefined;
-        const j = await Api.req('PATCH', `/audios/${editId}`, { text: t, media, pprof, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), file: rep ? 'replace' : fileMode === 'remove' ? 'remove' : 'keep', ...(pm ? { media_kind: pm.kind, ...(pm.blur ? { blur: pm.blur } : {}), ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), ...(clip ? { bgm } : {}), ...(pl ? { poll: pl } : {}), expires_at: exp.custom && exp.at != null ? exp.at : null, unlock_at: sm ? sch.at : null, ...(sm ? { lock: lockSel } : {}) });
-        if (j.upload) { if (clip) await Api.send(`/posts/${editId}/audio?secs=${clip.secs}`, await clipBody(clip), 'application/octet-stream'); else if (pm) await Api.send(`/posts/${editId}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream'); }
+        const j = await Api.req('PATCH', `/audios/${editId}`, { text: t, media, pprof, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), file: rep ? 'replace' : fileMode === 'remove' ? 'remove' : 'keep', ...(rep ? { files: kinds, ...(blur ? { blur } : {}) } : {}), ...(pl ? { poll: pl } : {}), expires_at: exp.custom && exp.at != null ? exp.at : null, unlock_at: sm ? sch.at : null, ...(sm ? { lock: lockSel } : {}) });
+        if (j.upload) await upload(editId);
         store.poke(); toast(s.t('edit_saved')); n.back();
       } catch (e) { toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
       return;
@@ -342,51 +337,51 @@ export function ComposeScreen() {
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
-      const j = await Api.req('POST', '/posts', { text: t, audios: clip || pm || jsrc ? 1 : 0, ...(jsrc ? { bgm: true, bgm_src: jsrc.id } : clip ? { bgm, ...(toJeyp && audSplit(rand).join() === 'public' ? { in_jeyp: true, jeyp_title: jtitle.trim() } : {}) } : {}), ...(pm ? { media_kind: pm.kind, ...(pm.kind === 'video' ? { media_secs: pm.secs } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
+      const j = await Api.req('POST', '/posts', { text: t, ...(kinds.length ? { files: kinds, ...(jsrc ? { bgm_src: jsrc.id } : {}), ...(solo && toJeyp && audSplit(rand).join() === 'public' ? { in_jeyp: true, jeyp_title: jtitle.trim() } : {}), ...(atts.find((x) => x.blur)?.blur ? { blur: atts.find((x) => x.blur)!.blur } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
       id = Number(j.id);
-      if (clip) await Api.send(`/posts/${id}/audio?secs=${clip.secs}`, await clipBody(clip), 'application/octet-stream');
-      else if (pm) await Api.send(`/posts/${id}/audio?secs=${pm.secs}`, pm.blob, 'application/octet-stream');
+      await upload(id);
       toast(s.t(sm ? 'sched_ok' : 'posted')); n.back();
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
   };
   const hasAcc = audSplit(rand).includes('accounts');
-  const photoNone = !!slot?.photo && slot.photo.left <= 0;
   const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-label={label} title={label} disabled={off || busy} onClick={click}><Icon n={icon} size={22} /></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
   return <Screen title={s.t(editId ? 'edit_title' : 'new_post')}><div className="cp">
     <textarea className="cp-ta" rows={4} value={text} autoFocus placeholder={s.t('cp_ph')} onChange={(e) => onText(e.target.value)} />
     <MentionBar value={text} onPick={onText} />
     {cq ? <QuoteSlot url={cq} onClear={() => setCq(null)} /> : null}
-    {editId && old && (old.files.length > 0 || old.kind === 'image' || old.kind === 'video') && fileMode === 'keep' && !clip && !pm ? <div className="cp-att row2" style={{ gap: 10 }}><Icon n="attach_file_rounded" size={20} /><b style={{ flex: 1, fontSize: 14 }}>{s.t('edit_keep')}</b><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setFileMode('remove')} /></div> : null}
-    {clip ? <div className="cp-att"><div className="row2" style={{ gap: 12 }}>
-      <button className="tap" aria-label={playing ? 'Jeda' : 'Putar'} onClick={play} style={{ width: 44, height: 44, borderRadius: playing ? 13 : 22, background: playing ? 'var(--brand)' : 'var(--btn)', color: playing ? '#fff' : 'var(--cream)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n={playing ? 'pause_rounded' : 'play_arrow_rounded'} size={24} /></button>
-      <div style={{ flex: 1, minWidth: 0 }}><Wave seed={clip.blob.size} height={34} /></div>
-      <b style={{ fontSize: 13.5 }}>{mmss(clip.secs)}</b><IconBtn n="refresh_rounded" color="var(--sub)" onClick={add} /><IconBtn n="close_rounded" color="var(--sub)" onClick={() => { au.current?.pause(); setClip(null); setPlaying(false); setBgm(false); }} /></div>
-      <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('bgm_label')}</div><Toggle v={bgm} on={setBgm} /></div>
-      {audSplit(rand).join() === 'public' ? <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('jeyp_toggle')}<small>{s.t('jeyp_toggle_d')}</small></div><Toggle v={toJeyp} on={setToJeyp} /></div> : null}{toJeyp && audSplit(rand).join() === 'public' ? <div className="cp-att" style={{ padding: '8px 14px', margin: '4px 10px 8px' }}><div className="row2" style={{ gap: 8 }}><input value={jtitle} maxLength={50} onChange={(e) => setJtitle(e.target.value)} placeholder={s.t('jeyp_title_ph')} style={{ flex: 1, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 }} /><small style={{ color: 'var(--sub)' }}>{jtitle.length}/50</small></div></div> : null}</div> : null}
+    {editId && old && (old.files.length > 0 || old.kind === 'image' || old.kind === 'video') && fileMode === 'keep' && !atts.length ? <div className="cp-att row2" style={{ gap: 10 }}><Icon n="attach_file_rounded" size={20} /><b style={{ flex: 1, fontSize: 14 }}>{s.t('edit_keep')}</b><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setFileMode('remove')} /></div> : null}
+    {atts.filter((x) => x.k !== 'image').map((t) => <div key={t.id} className="cp-att"><div className="row2" style={{ gap: 12 }}>
+      <button className="tap" aria-label={playing === t.id ? 'Jeda' : 'Putar'} onClick={() => play(t)} style={{ width: 44, height: 44, borderRadius: playing === t.id ? 13 : 22, background: playing === t.id ? 'var(--brand)' : 'var(--btn)', color: playing === t.id ? '#fff' : 'var(--cream)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n={playing === t.id ? 'pause_rounded' : 'play_arrow_rounded'} size={24} /></button>
+      <div style={{ flex: 1, minWidth: 0 }}>{t.k === 'bgm' ? <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--sub)' }}>{s.t('cp_bgm')}</div> : null}<Wave seed={t.clip!.blob.size} height={34} /></div>
+      <b style={{ fontSize: 13.5 }}>{mmss(t.secs)}</b><IconBtn n="close_rounded" color="var(--sub)" onClick={() => drop(t)} /></div>
+      {solo && t.k === 'audio' && audSplit(rand).join() === 'public' ? <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('jeyp_toggle')}<small>{s.t('jeyp_toggle_d')}</small></div><Toggle v={toJeyp} on={setToJeyp} /></div> : null}{solo && t.k === 'audio' && toJeyp && audSplit(rand).join() === 'public' ? <div className="cp-att" style={{ padding: '8px 14px', margin: '4px 10px 8px' }}><div className="row2" style={{ gap: 8 }}><input value={jtitle} maxLength={50} onChange={(e) => setJtitle(e.target.value)} placeholder={s.t('jeyp_title_ph')} style={{ flex: 1, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 }} /><small style={{ color: 'var(--sub)' }}>{jtitle.length}/50</small></div></div> : null}</div>)}
     {jsrc ? <div className="cp-att row2" style={{ gap: 10 }}><HIcon k="jeyp" size={20} /><div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 14.5 }}>{jsrc.title}</b><div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{s.t('jeyp_by')} @{jsrc.owner} · #{jsrc.id}</div></div><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setJsrc(null)} /></div> : null}
-    {pm ? <div style={{ position: 'relative', borderRadius: 22, overflow: 'hidden', background: 'var(--soft)', marginTop: 12 }}>
-      {pm.kind === 'image' ? <img src={pm.url} alt="" style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: 'rgba(0,0,0,.06)' }} /> : <video src={pm.url} muted loop autoPlay playsInline style={{ width: '100%', display: 'block', maxHeight: 'min(48vh, 380px)', objectFit: 'contain', background: '#000' }} />}
-      <button className="tap" aria-label="Hapus" onClick={() => { URL.revokeObjectURL(pm.url); setPm(null); }} style={{ position: 'absolute', top: 10, right: 10, width: 34, height: 34, borderRadius: 17, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={19} /></button></div> : null}
-    {mediaOpen && !pm && !clip ? <div className="cp-att">
-      <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>{photoNone ? s.t('mp_photo_none') : slot?.photo ? s.t('mp_photo_left').replace('{n}', `${slot.photo.left}`) : s.t('mp_note')}</div>
+    {nImg ? <div className="cp-att" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{atts.filter((x) => x.k === 'image').map((t) => <div key={t.id} style={{ position: 'relative', width: 104, height: 104, borderRadius: 16, overflow: 'hidden', background: 'rgba(0,0,0,.06)' }}>
+      <img src={t.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+      <button className="tap" aria-label="Hapus" onClick={() => drop(t)} style={{ position: 'absolute', top: 6, right: 6, width: 28, height: 28, borderRadius: 14, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={17} /></button></div>)}</div> : null}
+    {atts.length || jsrc ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, margin: '10px 0 0', fontSize: 12.5, fontWeight: 700, color: 'var(--sub)' }}>
+      <span>{s.t('cp_cnt_audio').replace('{n}', `${nAud}`)}</span><span>·</span><span>{s.t('cp_cnt_photo').replace('{n}', `${nImg}`).replace('{m}', `${imgMax}`)}</span><span>·</span><span>{s.t('cp_cnt_bgm').replace('{n}', `${bgmAtt || jsrc ? 1 : 0}`)}</span></div> : null}
+    {mediaOpen && nImg < imgMax ? <div className="cp-att">
+      <div style={{ color: 'var(--sub)', fontSize: 13, lineHeight: 1.45, marginBottom: 10 }}>{slot?.photo ? s.t('mp_photo_left').replace('{n}', `${slot.photo.left}`) : s.t('mp_note')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        {([['image', true], ['image', false]] as const).filter(() => !photoNone).map(([k, cam]) => <label key={k + cam} className="tap" style={{ height: 46, borderRadius: 23, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, opacity: prep || busy ? .5 : 1 }}>
-          <Icon n={cam ? (k === 'image' ? 'photo_camera_rounded' : 'videocam_outlined') : (k === 'image' ? 'image_outlined' : 'video_library_rounded')} size={19} />{prep ? '…' : s.t(`mp_${k === 'image' ? 'photo' : 'video'}${cam ? '_cam' : '_gal'}`)}
-          <input type="file" accept={k === 'image' ? 'image/*' : 'video/*'} {...(cam ? { capture: 'environment' } : {})} hidden disabled={prep || busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; pickMedia(k, f); }} /></label>)}
+        {[true, false].map((cam) => <label key={`${cam}`} className="tap" style={{ height: 46, borderRadius: 23, background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, fontWeight: 700, fontSize: 13.5, opacity: prep || busy ? .5 : 1 }}>
+          <Icon n={cam ? 'photo_camera_rounded' : 'image_outlined'} size={19} />{prep ? '…' : s.t(cam ? 'mp_photo_cam' : 'mp_photo_gal')}
+          <input type="file" accept="image/*" {...(cam ? { capture: 'environment' } : { multiple: true })} hidden disabled={prep || busy} onChange={(e) => { const fl = Array.from(e.target.files ?? []); e.target.value = ''; if (fl.length) pickPhotos(fl); }} /></label>)}
       </div></div> : null}
     {poll ? <PollEditor v={poll} set={setPoll} onClose={() => setPoll(null)} /> : null}
     {expOpen ? <ExpiryEditor v={exp} set={setExp} onClose={() => setExpOpen(false)} min={sch.custom && sch.at ? sch.at + 60000 : undefined} /> : exp.custom && expMs(exp) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setExpOpen(true)}><Icon n="schedule_rounded" size={14} />{exp.at != null ? s.t('exp_at') + ' ' + fmtFull(exp.at, s.lang) : s.t('exp_set').replace('{t}', leftText(expMs(exp)!))}</button> : null}
     {schOpen ? <ExpiryEditor kind="sched" v={sch} set={setSch} onClose={() => setSchOpen(false)} max={exp.custom && exp.at ? exp.at - 60000 : undefined} extra={lockParts.length ? <div style={{ marginTop: 14 }}><div className="cx-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>{s.t('lock_title')}</div><div style={{ display: 'flex', flexWrap: 'wrap' }}>{lockParts.map((k) => { const on = !lockOff.includes(k); return <button key={k} className="tap pxchip" style={{ margin: '0 6px 6px 0', padding: '8px 12px', fontSize: 13.5, ...(on ? { background: 'var(--ink)', color: 'var(--card)' } : {}) }} onClick={() => setLockOff((l) => (on ? [...l, k] : l.filter((x) => x !== k)))}><Icon n={on ? 'lock_rounded' : 'lock_open_rounded'} size={15} />{s.t(`lock_p_${k}`)}</button>; })}</div></div> : null} /> : sch.custom && expMs(sch) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setSchOpen(true)}><Icon n="lock_rounded" size={14} />{s.t('unlock_at').replace('{w}', fmtFull(sch.at ?? Date.now() + expMs(sch)!, s.lang))}</button> : null}
     {linkOpen || media.length ? <MediaEditor items={media} set={(v) => { setMedia(v); if (!v.length) setLinkOpen(false); }} /> : null}
     <div className="cp-tools">
-      {tool('mic_rounded', s.t('cp_voice'), !!clip, add, !!pm)}
-      {tool('image_outlined', s.t('cp_media'), mediaOpen || !!pm, () => setMediaOpen((v) => !v), !!clip)}
+      {tool('mic_rounded', s.t('cp_voice'), nAud > 0, () => addClip('audio'), nAud >= 5)}
+      {tool('music_note_rounded', s.t('cp_bgm'), bgmAtt || !!jsrc, () => addClip('bgm'), bgmAtt || !!jsrc)}
+      {tool('image_outlined', s.t('cp_media'), mediaOpen || nImg > 0, () => setMediaOpen((v) => !v), nImg >= imgMax)}
       {tool('poll_rounded', s.t('poll'), !!poll, () => setPoll((p) => (p ? null : newPoll())))}
       {tool('schedule_rounded', s.t('cp_time'), expOpen || (exp.custom && !!expMs(exp)), () => setExpOpen((v) => !v))}
       {tool('lock_rounded', s.t('cp_sched'), schOpen || (sch.custom && !!expMs(sch)), () => setSchOpen((v) => !v))}
       {tool('link_rounded', s.t('cp_link'), linkOpen || media.length > 0, () => setLinkOpen((v) => !v))}
-      <button className={`tap cp-t${jsrc ? ' on' : ''}`} aria-label={s.t('jeyp_pick')} title={s.t('jeyp_pick')} disabled={busy || !!clip || !!pm} onClick={async () => { const a = await pickJeyp(); if (a) { setJsrc(a); setBgm(true); } }}><HIcon k="jeyp" size={20} /></button>
+      <button className={`tap cp-t${jsrc ? ' on' : ''}`} aria-label={s.t('jeyp_pick')} title={s.t('jeyp_pick')} disabled={busy || !!editId || bgmAtt} onClick={async () => { const a = await pickJeyp(); if (a) setJsrc(a); }}><HIcon k="jeyp" size={20} /></button>
     </div>
     <div className="cp-sec">
       <Pick label={s.t('who_see')} value={rand} opts={withLabels(uploadAud)} on={async (v) => { setRand(v); if (audSplit(v).includes('accounts') && !Object.keys(picked).length) { const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (r) { setPicked(r); if (!Object.keys(r).length) { const l = audSplit(v).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); } } } }} />

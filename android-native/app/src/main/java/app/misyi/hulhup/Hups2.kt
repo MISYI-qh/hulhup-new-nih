@@ -140,7 +140,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
             ActBtn(HK.save, a.saved) { if (g) go("/login") else sc.launch { savePost(a) } }
             ActBtn(HK.share) { if (g) go("/login") else sc.launch { sharePost(a) } }
         }
-        HText(if (a.kind == "audio" && a.files.isNotEmpty() && !a.bgm) "${s.fmt(a.views)} ${s.t("views")} · ${s.fmt(a.plays)} ${s.t("plays")}" else "${s.fmt(a.views)} ${s.t("views")}", 12.5f, FontWeight.Medium, sub(), Modifier.padding(8.dp, 0.dp, 8.dp, 6.dp))
+        HText(if (a.audioIdx.isNotEmpty()) "${s.fmt(a.views)} ${s.t("views")} · ${s.fmt(a.plays)} ${s.t("plays")}" else "${s.fmt(a.views)} ${s.t("views")}", 12.5f, FontWeight.Medium, sub(), Modifier.padding(8.dp, 0.dp, 8.dp, 6.dp))
     }
 }
 
@@ -205,7 +205,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             MediaStrip(postMedia(text, a.media))
             LockedParts(a); GuestCover(a, text)
             PollView(a)
-            if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { if (a.bgm) BgmBar(a, scope) else AudioBars(a, scope) }
+            if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { PostFiles(a, scope) }
             else if (a.bgmGone) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.MusicOff, null, Modifier.size(15.dp), tint = sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp)); HText(s.t("bgm_gone"), 14f, FontWeight.Medium, sub()) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
             PostActions(a)

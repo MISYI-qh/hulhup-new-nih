@@ -42,6 +42,16 @@ class A(val j: JSONObject) {
     val lock: List<String> = (j.optJSONArray("lock") ?: JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) } }
     val files: List<JSONObject> = j.optJSONArray("files")?.objects() ?: if (url.isEmpty()) emptyList() else listOf(JSONObject().put("url", url).put("secs", secs))
 
+    /** Jenis berkas ke-i: audio | image | video. Respons tanpa jenis per berkas memakai jenis post. */
+    fun fileKind(i: Int): String = files.getOrNull(i)?.optString("kind", "")?.ifEmpty { null } ?: (if (kind == "mixed") "audio" else kind)
+    /** Apakah berkas ke-i backsound; respons lama tanpa tanda per berkas memakai bgm/bgm_idx post. */
+    fun isBgmFile(i: Int): Boolean { val f = files.getOrNull(i) ?: return false; return if (f.has("bgm")) f.optBoolean("bgm") else bgm && i == bgmIdx }
+    val photoIdx: List<Int> get() = files.indices.filter { fileKind(it) != "audio" }
+    val audioIdx: List<Int> get() = files.indices.filter { fileKind(it) == "audio" && !isBgmFile(it) }
+    val hasBgmFile: Boolean get() = files.indices.any { isBgmFile(it) }
+    /** Semua berkas backsound (tidak ada yang dihitung sebagai putaran). */
+    val onlyBgm: Boolean get() = files.isNotEmpty() && files.indices.all { isBgmFile(it) }
+
     fun toJson(): JSONObject = JSONObject().put("id", id).put("secs", secs).put("created", created).put("desc", desc).put("url", url).put("vis", vis)
         .put("rand", rand).put("owner", owner).put("owner_name", ownerName).put("owner_avatar", ownerAvatar).put("owner_verified", ownerVerified)
         .put("popup", popup).put("pprof", pprof).put("likes", likes).put("plays", plays).put("views", views).put("liked", liked).put("long", long)

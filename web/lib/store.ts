@@ -32,7 +32,7 @@ export class U {
     this.labels = {}; for (const e of arr(j.labels)) if (e) this.labels[Number(e.id)] = `${e.name}`;
   }
 }
-export type File = { url: string; secs: number };
+export type File = { url: string; secs: number; kind: 'audio' | 'image' | 'video'; bgm: boolean };
 export type PollOpt = { id: number; label: string; votes: number | null };
 export type Poll = { allow_change?: boolean; ended?: boolean; ends_at?: number; title: string; max: number; show_first: boolean; voted: boolean; mine: number[]; reveal: boolean; total: number | null; options: PollOpt[] };
 export class A {
@@ -50,7 +50,9 @@ export class A {
     this.bgmIdx = Number(j.bgm_idx ?? 0); this.bgmGone = j.bgm_gone === true; this.text = j.text ?? null; this.to = arr(j.to).map((e) => `${e?.username}`);
     this.media = Array.isArray(j.media) ? j.media.map((x: any) => `${x}`) : []; this.ptag = j.ptag === true; this.kind = `${j.kind ?? 'audio'}`; this.gone = j.gone === true; this.poll = j.poll ?? null; this.expiresAt = Number(j.expires_at ?? 0); this.pinned = j.pinned === true; this.pinUntil = Number(j.pin_until ?? 0);
     this.unlockAt = Number(j.unlock_at ?? 0); this.hidden = Array.isArray(j.hidden) ? j.hidden.map(String) : []; this.lock = Array.isArray(j.lock) ? j.lock.map(String) : [];
-    this.files = Array.isArray(j.files) ? j.files.map((f: any) => ({ ...f })) : ((j.url ?? '') === '' ? [] : [{ url: j.url, secs: j.secs ?? 0 }]);
+    // tiap berkas membawa jenis & penanda backsound; data lama (tanpa kind/bgm) dilengkapi dari kind & bgm_idx post
+    this.files = (Array.isArray(j.files) ? j.files : (j.url ?? '') === '' ? [] : [{ url: j.url, secs: j.secs ?? 0 }]).map((f: any, i: number) => ({ ...f, kind: f.kind ?? (this.kind === 'image' || this.kind === 'video' ? this.kind : 'audio'), bgm: f.bgm ?? (this.bgm && i === this.bgmIdx) }));
+    if (this.kind === 'mixed') this.url = this.files.find((f) => f.kind !== 'image')?.url ?? ''; // pemutar (Acak, daftar) hanya untuk audio, bukan foto
   }
   toJson() {
     return { media: this.media, id: this.id, secs: this.secs, created: this.created, edited: this.edited, desc: this.desc, url: this.url, vis: this.vis, rand: this.rand, owner: this.owner, owner_name: this.ownerName, owner_avatar: this.ownerAvatar, owner_verified: this.ownerVerified, popup: this.popup, pprof: this.pprof, likes: this.likes, plays: this.plays, views: this.views, liked: this.liked, long: this.long, in_rand: this.inRand, in_hups: this.inHups, comments: this.comments, saved: this.saved, files: this.files, bgm: this.bgm, ai: this.ai, ai_kind: this.aiKind, owner_avatar_ai: this.ownerAvatarAi, owner_avatar_ai_kind: this.ownerAvatarAiKind, bgm_idx: this.bgmIdx, text: this.text, poll: this.poll, expires_at: this.expiresAt, pinned: this.pinned, pin_until: this.pinUntil, unlock_at: this.unlockAt, hidden: this.hidden, lock: this.lock, kind: this.kind, to: this.to.map((u) => ({ username: u })) };
@@ -380,7 +382,7 @@ export class Store {
     for (const k of [...this.pend]) { const m = /^(play|view)(\d+)$/.exec(k); if (!m) { this.pend.delete(k); continue; } this.send(null, m[1], Number(m[2])); }
   }
   pendingJeyp: { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean } | null = null;
-  countPlay(a: A) { if (!a.bgm && a.files.length) this.count(a, 'play'); }
+  countPlay(a: A) { if (a.files.some((f) => f.kind === 'audio' && !f.bgm)) this.count(a, 'play'); }
   countView(a: A) { this.count(a, 'view'); }
   needNet() { if (this.online) return true; this.banner?.(this.t('need_net')); return false; }
   isOffline(id: number) { return this.offline.some((o) => o.id === id); }

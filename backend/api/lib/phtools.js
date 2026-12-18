@@ -62,7 +62,7 @@ const card = async (r, full = false) => ({ ...(await extraOf(r.id).then((e) => (
 
 /** Ringkasan fitur sebuah post (voting, foto/video, masa aktif, pin) agar AI melihat aplikasi seperti orang normal. */
 export async function extraOf(id) {
-  const a = await one('select kind, n_audio, expires_at, pin_until from audios where id=$1', [id]).catch(() => null); if (!a) return '';
+  const a = await one('select kind, plan, n_audio, expires_at, pin_until from audios where id=$1', [id]).catch(() => null); if (!a) return '';
   const out = []; const t = Date.now();
   const left = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} hari ${Math.floor((m % 1440) / 60)} jam` : m >= 60 ? `${Math.floor(m / 60)} jam ${m % 60} menit` : `${m} menit`; };
   const pl = await one('select title, max_pick, show_first, ends_at, allow_change from polls where post_id=$1', [id]).catch(() => null);
@@ -73,7 +73,7 @@ export async function extraOf(id) {
     const show = pl.show_first || ended;
     out.push(`[VOTING${pl.title ? ` "${clip(pl.title, 120)}"` : ''}] pilihan: ${opts.map((o) => `"${clip(o.label, 60)}"${show ? ` (${o.votes} suara)` : ''}`).join(', ')}; ${show ? `total ${nv?.n ?? 0} pemilih` : 'hasil disembunyikan pembuat sampai orang memilih (jangan bocorkan angka)'}; tiap orang maks ${pl.max_pick} pilihan; ${pl.allow_change ? 'boleh ganti pilihan' : 'tidak boleh ganti pilihan'}; ${Number(pl.ends_at) > 0 ? (ended ? 'voting sudah selesai' : `voting selesai dalam ${left(Number(pl.ends_at) - t)}`) : 'tanpa batas waktu'}`);
   }
-  if (a.kind === 'image') out.push('[post ini berisi FOTO]'); else if (a.kind === 'video') out.push('[post ini berisi VIDEO]'); else if (Number(a.n_audio) > 0) out.push('[post ini berisi AUDIO]');
+  if (a.plan && /image/.test(a.plan) && /audio|bgm/.test(a.plan)) out.push('[post ini berisi FOTO dan AUDIO sekaligus]'); else if (a.kind === 'image') out.push('[post ini berisi FOTO]'); else if (a.kind === 'video') out.push('[post ini berisi VIDEO]'); else if (Number(a.n_audio) > 0) out.push('[post ini berisi AUDIO]');
   if (Number(a.expires_at) > t) out.push(`[post ini punya masa aktif: terhapus otomatis dalam ${left(Number(a.expires_at) - t)}]`);
   if (Number(a.pin_until) > t) out.push(`[post ini DISEMATKAN admin di Hups, sisa ${left(Number(a.pin_until) - t)}]`);
   return out.join(' ');
@@ -224,7 +224,7 @@ export async function viewMedia(ref, allowId = 0) {
     if (!ok) return { info: { error: 'post privat atau tidak ada' }, parts: [] };
     const files = [];
     if (r.store && r.blob_key) files.push({ store: r.store, key: r.blob_key, mime: r.mime });
-    for (const f of await many('select store, blob_key, mime from post_audios where post_id=$1 order by idx limit 3', [pid])) files.push({ store: f.store, key: f.blob_key, mime: f.mime });
+    for (const f of await many('select store, blob_key, mime from post_audios where post_id=$1 order by idx limit 6', [pid])) files.push({ store: f.store, key: f.blob_key, mime: f.mime });
     if (r.bgm_src) { const j = await one('select store, blob_key, mime from jeyp where id=$1', [r.bgm_src]); if (j) files.push({ store: j.store, key: j.blob_key, mime: j.mime }); } // backsound dari Jeyp ikut didengar
     const parts = []; let total = 0;
     for (const f of files.slice(0, 3)) {
@@ -277,5 +277,5 @@ export const TOOL_DECLS = [
   { name: 'view_avatar', description: 'Lihat foto profil (avatar) sebuah akun Hulhup: akun publik mana pun, penanya sendiri, atau kamu sendiri (username ddouq).', parameters: { type: 'OBJECT', properties: { username: { type: 'STRING' } }, required: ['username'] } },
   { name: 'search_web', description: 'Cari informasi di internet lewat peramban Hulhup. Pakai untuk hal terbaru, fakta, berita, atau yang tidak kamu tahu pasti.', parameters: { type: 'OBJECT', properties: { q: { type: 'STRING' } }, required: ['q'] } },
   { name: 'open_url', description: 'Buka dan baca isi halaman web dari sebuah URL (artikel, situs).', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING' } }, required: ['url'] } },
-  { name: 'view_media', description: 'Lihat gambar, tonton video (termasuk YouTube, reel/halaman yang punya video), atau dengarkan audio dari URL; atau dengarkan audio dari post Hulhup (ref post). Untuk video dalam post Hulhup, ambil URL-nya dari teks post lalu panggil ini.', parameters: { type: 'OBJECT', properties: { url: { type: 'STRING', description: 'URL media/halaman, atau id/kode/URL post Hulhup' } }, required: ['url'] } },
+  { name: 'view_media', description: 'Lihat gambar, tonton video (termasuk YouTube, reel/halaman yang punya video), atau dengarkan audio dari URL; atau dengarkan audio dari post Hulhup (ref post). Untuk video dalam post Hulhup, ambil URL-nya dari teks post lalu panggil ini.', parameters: { type: 'OBJECT', properties: { ulang: { type: 'BOOLEAN', description: 'true HANYA bila penulis komentar bilang jawabanmu salah/keliru dan perlu dicek ulang; hasilnya memperbarui catatan tersimpan. Selain itu jangan diisi: pakai hasil tersimpan.' }, url: { type: 'STRING', description: 'URL media/halaman, atau id/kode/URL post Hulhup' } }, required: ['url'] } },
 ];
