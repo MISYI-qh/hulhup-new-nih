@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Search
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -99,80 +101,98 @@ suspend fun likeJeyp(a: JeypItem) {
     catch (e: Exception) { a.liked = l0; a.likes = n0; toast(s.err(e), true) }
 }
 
-/** Isi komentar Jeyp: baris "sedang bekerja" menurut ph selagi ddouq bekerja, jawaban ddouq mengetik bertahap. */
-@Composable private fun JeypCommentText(c: org.json.JSONObject) {
-    val ph = c.optString("ph"); val shown = c.optString("body")
-    val wasRun = remember { mutableStateOf(false) }; if (ph.startsWith("run:")) wasRun.value = true
-    val typed = if (c.optString("owner") == "ddouq") rememberTyped(shown, wasRun.value) else shown
-    if (ph.startsWith("run:") && shown.isEmpty()) Box(Modifier.padding(top = 3.dp)) { DdouqRunFromPh(ph) } else HText(typed, 14.5f, lh = 20f)
-}
-
-/** Sheet komentar sebuah Jeyp: tamu boleh membaca, menulis perlu login. */
+/** Sheet komentar sebuah Jeyp: tampilan dan fitur sama dengan komentar post (balas berutas, sorot, sematkan oleh pemilik Jeyp, hapus, ddouq). Tamu boleh membaca, menulis perlu login. */
 @Composable fun JeypComments(a: JeypItem) {
     val s = Store; val sc = rememberCoroutineScope()
     val list = remember { mutableStateListOf<org.json.JSONObject>() }
-    var next by remember { mutableIntStateOf(0) }; var loading by remember { mutableStateOf(true) }; var more by remember { mutableStateOf(false) }
+    val openT = remember { mutableStateListOf<Int>() }
+    var tick by remember { mutableIntStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
     var text by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    var replyTo by remember { mutableStateOf<org.json.JSONObject?>(null) }; var autoTag by remember { mutableStateOf("") }
     val fastUntil = remember { longArrayOf(0L) } // setelah menyebut @ddouq: cek balasan lebih sering
-    suspend fun load(off: Int) {
+    suspend fun load() {
         try {
-            val j = Api.req("GET", "/jeyp/${a.id}/comments?off=$off")
-            if (off == 0) list.clear()
-            list.addAll((j.optJSONArray("items") ?: org.json.JSONArray()).objects().filter { n -> list.none { it.optInt("id") == n.optInt("id") } }); next = j.optInt("next", 0)
+            val items = (Api.req("GET", "/jeyp/${a.id}/comments").optJSONArray("items") ?: org.json.JSONArray()).objects()
+            list.clear(); list.addAll(items); a.comments = list.size
         } catch (_: Exception) {}
-        loading = false; more = false
+        loading = false
     }
-    LaunchedEffect(Unit) { load(0) }
-    // Selagi ddouq bekerja (ada komentar ber-ph) atau 25 dtk setelah menyebutnya: segarkan halaman pertama tiap 700 ms; selain itu tidak memeriksa.
+    LaunchedEffect(Unit) { load() }
+    // Selagi ddouq bekerja (ada komentar ber-ph) atau 25 dtk setelah menyebutnya: segarkan tiap 700 ms; selain itu tidak memeriksa.
     LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(700)
             if (loading || busy || !(fastUntil[0] > System.currentTimeMillis() || list.any { it.optString("ph").isNotEmpty() })) continue
-            try {
-                val got = (Api.req("GET", "/jeyp/${a.id}/comments?off=0").optJSONArray("items") ?: org.json.JSONArray()).objects()
-                got.forEach { g -> val i = list.indexOfFirst { it.optInt("id") == g.optInt("id") }; if (i >= 0) list[i] = g }
-                got.filter { g -> list.none { it.optInt("id") == g.optInt("id") } }.asReversed().forEach { list.add(0, it) }
-                list.removeAll { c -> c.optString("ph").isNotEmpty() && got.none { it.optInt("id") == c.optInt("id") } } // balasan yang gagal dihapus server
-            } catch (_: Exception) {}
+            load()
         }
     }
     suspend fun send() {
         if (s.me == null) { go("/login"); return }
         val b = text.trim(); if (b.isEmpty() || busy) return
+        if (b == autoTag.trim()) return
         busy = true
         try {
-            val j = Api.req("POST", "/jeyp/${a.id}/comments", org.json.JSONObject().put("body", b))
+            Api.req("POST", "/jeyp/${a.id}/comments", org.json.JSONObject().put("text", b).put("parent", replyTo?.optInt("id") ?: org.json.JSONObject.NULL))
             if (b.contains("@ddouq", true)) fastUntil[0] = System.currentTimeMillis() + 25000
-            text = ""; if (j.has("comments")) a.comments = j.optInt("comments"); load(0)
+            text = ""; replyTo = null; autoTag = ""; load()
         } catch (e: Exception) { toast(s.err(e), true) }
         busy = false
     }
+    /** Balas: komentar yang dibalas otomatis di-tag di awal tulisan. */
+    fun reply(c: org.json.JSONObject) {
+        val tag = "@${c.optString("username")} "
+        val body = if (text.startsWith(autoTag)) text.substring(autoTag.length) else text
+        autoTag = tag; text = "$tag$body"; replyTo = c
+    }
     suspend fun del(c: org.json.JSONObject) {
-        try { Api.req("DELETE", "/jeyp/comments/${c.optInt("id")}"); list.remove(c); a.comments = (a.comments - 1).coerceAtLeast(0) } catch (e: Exception) { toast(s.err(e), true) }
+        if (!confirm(s.t("delete"), s.t("delete_cmt_q"), s.t("delete"), danger = true)) return
+        try {
+            Api.req("DELETE", "/jeyp/comments/${c.optInt("id")}"); load()
+            if (replyTo != null && list.none { it.optInt("id") == replyTo!!.optInt("id") }) replyTo = null
+        } catch (e: Exception) { toast(s.err(e), true) }
+    }
+    suspend fun pin(c: org.json.JSONObject) {
+        try {
+            val j = Api.req("POST", "/jeyp/comments/${c.optInt("id")}/pin")
+            list.forEach { it.put("pinned", false) }; c.put("pinned", j.optBoolean("pinned")); tick++
+            toast(s.t(if (c.optBoolean("pinned")) "pinned" else "unpin"))
+        } catch (e: Exception) { toast(s.err(e), true) }
+    }
+    suspend fun like(c: org.json.JSONObject) {
+        if (s.me == null) { toast(s.t("need_login")); return }
+        try { val j = Api.req("POST", "/jeyp/comments/${c.optInt("id")}/like"); c.put("liked", j.opt("liked")); c.put("likes", j.opt("likes")); tick++ } catch (e: Exception) { toast(s.err(e), true) }
     }
     Column(Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp).imePadding().padding(20.dp, 8.dp, 20.dp, 16.dp)) {
         HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(Modifier.weight(1f)) {
             if (!loading && list.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(vertical = 30.dp), contentAlignment = Alignment.Center) { HText(s.t("jeyp_cmt_empty"), 14.5f, color = sub()) } }
-            itemsIndexed(list, key = { _, c -> c.optInt("id") }) { i, c ->
-                Row(verticalAlignment = Alignment.Top) {
-                    Avatar("/users/${c.optString("owner")}/avatar?v=${c.optInt("av_ver")}", c.optString("name").ifEmpty { c.optString("owner") }, 34.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        HText("${c.optString("name").ifEmpty { c.optString("owner") }} · @${c.optString("owner")}", 12.5f, FontWeight.Bold, color = sub(), maxLines = 1)
-                        JeypCommentText(c)
-                    }
-                    if (c.optBoolean("can_del")) Tap(onTap = { sc.launch { del(c) } }) { Icon(Icons.Rounded.Close, null, Modifier.padding(6.dp).size(18.dp), tint = sub()) }
-                }
-                if (i >= list.size - 3 && next > 0 && !more) { more = true; sc.launch { load(next) } }
+            itemsIndexed(flatThread(list, openT, null), key = { _, e -> e.first.optInt("id") }) { _, e ->
+                val c = e.first
+                if (c.has("more")) { Tap(Modifier.padding(start = (16 + e.second * 16).dp, bottom = 14.dp), onTap = { openT.add(c.optInt("top")) }) { HText(s.t("more_replies").replace("{n}", c.optInt("more").toString()), 13.5f, FontWeight.Bold, acc()) }; return@itemsIndexed }
+                CommentTile(c, minOf(e.second, 3), 0, a.owner, null, onReply = { reply(c) }, onLike = { sc.launch { like(c) } }, onDelete = { sc.launch { del(c) } }, onPin = { sc.launch { pin(c) } }, rev = tick, jeyp = true)
             }
         }
-        Row(Modifier.padding(top = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(16.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                if (text.isEmpty()) HText(s.t("jeyp_cmt_ph"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
-                androidx.compose.foundation.text.BasicTextField(text, { if (it.length <= 500) text = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()))
+        if (s.me == null) Box(Modifier.padding(top = 10.dp)) { PBtn(s.t("login_comment"), { go("/login") }, icon = Icons.Rounded.Login) }
+        else Column(Modifier.padding(top = 10.dp)) {
+            MentionBar(text) { text = it }
+            val r = replyTo
+            if (r != null) Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                HText(s.t("replying").replace("{n}", r.optString("name")), 13f, FontWeight.Bold, acc(), Modifier.weight(1f), maxLines = 1)
+                Tap(onTap = { if (text.startsWith(autoTag)) text = text.substring(autoTag.length); autoTag = ""; replyTo = null }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(22.dp), tint = sub()) }
             }
-            Tap(onTap = { sc.launch { send() } }) { HText(s.t("jeyp_cmt_send"), 14f, FontWeight.ExtraBold, modifier = Modifier.padding(10.dp, 6.dp)) }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    if (text.isEmpty()) HText(s.t("jeyp_cmt_ph"), 15.5f, color = sub())
+                    androidx.compose.foundation.text.BasicTextField(text, { if (it.length <= 500) text = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), minLines = 1, maxLines = 5)
+                }
+                Spacer(Modifier.width(8.dp))
+                Tap(onTap = if (busy) null else ({ sc.launch { send() } })) {
+                    Box(Modifier.size(46.dp).background(btnBg(), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+                        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = Cream, strokeWidth = 2.2.dp) else Icon(Icons.Rounded.ArrowUpward, null, Modifier.size(22.dp), tint = Cream)
+                    }
+                }
+            }
         }
     }
 }

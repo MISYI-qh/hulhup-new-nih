@@ -527,3 +527,11 @@ CREATE INDEX IF NOT EXISTS jeyp_comments_j ON jeyp_comments(jeyp_id, id);
 -- Post campuran: jenis tiap berkas ('bgm' paling depan, 'audio', 'image'), dipisah koma. Kosong = post lama (semua berkas sejenis).
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS plan TEXT;
 ALTER TABLE jeyp_comments ADD COLUMN IF NOT EXISTS ph_state TEXT NOT NULL DEFAULT '';
+ALTER TABLE jeyp_comments ADD COLUMN IF NOT EXISTS parent BIGINT REFERENCES jeyp_comments(id) ON DELETE CASCADE;
+ALTER TABLE jeyp_comments ADD COLUMN IF NOT EXISTS likes INT NOT NULL DEFAULT 0;
+ALTER TABLE jeyp_comments ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS jeyp_comment_likes (
+  user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  comment_id BIGINT NOT NULL REFERENCES jeyp_comments(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, comment_id)
+);

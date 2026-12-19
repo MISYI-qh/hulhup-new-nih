@@ -7,7 +7,7 @@ import { Api, ApiErr, JeypOff, ls, store, useStore } from '@/lib/store';
 import { API } from '@/lib/api';
 import { HIcon, Icon } from './Icon';
 import { ActBtn, FileBar } from './post';
-import { Avatar, PhRun, Typed, Verified } from './rich';
+import { CommentTile, Thread } from './cmt';
 import { ORIGIN_URL } from '@/lib/links';
 import { IconBtn, confirmDlg, sheet, toast } from './ui';
 
@@ -46,40 +46,40 @@ export function countJeypPlay(id: number) {
   const q = ls.json<Record<string, number>>('jeyp_plays', {}); q[id] = (q[id] || 0) + 1; ls.set('jeyp_plays', JSON.stringify(q)); flushPlays();
 }
 
-function CmtRow({ c, onDel }: { c: { id: number; body: string; created: number; owner: string; name: string; av_ver: number; verified: boolean; can_del: boolean; ph?: string }; onDel: () => void }) {
-  const s = useStore(); const wasRun = useRef(false); if (c.ph) wasRun.current = true;
-  return <div style={{ display: 'flex', gap: 10, padding: '8px 0' }}>
-    <Avatar url={c.av_ver ? `/users/${c.owner}/avatar?v=${c.av_ver}` : null} name={c.name || c.owner} size={34} />
-    <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center', fontWeight: 800, fontSize: 13.5 }}>{c.owner}{c.verified ? <Verified u={c.owner} /> : null}<span style={{ color: 'var(--sub)', fontWeight: 500, fontSize: 12, marginLeft: 8 }}>{s.when(c.created)}</span></div>
-      {c.ph && !c.body ? <PhRun label={c.ph} /> : null}
-      {c.body ? <div style={{ fontSize: 14.5, lineHeight: 1.4, wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>{c.owner === 'ddouq' ? <Typed text={c.body} from0={wasRun.current} hideQuote /> : c.body}</div> : null}</div>
-    {c.can_del ? <IconBtn n="delete_outline_rounded" color="var(--sub)" onClick={onDel} /> : null}
-  </div>;
-}
-/** Sheet komentar Jeyp. */
+/** Sheet komentar Jeyp: tampilan dan fitur sama dengan komentar post (balas, sorot, sematkan, hapus, ddouq). */
 function JeypComments({ a, onCount }: { a: JeypItem; onCount: (n: number) => void }) {
   const s = useStore(); const r = useRouter();
-  type C = { id: number; body: string; created: number; owner: string; name: string; av_ver: number; verified: boolean; mine: boolean; can_del: boolean; ph?: string };
-  const [items, setItems] = useState<C[]>([]); const [next, setNext] = useState(0); const [loading, setLoading] = useState(true); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
-  const load = async (off: number) => { try { const j = await Api.req('GET', `/jeyp/${a.id}/comments?off=${off}`); const got: C[] = Array.isArray(j.items) ? j.items : []; setItems((c) => off === 0 ? got : [...c, ...got.filter((n) => !c.some((o) => o.id === n.id))]); setNext(Number(j.next) || 0); } catch (e) { if (!(e instanceof Error && e.message === 'network')) toast(store.err(e), { bad: true }); } setLoading(false); };
-  useEffect(() => { load(0); }, []);
+  const [items, setItems] = useState<any[]>([]); const [loading, setLoading] = useState(true); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef('');
+  const load = async () => { try { const j = await Api.req('GET', `/jeyp/${a.id}/comments`); setItems((Array.isArray(j.items) ? j.items : []).map((c: any) => ({ ...c }))); } catch (e) { if (!(e instanceof Error && e.message === 'network')) toast(store.err(e), { bad: true }); } setLoading(false); };
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // balasan ddouq: polling cepat selama ada komentar yang sedang diproses, atau 25 dtk setelah menandai @ddouq
-  const fastUntil = useRef(0); const itemsRef = useRef<C[]>([]); itemsRef.current = items; const polling = useRef(false);
+  const fastUntil = useRef(0); const itemsRef = useRef<any[]>([]); itemsRef.current = items; const polling = useRef(false);
   useEffect(() => {
     const t = setInterval(async () => {
       if (polling.current || document.visibilityState !== 'visible' || !(fastUntil.current > Date.now() || itemsRef.current.some((c) => c.ph))) return;
-      polling.current = true; try { await load(0); } catch {} polling.current = false;
+      polling.current = true; try { await load(); } catch {} polling.current = false;
     }, 700); return () => clearInterval(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const send = async () => { const b = txt.trim(); if (!b || busy) return; if (!store.me) { r.push('/login'); return; } if (/@ddouq/i.test(b)) fastUntil.current = Date.now() + 25000; setBusy(true); try { const j = await Api.req('POST', `/jeyp/${a.id}/comments`, { body: b.slice(0, 500) }); setTxt(''); if (j.comments != null) onCount(Number(j.comments)); await load(0); } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); };
-  const del = async (c: C) => { try { const j = await Api.req('DELETE', `/jeyp/comments/${c.id}`); setItems((x) => x.filter((e) => e.id !== c.id)); onCount(j?.comments != null ? Number(j.comments) : Math.max(0, (a.comments ?? 0) - 1)); } catch (e) { toast(store.err(e), { bad: true }); } };
+  const send = async () => {
+    const b = txt.trim(); if (!b || b === autoTag.current.trim() || busy) return; if (!store.me) { r.push('/login'); return; } if (/@ddouq/i.test(b)) fastUntil.current = Date.now() + 25000; setBusy(true);
+    try { const j = await Api.req('POST', `/jeyp/${a.id}/comments`, { text: b.slice(0, 500), parent: replyTo?.id }); setTxt(''); setReplyTo(null); autoTag.current = ''; if (j.comments != null) onCount(Number(j.comments)); await load(); } catch (e) { toast(store.err(e), { bad: true }); }
+    setBusy(false);
+  };
+  const reply = (c: any) => { const tag = `@${c.username} `; const body = txt.startsWith(autoTag.current) ? txt.slice(autoTag.current.length) : txt; autoTag.current = tag; setTxt(tag + body); setReplyTo(c); };
+  const del = async (c: any) => {
+    if (!(await confirmDlg(s.t('delete'), s.t('delete_cmt_q'), s.t('delete'), true))) return;
+    try { const j = await Api.req('DELETE', `/jeyp/comments/${c.id}`); if (replyTo?.id === c.id) setReplyTo(null); await load(); if (j?.comments != null) onCount(Number(j.comments)); } catch (e) { toast(store.err(e), { bad: true }); }
+  };
+  const pin = async (c: any) => { try { const j = await Api.req('POST', `/jeyp/comments/${c.id}/pin`); setItems((l) => l.map((e) => ({ ...e, pinned: e.id === c.id ? j.pinned === true : false }))); toast(s.t(j.pinned === true ? 'pinned' : 'unpin')); } catch (e) { toast(store.err(e), { bad: true }); } };
+  const like = async (c: any) => { if (!store.me) { toast(s.t('need_login')); return; } try { const j = await Api.req('POST', `/jeyp/comments/${c.id}/like`); setItems((l) => l.map((e) => (e.id === c.id ? { ...e, liked: j.liked, likes: j.likes } : e))); } catch (e) { toast(store.err(e), { bad: true }); } };
   return <div style={{ padding: '4px 0 8px' }}>
     <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 10 }}>{s.t('comments')}</div>
     <div style={{ maxHeight: '48vh', overflow: 'auto' }}>
       {!loading && !items.length ? <div style={{ color: 'var(--sub)', textAlign: 'center', padding: '24px 0' }}>{s.t('jeyp_cmt_empty')}</div> : null}
-      {items.map((c) => <CmtRow key={c.id} c={c} onDel={() => del(c)} />)}
-      {next > 0 ? <button className="tap" onClick={() => load(next)} style={{ width: '100%', padding: 10, color: 'var(--sub)', fontWeight: 700 }}>...</button> : null}
+      <Thread cmts={items} tile={(c, d) => <CommentTile c={c} depth={d} postOwner={a.owner} onReply={() => reply(c)} onLike={() => like(c)} onDelete={() => del(c)} onPin={() => pin(c)} />} />
     </div>
+    {replyTo ? <div className="row2" style={{ paddingTop: 8 }}><div className="rplsnip" style={{ flex: 1 }}><b>{s.t('replying').replace('{n}', `${replyTo.name}`)}</b><span>{String(replyTo.text ?? '').replace(/\s+/g, ' ').slice(0, 120) || '…'}</span></div>
+      <button className="tap" aria-label="Batal" onClick={() => { if (txt.startsWith(autoTag.current)) setTxt(txt.slice(autoTag.current.length)); autoTag.current = ''; setReplyTo(null); }} style={{ color: 'var(--sub)' }}><Icon n="close_rounded" size={18} /></button></div> : null}
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10, background: 'var(--soft)', borderRadius: 24, padding: '6px 6px 6px 14px' }}>
       <input value={txt} maxLength={500} onChange={(e) => setTxt(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} placeholder={s.t('comment_ph')} style={{ flex: 1, minWidth: 0, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit' }} />
       <IconBtn n="send_rounded" onClick={send} />

@@ -886,6 +886,10 @@ test('Jeyp: satu Jeyp lewat ?id= dan komentar membawa field ph', async () => {
   const all = await call('GET', '/jeyp', { token: t }); const id = all.items.find((x) => x.title === 'Satu').id;
   const one = await call('GET', `/jeyp?id=${id}`, { token: t }); assert.equal(one.items.length, 1); assert.equal(one.items[0].id, id);
   assert.equal((await call('POST', `/jeyp/${id}/comments`, { token: t, body: { body: 'halo' } })).ok, true);
-  assert.equal((await call('GET', `/jeyp/${id}/comments`, { token: t })).items[0].ph, '');
+  const cl = (await call('GET', `/jeyp/${id}/comments`, { token: t })).items; assert.equal(cl[0].ph, ''); assert.equal(cl[0].text, 'halo'); assert.equal(cl[0].mine, true);
+  const rp = await call('POST', `/jeyp/${id}/comments`, { token: t, body: { text: 'balasan', parent: cl[0].id } }); assert.ok(rp.id);
+  assert.equal((await call('POST', `/jeyp/comments/${cl[0].id}/like`, { token: t })).likes, 1);
+  assert.equal((await call('POST', `/jeyp/comments/${cl[0].id}/pin`, { token: t })).pinned, true);
+  const c2 = (await call('GET', `/jeyp/${id}/comments`, { token: t })).items; assert.equal(c2.find((x) => x.id === rp.id).parent, cl[0].id); assert.equal(c2[0].liked, true);
   assert.equal((await call('POST', `/jeyp/${id}/comments`, { token: t, body: { body: 'woi @ddouq' } })).error, 'ddouq_locked');
 });

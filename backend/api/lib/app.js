@@ -1511,22 +1511,55 @@ route('POST', /^\/jeyp\/(\d+)\/play$/, async (c, m) => {
   if (!r) throw new ApiErr('not_found', 404);
   return { ok: true, plays: Number(r.plays) };
 });
+const JCM_SQL = `select k.id, k.parent, k.body, k.created, k.owner, k.ph_state, k.likes, k.pinned, u.username, u.name, u.av_ver, u.verified,
+  exists(select 1 from jeyp_comment_likes l where l.comment_id=k.id and l.user_id=$2) liked from jeyp_comments k join users u on u.id=k.owner`;
+/** Komentar Jeyp: bentuk sama dengan komentar post (balasan, sorot, sematan), urut lama ke baru. */
+const jcv = (r, vid, jowner) => ({
+  id: Number(r.id), parent: r.parent ? Number(r.parent) : 0, username: r.username, name: r.name,
+  avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, verified: r.verified === true,
+  text: r.body, long: false, audios: [], audio: null, likes: r.likes || 0, liked: r.liked === true, created: Number(r.created),
+  mine: vid > 0 && Number(r.owner) === vid, pinned: r.pinned === true, ptag: false, ph: r.ph_state || '',
+  can_del: vid > 0 && (Number(r.owner) === vid || Number(jowner) === vid),
+});
 route('GET', /^\/jeyp\/(\d+)\/comments$/, async (c, m) => {
-  const off = Math.max(0, parseInt(c.query.off, 10) || 0), lim = 30, vid = c.me ? Number(c.me.id) : 0;
+  const vid = c.me ? Number(c.me.id) : 0;
   const j = await one('select owner from jeyp where id=$1', [m[1]]); if (!j) throw new ApiErr('not_found', 404);
-  const rows = await many(`select k.id, k.body, k.created, k.owner, k.ph_state, u.username, u.name, u.av_ver, u.verified from jeyp_comments k join users u on u.id=k.owner where k.jeyp_id=$1 and u.status='active' order by k.id desc offset ${off} limit ${lim + 1}`, [m[1]]);
-  return { items: rows.slice(0, lim).map((r) => ({ id: Number(r.id), body: r.body, created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, ph: r.ph_state || '', mine: vid > 0 && Number(r.owner) === vid, can_del: vid > 0 && (Number(r.owner) === vid || Number(j.owner) === vid) })), next: rows.length > lim ? off + lim : 0 };
+  const rows = await many(`${JCM_SQL} where k.jeyp_id=$1 and u.status='active' order by k.id asc limit 500`, [m[1], vid]);
+  return { items: rows.map((r) => jcv(r, vid, j.owner)) };
 });
 route('POST', /^\/jeyp\/(\d+)\/comments$/, async (c, m) => {
-  const u = c.need(); await hit(`jcmt:${u.id}`, 20, 60);
-  const b = c.body || {}; const body = String(b?.body ?? '').trim();
+  const u = c.need(); await hit(`jcmt:${u.id}`, 40, 600);
+  const b = c.body || {}; const body = String(b.text ?? b.body ?? '').trim();
   if (!body) throw new ApiErr('empty', 400);
-  if (body.length > 500) throw new ApiErr('too_long', 400);
+  if (body.length > 500) throw new ApiErr('too_long', 413);
   if (!(await one('select 1 x from jeyp where id=$1', [m[1]]))) throw new ApiErr('not_found', 404);
   await needddouqTag(u, body); // @ddouq hanya untuk akun yang diberi izin
-  const r = await one('insert into jeyp_comments(jeyp_id, owner, body, created) values ($1,$2,$3,$4) returning id', [m[1], u.id, body, now()]);
-  if (PH_TAG.test(body) && await PH.accessOf(u.id)) await PH.later(ddouqJeypReply(u, Number(m[1]), body));
+  let parent = null;
+  if (b.parent) { const pr = await one('select id from jeyp_comments where id=$1 and jeyp_id=$2', [b.parent, m[1]]); if (!pr) throw new ApiErr('not_found', 404); parent = pr.id; }
+  const r = await one('insert into jeyp_comments(jeyp_id, owner, body, created, parent) values ($1,$2,$3,$4,$5) returning id', [m[1], u.id, body, now(), parent]);
+  if (PH_TAG.test(body) && await PH.accessOf(u.id)) await PH.later(ddouqJeypReply(u, Number(m[1]), body, Number(r.id)));
   return { ok: true, id: Number(r.id), comments: (await one('select count(*)::int n from jeyp_comments where jeyp_id=$1', [m[1]])).n };
+});
+route('POST', /^\/jeyp\/comments\/(\d+)\/like$/, async (c, m) => {
+  const u = c.need(); await hit(`jcl:${u.id}`, 120, 60);
+  if (!(await one('select 1 x from jeyp_comments where id=$1', [m[1]]))) throw new ApiErr('not_found', 404);
+  return tx(async (t) => {
+    const d = await t.query('delete from jeyp_comment_likes where user_id=$1 and comment_id=$2', [u.id, m[1]]);
+    const liked = !d.rowCount;
+    if (liked) await t.query('insert into jeyp_comment_likes(user_id, comment_id) values ($1,$2)', [u.id, m[1]]);
+    const r = await t.query('update jeyp_comments set likes=greatest(0, likes + $2) where id=$1 returning likes', [m[1], liked ? 1 : -1]);
+    return { liked, likes: r.rows[0].likes };
+  });
+});
+route('POST', /^\/jeyp\/comments\/(\d+)\/pin$/, async (c, m) => {
+  const u = c.need();
+  const r = await one('select k.id, k.jeyp_id, k.parent, k.pinned, j.owner jowner from jeyp_comments k join jeyp j on j.id=k.jeyp_id where k.id=$1', [m[1]]);
+  if (!r) throw new ApiErr('not_found', 404);
+  if (Number(r.jowner) !== Number(u.id)) throw new ApiErr('forbidden', 403);
+  if (r.parent) throw new ApiErr('bad_request');
+  const on = !r.pinned;
+  await tx(async (t) => { await t.query('update jeyp_comments set pinned=false where jeyp_id=$1', [r.jeyp_id]); if (on) await t.query('update jeyp_comments set pinned=true where id=$1', [r.id]); });
+  return { pinned: on };
 });
 route('DELETE', /^\/jeyp\/comments\/(\d+)$/, async (c, m) => {
   const u = c.need();
@@ -1958,14 +1991,14 @@ async function ddouqReply(u, postId, parentId, text, free = false) {
 }
 
 /** Balasan ddouq di komentar Jeyp: sama seperti di post (animasi sesuai kerjanya, jawaban mengetik), tapi tersimpan di jeyp_comments. */
-async function ddouqJeypReply(u, jid, text) {
+async function ddouqJeypReply(u, jid, text, parentId) {
   let cid = 0;
   try {
     const ph = await PH.ddouqUser(); if (!ph || Number(u.id) === Number(ph.id)) return;
     const j = await one('select j.title, j.secs, o.username ou from jeyp j join users o on o.id=j.owner where j.id=$1', [jid]);
     if (!j) return;
     const clean = String(text).replace(/@(?:ddouq|ddouq)(?![a-z0-9_])/ig, '').trim() || 'halo';
-    cid = Number((await one(`insert into jeyp_comments(jeyp_id, owner, body, created, ph_state) values ($1,$2,'',$3,'run:mikir') returning id`, [jid, ph.id, now()])).id);
+    cid = Number((await one(`insert into jeyp_comments(jeyp_id, owner, body, created, ph_state, parent) values ($1,$2,'',$3,'run:mikir',$4) returning id`, [jid, ph.id, now(), parentId || null])).id);
     const label = (st) => { const x = st[st.length - 1]; return x ? `run:${x.k}|${x.t}`.slice(0, 120) : 'run:mikir'; };
     const env = { step: (k, t) => { q('update jeyp_comments set ph_state=$2 where id=$1', [cid, `run:${k}|${t}`.slice(0, 120)]).catch(() => {}); }, link() {}, sources: [] };
     const note = await PH.jeypNote(jid, env);

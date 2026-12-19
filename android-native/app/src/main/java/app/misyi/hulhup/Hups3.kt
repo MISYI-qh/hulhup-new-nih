@@ -135,22 +135,7 @@ import org.json.JSONObject
         try { val j = Api.req("POST", "/comments/${c.optInt("id")}/like"); c.put("liked", j.opt("liked")); c.put("likes", j.opt("likes")); tick++ } catch (e: Exception) { toast(s.err(e), true) }
     }
 
-    /** Urutan tampilan: komentar utama (yang disematkan di atas), lalu semua balasannya. Menjorok maksimal 3 tingkat. */
-    fun flat(): List<Pair<JSONObject, Int>> {
-        val kids = HashMap<Int, MutableList<JSONObject>>(); val ids = cmts.map { it.optInt("id") }.toSet()
-        for (c in cmts) { var p = c.optInt("parent"); if (p != 0 && p !in ids) p = 0; kids.getOrPut(p) { mutableListOf() }.add(c) }
-        val top = (kids[0] ?: mutableListOf()).sortedByDescending { if (it.optBoolean("pinned")) 1 else 0 }
-        val out = mutableListOf<Pair<JSONObject, Int>>()
-        top.forEach { c ->
-            val all = mutableListOf<Pair<JSONObject, Int>>()
-            fun w2(x: JSONObject, d: Int) { all.add(x to d); kids[x.optInt("id")]?.forEach { w2(it, d + 1) } }
-            kids[c.optInt("id")]?.forEach { w2(it, 1) }
-            out.add(c to 0)
-            if (all.size <= 2 || c.optInt("id") in openT || all.any { it.first.optInt("id") == hl }) out.addAll(all)
-            else { out.addAll(all.take(2)); out.add(JSONObject().put("id", -c.optInt("id")).put("more", all.size - 2).put("top", c.optInt("id")) to 1) }
-        }
-        return out
-    }
+    fun flat() = flatThread(cmts, openT, hl)
 
     val p = a
     Column(Modifier.fillMaxSize()) {
@@ -220,7 +205,24 @@ import org.json.JSONObject
     }
 }
 
-@Composable fun CommentTile(c: JSONObject, depth: Int, postId: Int, postOwner: String, scope: Any?, onReply: () -> Unit, onLike: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit, rev: Int = 0) {
+/** Urutan tampilan komentar: komentar utama (yang disematkan di atas), lalu semua balasannya. Menjorok maksimal 3 tingkat; balasan lebih dari 2 dilipat kecuali utasnya dibuka ([openT]) atau berisi komentar sorotan ([hl]). */
+fun flatThread(cmts: List<JSONObject>, openT: List<Int>, hl: Int?): List<Pair<JSONObject, Int>> {
+    val kids = HashMap<Int, MutableList<JSONObject>>(); val ids = cmts.map { it.optInt("id") }.toSet()
+    for (c in cmts) { var p = c.optInt("parent"); if (p != 0 && p !in ids) p = 0; kids.getOrPut(p) { mutableListOf() }.add(c) }
+    val top = (kids[0] ?: mutableListOf()).sortedByDescending { if (it.optBoolean("pinned")) 1 else 0 }
+    val out = mutableListOf<Pair<JSONObject, Int>>()
+    top.forEach { c ->
+        val all = mutableListOf<Pair<JSONObject, Int>>()
+        fun w2(x: JSONObject, d: Int) { all.add(x to d); kids[x.optInt("id")]?.forEach { w2(it, d + 1) } }
+        kids[c.optInt("id")]?.forEach { w2(it, 1) }
+        out.add(c to 0)
+        if (all.size <= 2 || c.optInt("id") in openT || all.any { it.first.optInt("id") == hl }) out.addAll(all)
+        else { out.addAll(all.take(2)); out.add(JSONObject().put("id", -c.optInt("id")).put("more", all.size - 2).put("top", c.optInt("id")) to 1) }
+    }
+    return out
+}
+
+@Composable fun CommentTile(c: JSONObject, depth: Int, postId: Int, postOwner: String, scope: Any?, onReply: () -> Unit, onLike: () -> Unit, onDelete: () -> Unit, onPin: () -> Unit, rev: Int = 0, jeyp: Boolean = false) {
     val s = Store; val sc = rememberCoroutineScope()
     var full by remember(c.optInt("id")) { mutableStateOf<String?>(null) }
     var loadingFull by remember { mutableStateOf(false) }
@@ -233,10 +235,10 @@ import org.json.JSONObject
         val iAmOwner = s.me?.username == postOwner
         val r = sheet<String> { done ->
             Column {
-                PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share); Spacer(Modifier.height(10.dp))
+                if (!jeyp) { PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share); Spacer(Modifier.height(10.dp)) }
                 if (iAmOwner && c.optInt("parent") == 0) { PBtn(s.t(if (c.optBoolean("pinned")) "unpin" else "pin"), { done("pin") }, ghost = true, icon = Icons.Outlined.PushPin); Spacer(Modifier.height(10.dp)) }
                 if (c.optBoolean("mine") || iAmOwner) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Icons.Rounded.DeleteOutline, fgc = Heart)
-                if (!c.optBoolean("mine") && s.me != null) { if (iAmOwner) Spacer(Modifier.height(10.dp)); PBtn(s.t("report_cmt"), { done("report") }, ghost = true, icon = Icons.Outlined.Flag) }
+                if (!jeyp && !c.optBoolean("mine") && s.me != null) { if (iAmOwner) Spacer(Modifier.height(10.dp)); PBtn(s.t("report_cmt"), { done("report") }, ghost = true, icon = Icons.Outlined.Flag) }
             }
         }
         when (r) { "share" -> shareUrl(commentLink(postId, c.optInt("id"))); "pin" -> onPin(); "delete" -> onDelete(); "report" -> reportSheet(comment = c.optInt("id")) }
@@ -268,7 +270,7 @@ import org.json.JSONObject
                 ActBtn(HK.sorot, liked, c.optInt("likes")) { onLike() }
                 Tap(onTap = if (s.me == null) ({ toast(s.t("need_login")) }) else onReply) { HText(s.t("reply"), 13f, FontWeight.Bold, sub(), Modifier.padding(8.dp)) }
                 Spacer(Modifier.weight(1f))
-                Tap(onTap = { sc.launch { menu() } }) { Icon(Icons.Rounded.MoreHoriz, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+                if (!jeyp || c.optBoolean("mine") || s.me?.username == postOwner) Tap(onTap = { sc.launch { menu() } }) { Icon(Icons.Rounded.MoreHoriz, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
             }
         }
     }

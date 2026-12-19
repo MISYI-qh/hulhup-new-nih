@@ -571,7 +571,6 @@ object Strings {
         "jeyp_cmt" to listOf("Komentar", "Comments"),
         "jeyp_cmt_ph" to listOf("Tulis komentar...", "Write a comment..."),
         "jeyp_cmt_empty" to listOf("Belum ada komentar", "No comments yet"),
-        "jeyp_cmt_send" to listOf("Kirim", "Send"),
         "offline_info" to listOf("Tanpa internet: menampilkan data tersimpan", "Offline: showing saved data"),
         "jeyp_from" to listOf("Audio dari Jeyp", "Audio from Jeyp"),
         "jeyp_del" to listOf("Hapus dari Jeyp", "Remove from Jeyp"),

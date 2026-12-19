@@ -5,9 +5,10 @@ import { GuestCover } from './guest';
 import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast } from './ui';
+import { CommentTile, Thread } from './cmt';
 import { Pick, reportSheet, uploadAud, audSplit, withLabels } from './aud';
-import { Avatar, PostMedia, MentionBar, MentionText, PhRun, Typed, QuoteSlot, pullQuote, quoteRef, badgeColor } from './rich';
-import { ActBtn, TopicTag, PostFiles, bgmUrl, FileBar, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
+import { Avatar, PostMedia, MentionBar, MentionText, QuoteSlot, pullQuote, quoteRef } from './rich';
+import { TopicTag, PostFiles, bgmUrl, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
 import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
 import { packMeta, prepAudio, prepImage } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
@@ -52,35 +53,6 @@ function MediaEditor({ items, set }: { items: string[]; set: (v: string[]) => vo
 
 // ---------- komentar ----------
 /** Jawaban ddouq muncul bertahap seperti diketik; teks lama (sudah selesai) langsung tampil utuh. */
-function CommentTile({ c, depth, postId, postOwner, scope, onReply, onLike, onDelete, onPin }: { c: any; depth: number; postId: number; postOwner: string; scope: unknown; onReply: () => void; onLike: () => void; onDelete: () => void; onPin: () => void }) {
-  const s = useStore(); const n = useNav(); const [full, setFull] = useState<string | null>(null); const [lf, setLf] = useState(false);
-  const wasRun = useRef(false); if (c.ph) wasRun.current = true;
-  const iAmOwner = s.me?.username === postOwner; const isAuthor = `${c.username}` === postOwner; const shown = full ?? `${c.text}`;
-  const loadFull = async () => { setLf(true); try { setFull((await Api.req('GET', `/comments/${c.id}/text`)).text); } catch (e) { toast(store.err(e), { bad: true }); } setLf(false); };
-  const menu = () => sheet((close) => <div className="stack" style={{ gap: 10 }}>
-    <PBtn ghost hk="share" onClick={() => { close(); shareUrl(commentLink(postId, c.id)); }}>{s.t('share')}</PBtn>
-    {iAmOwner && c.parent === 0 ? <PBtn ghost icon="push_pin_outlined" onClick={() => { close(); onPin(); }}>{s.t(c.pinned ? 'unpin' : 'pin')}</PBtn> : null}
-    {c.mine === true || iAmOwner ? <PBtn ghost icon="delete_outline_rounded" fg="var(--heart)" onClick={() => { close(); onDelete(); }}>{s.t('delete')}</PBtn> : null}
-    {c.mine !== true && s.me ? <PBtn ghost icon="flag_outlined" onClick={() => { close(); reportSheet({ comment: c.id }); }}>{s.t('report_cmt')}</PBtn> : null}</div>);
-  return <div style={{ paddingLeft: depth * 16, paddingBottom: 14, display: 'flex', alignItems: 'flex-start' }}>
-    {depth > 0 ? <span style={{ width: 2, height: 34, margin: '4px 10px 0 0', background: 'color-mix(in srgb, var(--ink) 12%, transparent)', borderRadius: 1, flex: 'none' }} /> : null}
-    <button className="tap" onClick={() => n.push(`/@${c.username}`)} aria-label={c.name}><Avatar url={c.avatar} name={`${c.name}`} size={34} /></button>
-    <div style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
-      <div className="row2" style={{ gap: 0, flexWrap: 'wrap' }}><b style={{ fontWeight: 800, fontSize: 14.5 }}>{c.username}</b>{c.verified === true ? <Icon n="verified_rounded" size={14} color={badgeColor(`${c.username}`)} style={{ marginLeft: 3 }} /> : null}
-        {isAuthor ? <span style={{ marginLeft: 6, padding: '2px 7px', borderRadius: 8, background: 'var(--ink)', color: 'var(--bg)', fontSize: 10.5, fontWeight: 800 }}>{s.t('author')}</span> : null}
-        <span style={{ marginLeft: 8, color: 'var(--sub)', fontSize: 12 }}>{s.when(Number(c.created))}</span></div>
-      {c.pinned ? <div className="row2" style={{ gap: 4, marginTop: 2, color: 'var(--sub)', fontSize: 11.5, fontWeight: 700 }}><Icon n="push_pin_rounded" size={12} />{s.t('pinned')}</div> : null}
-      {c.ph && !shown ? <PhRun label={`${c.ph}`} /> : null}
-      {shown ? <div style={{ marginTop: 3 }}>{c.username === 'ddouq' ? <Typed text={shown} from0={wasRun.current} ptag={c.ptag === true} hideQuote style={{ fontSize: 15, lineHeight: 1.45 }} /> : <MentionText text={shown} ptag={c.ptag === true} hideQuote={false} style={{ fontSize: 15, lineHeight: 1.45 }} />}</div> : null}
-      {!c.ph && c.username === 'ddouq' && shown ? <div style={{ marginTop: 6 }}><PostMedia text={shown} /></div> : null}
-      {c.long === true && full == null ? <button className="tap" style={{ paddingTop: 4, color: 'var(--acc)', fontWeight: 700, fontSize: 13.5 }} onClick={lf ? undefined : loadFull}>{lf ? '…' : s.t('read_more')}</button> : null}
-      {arr(c.audios).map((x, i) => <FileBar key={i} keyId={-(1000000000 + c.id * 4 + i)} url={`${x.url}`} secs={Number(x.secs)} scope={scope} />)}
-      <div className="row2" style={{ gap: 0 }}><ActBtn k="sorot" onClick={onLike} on={c.liked === true} count={Number(c.likes)} />
-        <button className="tap" style={{ padding: 8, color: 'var(--sub)', fontWeight: 700, fontSize: 13 }} onClick={s.me ? onReply : () => toast(s.t('need_login'))}>{s.t('reply')}</button>
-        <span style={{ flex: 1 }} /><button className="tap" style={{ padding: 8, color: 'var(--sub)' }} onClick={menu} aria-label="Menu"><Icon n="more_horiz_rounded" size={20} /></button></div>
-    </div></div>;
-}
-
 // ---------- halaman post ----------
 export function PostScreen({ id, comment, seed, initial }: { id: number; comment?: number; seed?: A | null; initial?: { post?: any; text?: string | null; comments?: unknown[] } | null }) {
   const s = useStore(); const n = useNav();
@@ -130,21 +102,6 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
   const pin = async (c: any) => { try { const j = await Api.req('POST', `/comments/${c.id}/pin`); setCmts((l) => l.map((e) => ({ ...e, pinned: e.id === c.id ? j.pinned === true : false }))); toast(s.t(j.pinned === true ? 'pinned' : 'unpin')); } catch (e) { toast(s.err(e), { bad: true }); } };
   const like = async (c: any) => { if (!s.me) { toast(s.t('need_login')); return; } try { const j = await Api.req('POST', `/comments/${c.id}/like`); setCmts((l) => l.map((e) => (e.id === c.id ? { ...e, liked: j.liked, likes: j.likes } : e))); } catch (e) { toast(s.err(e), { bad: true }); } };
 
-  /** Urutan tampilan: komentar utama (yang disematkan di atas), lalu semua balasannya. Menjorok maksimal 3 tingkat. */
-  const flat = () => {
-    const kids = new Map<number, any[]>(); const ids = new Set(cmts.map((c) => c.id));
-    for (const c of cmts) { let p = c.parent as number; if (p !== 0 && !ids.has(p)) p = 0; (kids.get(p) ?? kids.set(p, []).get(p)!).push(c); }
-    const top = [...(kids.get(0) ?? [])].sort((x, y) => (y.pinned ? 1 : 0) - (x.pinned ? 1 : 0)); const out: [any, number][] = [];
-    const walk = (c: any, d: number) => { out.push([c, d]); for (const k of kids.get(c.id) ?? []) walk(k, d + 1); };
-    top.forEach((c) => {
-      const all: [any, number][] = []; const w2 = (x: any, d: number) => { all.push([x, d]); for (const k of kids.get(x.id) ?? []) w2(k, d + 1); };
-      for (const k of kids.get(c.id) ?? []) w2(k, 1);
-      out.push([c, 0]);
-      if (all.length <= 2 || openT.has(c.id) || all.some(([x]) => x.id === hl)) out.push(...all);
-      else { out.push(...all.slice(0, 2)); out.push([{ id: -c.id, more: all.length - 2, top: c.id }, 1]); }
-    });
-    void walk; return out;
-  };
   useUnlock(a);
   const p = a; const shown = text || p?.text || '';
   return <div className="app" style={{ height: '100dvh' }}>
@@ -164,7 +121,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
       <hr style={{ border: 0, borderTop: '1px solid var(--hair)', margin: '12px 0' }} />
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>{s.t('comments')} ({p.comments})</div>
       {!cmts.length ? <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--sub)' }}>{s.t('empty_cmt')}</div> : null}
-      {flat().map(([c, d]) => c.more ? <button key={c.id} className="tap" style={{ paddingLeft: 16 + d * 16, paddingBottom: 14, color: 'var(--acc)', fontWeight: 700, fontSize: 13.5 }} onClick={() => setOpenT((m) => new Set(m).add(c.top))}>{s.t('more_replies').replace('{n}', `${c.more}`)}</button> : <div key={c.id} id={`c${c.id}`} className={hl === c.id ? 'hl' : undefined}><CommentTile c={c} depth={d > 3 ? 3 : d} postId={p.id} postOwner={p.owner} scope={scope.current} onReply={() => reply(c)} onLike={() => like(c)} onDelete={() => del(c)} onPin={() => pin(c)} /></div>)}
+      <Thread cmts={cmts} hl={hl} tile={(c, d) => <CommentTile c={c} depth={d} postOwner={p.owner} scope={scope.current} onReply={() => reply(c)} onLike={() => like(c)} onDelete={() => del(c)} onPin={() => pin(c)} onShare={() => shareUrl(commentLink(p.id, c.id))} onReport={() => reportSheet({ comment: c.id })} />} />
     </div> : null}</div>
     {!s.me ? <div style={{ padding: '8px 16px 14px' }}><PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login_comment')}</PBtn></div>
       : <div className="cmtbar"><MentionBar value={input} onPick={setInput} />
