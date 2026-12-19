@@ -58,7 +58,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
   const s = useStore(); const n = useNav();
   const [a, setA] = useState<A | null>(() => seed ?? (initial?.post ? new A(initial.post) : null)); const [text, setText] = useState(seed?.text ?? initial?.text ?? initial?.post?.desc ?? seed?.desc ?? ''); const [cmts, setCmts] = useState<any[]>(() => arr(initial?.comments).map((c: any) => ({ ...c })));
   const [loading, setLoading] = useState(!initial?.post), [sending, setSending] = useState(false); const [err, setErr] = useState<string | null>(null);
-  const [input, setInput] = useState(''); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef(''); const [hl, setHl] = useState<number | null>(comment ?? null); const [openT, setOpenT] = useState<Set<number>>(new Set());
+  const [input, setInput] = useState(''); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef(''); const [hl, setHl] = useState<number | null>(comment ?? null)
   const scope = useRef({}); const ta = useRef<HTMLTextAreaElement>(null); const busy = useRef(false);
   const comments = async () => setCmts(arr((await Api.req('GET', `/posts/${id}/comments`)).items).map((c) => ({ ...c })));
   const bgm = (p: A) => { if (p.bgm && p.files.length) store.playBgm(p.id, bgmUrl(p), scope.current); };

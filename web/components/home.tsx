@@ -141,7 +141,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
       </>}
     </div>
-    <div style={{ padding: '6px 24px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{seg(1, 'hups', s.t('hups'))}{s.me?.username === 'hulhup' ? <button className="tap" aria-label={s.t('adm_title')} onClick={() => n.push('/admin')} style={{ width: 46, height: 44, display: 'grid', placeItems: 'center', color: 'var(--sub)' }}><Icon n="shield_rounded" size={21} /></button> : null}{seg(2, 'jeyp', s.t('jeyp'))}</div></div>
+    <div style={{ padding: '6px 24px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{seg(1, 'hups', s.t('hups'))}{seg(2, 'jeyp', s.t('jeyp'))}</div></div>
     <SideMenu open={menu} close={() => setMenu(false)} />
   </div>;
 }

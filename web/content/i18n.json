@@ -1895,85 +1895,9 @@
 "mencabut izin ddouq dari akunmu",
 "removed ddouq access from your account"
 ],
-"pz_title": [
-"Izin ddouq",
-"ddouq access"
-],
-"pz_sub": [
-"Hanya akun berizin yang bisa tag @ddouq. Izin diberikan dari sini, pemiliknya langsung dapat notifikasi.",
-"Only accounts with access can tag @ddouq. Grant it here and the owner gets a notification."
-],
-"pz_holders": [
-"Pemegang izin",
-"Access holders"
-],
-"pz_quota": [
-"Jatah bawaan: {l} jam per {w} jam",
-"Default quota: {l} h per {w} h"
-],
-"pz_search": [
-"Cari akun untuk diberi izin",
-"Find an account to grant access"
-],
-"pz_grant": [
-"Beri izin",
-"Grant access"
-],
-"pz_has": [
-"Berizin",
-"Has access"
-],
-"pz_revoke": [
-"Cabut izin",
-"Revoke access"
-],
-"pz_revoke_q": [
-"Izin ddouq @{u} akan dicabut dan dia diberi tahu lewat notifikasi.",
-"@{u} will lose ddouq access and get a notification."
-],
-"pz_unl": [
-"Tanpa batas",
-"Unlimited"
-],
-"pz_limit": [
-"Atur jatah",
-"Set quota"
-],
-"pz_limit_ph": [
-"Jatah dalam jam (kosong = bawaan)",
-"Quota in hours (empty = default)"
-],
-"pz_used": [
-"{u} / {l} jam terpakai",
-"{u} / {l} h used"
-],
-"pz_used_unl": [
-"{u} jam terpakai · tanpa batas",
-"{u} h used · unlimited"
-],
-"pz_none": [
-"Belum ada pemegang izin",
-"No access holders yet"
-],
-"pz_ok_grant": [
-"Izin diberikan, pemilik diberi tahu",
-"Access granted, owner notified"
-],
-"pz_ok_revoke": [
-"Izin dicabut",
-"Access revoked"
-],
-"pz_saved": [
-"Tersimpan",
-"Saved"
-],
 "pz_locked_tag": [
 "ddouq · fitur ini belum tersedia di akun anda",
 "ddouq · this feature is not available on your account"
-],
-"pz_note": [
-"Tag @ddouq hanya membalas komentar dan memakai jatah akun pemberi tag. ddouq tidak bisa membuat post.",
-"Tagging @ddouq only gets a reply in comments and uses the tagger’s quota. ddouq cannot create posts."
 ],
 "edited": [
 "diedit",
@@ -2227,46 +2151,6 @@
 "topic": ["Topik", "Topic"],
 "topic_ph": ["Tambah topik (maks 50 karakter)", "Add a topic (max 50 characters)"],
 "jeyp_search": ["Cari nama atau waktu", "Search name or time"],
-"adm_title": ["Admin", "Admin"],
-"adm_only": ["Khusus akun @hulhup.", "Only for the @hulhup account."],
-"adm_t0": ["Ringkasan", "Overview"],
-"adm_t1": ["Laporan", "Reports"],
-"adm_t2": ["Centang", "Badges"],
-"adm_t3": ["ddouq", "ddouq"],
-"adm_tpin": ["Pin", "Pin"],
-"adm_tnotif": ["Notif", "Notify"],
-"adm_users": ["Pengguna aktif", "Active users"],
-"adm_posts": ["Total post", "Total posts"],
-"adm_reason_t": ["Alasan take down", "Take-down reason"],
-"adm_reason_ph": ["Alasan (dikirim ke pemilik lewat notifikasi)", "Reason (sent to the owner as a notification)"],
-"adm_td": ["Take down", "Take down"],
-"adm_td_q": ["Turunkan konten ini dan beri tahu pemiliknya?", "Take this content down and notify the owner?"],
-"adm_td_done": ["Diturunkan, pemilik diberi tahu", "Taken down, owner notified"],
-"adm_td_now": ["Take down langsung", "Take down now"],
-"adm_td_ph": ["Tempel link atau kode post publik", "Paste a public post link or code"],
-"adm_td_btn": ["Take down post", "Take down post"],
-"adm_no_reports": ["Tidak ada laporan terbuka.", "No open reports."],
-"adm_rep_cmt": ["Komentar", "Comment"],
-"adm_rep_post": ["Postingan", "Post"],
-"adm_rep_user": ["Akun", "Account"],
-"adm_rep_from": ["dari @{u}", "from @{u}"],
-"adm_rep_why": ["Alasan lapor: {r}", "Report reason: {r}"],
-"adm_dismiss": ["Abaikan", "Dismiss"],
-"adm_badge_note": ["Ungu: segelintir akun. Biru: organisasi/perusahaan dipakai lebih dari 2 orang. Oranye: pengguna biasa yang pantas.", "Purple: a handful of accounts. Blue: organizations/companies used by more than 2 people. Orange: regular users who deserve it."],
-"adm_search": ["Cari akun", "Search accounts"],
-"adm_b_none": ["Tanpa", "None"],
-"adm_b_purple": ["Ungu", "Purple"],
-"adm_badge_ok": ["Centang diperbarui", "Badge updated"],
-"adm_unban": ["Buka ban", "Unban"],
-"adm_ban": ["Ban akun", "Ban account"],
-"adm_unban_done": ["Ban dibuka", "Ban lifted"],
-"adm_ban_reason": ["Alasan ban", "Ban reason"],
-"adm_ban_done": ["Akun diban", "Account banned"],
-"adm_find": ["Cari konten", "Find content"],
-"adm_k_post": ["Post", "Posts"],
-"adm_k_cmt": ["Komentar", "Comments"],
-"adm_find_ph": ["Cari teks post/komentar", "Search post/comment text"],
-"adm_taken": ["sudah di-take down", "taken down"],
 "pa_save": ["Simpan", "Save"],
 "jeyp_uses": ["dipakai {n} kali sebagai backsound", "used {n} times as backsound"],
 "jeyp_plays": ["{n} kali diputar", "{n} plays"],

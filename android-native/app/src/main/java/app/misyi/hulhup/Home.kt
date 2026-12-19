@@ -142,7 +142,6 @@ import kotlin.math.pow
             Box(Modifier.navigationBarsPadding().padding(24.dp, 6.dp, 24.dp, 12.dp)) {
                 Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
                     for ((i, k, label) in listOf(Triple(0, HK.acak, s.t("rand_tab")), Triple(1, HK.hups, s.t("hups")), Triple(2, HK.jeyp, s.t("jeyp")))) {
-                        if (i == 2 && s.me?.username == "hulhup") Tap(onTap = { go("/admin") }) { Box(Modifier.height(44.dp).width(46.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shield, null, Modifier.size(21.dp), tint = sub()) } }
                         val on = mode == i
                         val bg by animateColorAsState(if (on) ink() else Color.Transparent, tween(260), label = "seg")
                         Tap(Modifier.weight(1f), .97f, onTap = { if (i == 1 && !s.needNet()) return@Tap; if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n } }) {
