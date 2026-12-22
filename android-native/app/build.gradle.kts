@@ -7,6 +7,7 @@ plugins {
 // Nomor build dari CI (github.run_number). versionCode besar supaya selalu di atas APK Flutter lama (versionCode 4).
 val build = (System.getenv("BUILD") ?: "1").toInt()
 val dlKey = System.getenv("DL_KEY") ?: ""
+val certSha = (System.getenv("CERT_SHA256") ?: "").replace(":", "").lowercase() // sidik jari kunci resmi, diisi CI
 val ksPass = System.getenv("KEYSTORE_PASSWORD")
 
 android {
@@ -23,6 +24,7 @@ android {
         buildConfigField("String", "API_URL", "\"https://hulhup-api.vercel.app\"")
         buildConfigField("int", "BUILD", "$build")
         buildConfigField("String", "DL_KEY", "\"$dlKey\"")
+        buildConfigField("String", "CERT_SHA256", "\"$certSha\"")
     }
     signingConfigs {
         create("hulhup") {
@@ -35,8 +37,9 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true // hanya mengacak nama (lihat proguard-rules.pro)
             isShrinkResources = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (!ksPass.isNullOrEmpty()) signingConfigs.getByName("hulhup") else signingConfigs.getByName("debug")
         }
     }

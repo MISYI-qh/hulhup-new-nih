@@ -6,7 +6,7 @@ import { redisIncr } from './redis.js';
 import { sendMail } from './mail.js';
 import { ApiErr, now, sha, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, audioMime, videoMime, readBody } from './util.js';
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
-import { timingSafeEqual, createHash } from 'node:crypto';
+import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
@@ -422,7 +422,8 @@ route('GET', /^\/search$/, async (c) => {
 
 async function unreadCounts(id) {
   const r = await one(`select count(*)::int u, count(*) filter (where type in ('like','follow','rel_req','rel_ok','comment','reply','mention','sent'))::int s from notifs where to_user=$1 and not seen`, [id]);
-  return { unread: r.u, unread_social: r.s };
+  const m = { n: await chatUnread(id) };
+  return { unread: r.u, unread_social: r.s, unread_chat: m.n };
 }
 
 route('GET', /^\/me$/, async (c) => ({ user: await uv(c.need(), c.me, c.today), ...(await unreadCounts(c.me.id)) }));
@@ -2024,7 +2025,7 @@ function cronOk(req, url) {
 export async function handle(req, url) {
   const m0 = req.method;
   const path = url.pathname.replace(/\/+$/, '') || '/';
-  if (path === '/cron/sweep') { if (!cronOk(req, url)) throw new ApiErr('unauthorized', 401); return { ok: true, ...(await sweep(true)) }; }
+  if (path === '/cron/sweep') { if (!cronOk(req, url)) throw new ApiErr('unauthorized', 401); return { ok: true, ...(await sweep(true)), chat: await chatSweep() }; }
   if (path === '/cron/reminder') {
     const k = process.env.CRON_SECRET, got = String(req.headers.authorization || '').replace('Bearer ', '');
     const ga = Buffer.from(String(got)), ka = Buffer.from(String(k || ''));
@@ -2055,4 +2056,322 @@ export async function handle(req, url) {
     }
   }
   throw new ApiErr('not_found', 404);
+}
+
+
+// ───────── Pesan (chat) E2EE + blokir — lihat docs/chat-e2e.md ─────────
+// Server hanya menyimpan ciphertext. Tiap pesan punya dua salinan (env_s pengirim, env_r penerima); "hapus" = salinan itu benar-benar dibuang.
+const DM_ENV_MAX = 22000, DM_MEDIA_MAX = 4 * 1024 * 1024, DM_DAY = 86400000, DM_KINDS = ['text', 'image', 'audio', 'voice', 'react'];
+const pairOf = (x, y) => (Number(x) < Number(y) ? [Number(x), Number(y)] : [Number(y), Number(x)]);
+const sideOf = (th, id) => (Number(th.a) === Number(id) ? 'a' : 'b');
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+async function dmPeer(name) {
+  const p = await one(`select id, username, name, av_ver, verified, status, seen_at from users where username=$1`, [String(name || '').toLowerCase()]);
+  if (!p || p.status !== 'active') throw new ApiErr('not_found', 404);
+  return p;
+}
+async function blockState(me, peer) {
+  const r = await many('select blocker from blocks where (blocker=$1 and blocked=$2) or (blocker=$2 and blocked=$1)', [me, peer]);
+  return { by_me: r.some((x) => Number(x.blocker) === Number(me)), me: r.some((x) => Number(x.blocker) === Number(peer)) };
+}
+const dmThread = (u, p) => { const [a, b] = pairOf(u, p); return one('select * from dm_threads where a=$1 and b=$2', [a, b]); };
+const online = (p) => now() - Number(p.seen_at || 0) <= 75000;
+
+// Hapus nyata: baris yang kedua salinannya sudah tiada, pesan kedaluwarsa, dan media yatim dibuang beserta datanya.
+let lastPurge = 0;
+async function chatPurge(force) {
+  if (!force && now() - lastPurge < 30000) return; lastPurge = now();
+  const t = now();
+  await q(`with d as (delete from dm_msgs where (expires is not null and expires <= $1) or (not vis_s and not vis_r) returning media)
+           delete from dm_media where id in (select media from d where media is not null)`, [t]);
+  await q('delete from dm_media where exp is not null and exp <= $1', [t]);
+  await q(`delete from dm_media where created < $1 and id not in (select media from dm_msgs where media is not null)`, [t - 3600000]);
+}
+// Buang salinan milik `me` pada semua (atau sebagian) pesan satu percakapan.
+const dropCopies = (tq, me, where, params) => tq(`update dm_msgs set
+    vis_s = case when sender=$1 then false else vis_s end, env_s = case when sender=$1 then null else env_s end,
+    vis_r = case when sender<>$1 then false else vis_r end, env_r = case when sender<>$1 then null else env_r end, upd=${now()}
+  where ${where}`, [me, ...params]);
+
+async function chatUnread(id) {
+  const t = now();
+  const r = await one(`select count(*)::int n from dm_msgs m join dm_threads h on h.id=m.thread
+    where m.sender<>$1 and (h.a=$1 or h.b=$1) and m.vis_r and not m.gone and m.kind<>'react' and m.vis<=$2 and (m.expires is null or m.expires>$2)
+      and m.vis > case when h.a=$1 then h.read_a else h.read_b end`, [id, t]);
+  return r.n;
+}
+
+// — kunci akun —
+route('GET', /^\/chat\/key$/, async (c) => {
+  const u = c.need();
+  const k = await one('select pub, wrapped, ver from chat_keys where user_id=$1', [u.id]);
+  return k ? { has: true, pub: k.pub, wrapped: k.wrapped, ver: k.ver } : { has: false };
+});
+const chkKey = (b) => {
+  const pub = String(b.pub ?? ''), wrapped = String(b.wrapped ?? '');
+  if (!B64.test(pub) || Buffer.from(pub, 'base64').length !== 65 || Buffer.from(pub, 'base64')[0] !== 4) throw new ApiErr('bad_request', 400);
+  if (wrapped.length < 40 || wrapped.length > 4000) throw new ApiErr('bad_request', 400);
+  try { const w = JSON.parse(wrapped); if (w.v !== 1 || !w.salt || !w.iv || !w.ct || !(w.iter >= 100000)) throw 0; } catch { throw new ApiErr('bad_request', 400); }
+  return { pub, wrapped };
+};
+route('PUT', /^\/chat\/key$/, async (c) => {
+  const u = c.need(); await hit(`ck:${u.id}`, 20, 3600);
+  const { pub, wrapped } = chkKey(c.body);
+  const r = await q('insert into chat_keys(user_id, pub, wrapped, ver, created) values ($1,$2,$3,1,$4) on conflict do nothing', [u.id, pub, wrapped, now()]);
+  if (!r.rowCount) throw new ApiErr('exists', 409);
+  return { ok: true, ver: 1 };
+});
+route('POST', /^\/chat\/key\/change$/, async (c) => {
+  const u = c.need(); await hit(`ck:${u.id}`, 20, 3600);
+  const wrapped = String(c.body.wrapped ?? '');
+  chkKey({ pub: (await one('select pub from chat_keys where user_id=$1', [u.id]))?.pub ?? '', wrapped });
+  const r = await q('update chat_keys set wrapped=$2 where user_id=$1', [u.id, wrapped]);
+  if (!r.rowCount) throw new ApiErr('no_key_me', 404);
+  return { ok: true };
+});
+route('POST', /^\/chat\/key\/reset$/, async (c) => {
+  const u = c.need(); await hit(`ck:${u.id}`, 10, 3600);
+  const { pub, wrapped } = chkKey(c.body);
+  const ver = await tx(async (t) => {
+    const qq = (s, p) => t.query(s, p);
+    await dropCopies(qq, u.id, 'thread in (select id from dm_threads where a=$1 or b=$1)', []);
+    const r = await t.query(`insert into chat_keys(user_id, pub, wrapped, ver, created) values ($1,$2,$3,1,$4)
+      on conflict (user_id) do update set pub=excluded.pub, wrapped=excluded.wrapped, ver=chat_keys.ver+1, created=excluded.created returning ver`, [u.id, pub, wrapped, now()]);
+    return r.rows[0].ver;
+  });
+  await chatPurge(true);
+  return { ok: true, ver };
+});
+route('GET', /^\/chat\/keys\/([a-z0-9_]+)$/, async (c, m) => {
+  c.need(); const p = await dmPeer(m[1]);
+  const k = await one('select pub, ver from chat_keys where user_id=$1', [p.id]);
+  if (!k) throw new ApiErr('no_key', 404);
+  return { pub: k.pub, ver: k.ver };
+});
+
+// — daftar percakapan —
+route('GET', /^\/chats$/, async (c) => {
+  const u = c.need(); await chatPurge();
+  const t = now();
+  const rows = await many(`select h.id, h.a, h.ttl, x.username, x.name, x.av_ver, x.verified, x.seen_at,
+      case when h.a=$1 then h.read_a else h.read_b end rd,
+      case when h.a=$1 then (case when h.rcpt_b then h.read_b else 0 end) else (case when h.rcpt_a then h.read_a else 0 end) end p_read,
+      case when h.a=$1 then h.deliv_b else h.deliv_a end p_deliv,
+      exists(select 1 from blocks bl where bl.blocker=$1 and bl.blocked=x.id) blocked,
+      (select count(*)::int from dm_msgs k where k.thread=h.id and k.sender<>$1 and k.vis_r and not k.gone and k.kind<>'react' and k.vis<=$2 and (k.expires is null or k.expires>$2)
+         and k.vis > case when h.a=$1 then h.read_a else h.read_b end) unread,
+      l.id l_id, l.kind l_kind, l.sender l_sender, l.created l_created, l.vis l_vis, l.gone l_gone, l.once l_once, l.lock_until l_lock, l.opened_at l_opened,
+      case when l.sender=$1 then l.env_s else l.env_r end l_env
+    from dm_threads h join users x on x.id = case when h.a=$1 then h.b else h.a end and x.status='active'
+    left join lateral (select * from dm_msgs k where k.thread=h.id and k.kind<>'react' and k.vis<=$2 and (k.expires is null or k.expires>$2)
+        and (case when k.sender=$1 then k.vis_s else k.vis_r end) order by k.vis desc, k.id desc limit 1) l on true
+    where (h.a=$1 and not h.hid_a) or (h.b=$1 and not h.hid_b)
+    order by greatest(h.last_at, coalesce(l.vis,0)) desc limit 100`, [u.id, t]);
+  return { items: rows.map((r) => ({ ...mini(r), online: online(r), unread: r.unread, blocked: !!r.blocked, ttl: Number(r.ttl), peer_read: Number(r.p_read), peer_delivered: Number(r.p_deliv),
+    last: r.l_id ? { id: Number(r.l_id), kind: r.l_kind, mine: Number(r.l_sender) === Number(u.id), created: Number(r.l_created), vis: Number(r.l_vis), gone: !!r.l_gone, once: !!r.l_once,
+      ...(r.l_lock && Number(r.l_lock) > t && Number(r.l_sender) !== Number(u.id) ? { lock_until: Number(r.l_lock) } : {}),
+      ...(!r.l_gone && r.l_env && !(r.l_once && Number(r.l_sender) !== Number(u.id)) && !(r.l_lock && Number(r.l_lock) > t && Number(r.l_sender) !== Number(u.id)) ? { env: r.l_env } : {}) } : null })) };
+});
+
+// — isi percakapan —
+const dmItems = (rows, me, t) => rows.map((r) => {
+  const mine = Number(r.sender) === Number(me), locked = !mine && r.lock_until && Number(r.lock_until) > t;
+  const it = { id: Number(r.id), mine, kind: r.kind, created: Number(r.created), vis: Number(r.vis), gone: !!r.gone, once: !!r.once, opened: !!r.opened_at };
+  if (r.gone) it.gone_at = Number(r.gone_at);
+  if (locked) it.lock_until = Number(r.lock_until);
+  if (r.expires) it.expires = Number(r.expires);
+  if (r.media && !r.gone) it.media = r.media;
+  const env = mine ? r.env_s : r.env_r;
+  if (!r.gone && env && !locked && !(r.once && !mine)) it.env = env;
+  return it;
+});
+route('GET', /^\/chats\/([a-z0-9_]+)\/messages$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  if (Number(p.id) === Number(u.id)) throw new ApiErr('forbidden', 403);
+  await chatPurge();
+  const t = now(), bs = await blockState(u.id, p.id);
+  const head = { peer: { ...mini(p), online: online(p) }, blocked_by_me: bs.by_me, can_send: !bs.by_me && !bs.me, now: t };
+  const th = await dmThread(u.id, p.id);
+  if (!th) return { ...head, settings: { ttl: 0, receipts: true, peer_receipts: true }, items: [], pending: [], peer_read: 0, peer_delivered: 0, more: false };
+  const me = sideOf(th, u.id), pe = me === 'a' ? 'b' : 'a';
+  const vis = `(case when m.sender=$2 then m.vis_s else m.vis_r end) and (m.expires is null or m.expires>$3)`;
+  const sel = `select m.* from dm_msgs m where m.thread=$1 and ${vis}`;
+  const since = Math.max(0, Number(c.query.since) || 0), before = Math.max(0, Number(c.query.before) || 0);
+  let rows, more = false;
+  if (since) rows = await many(`${sel} and m.vis<=$3 and greatest(m.vis, m.upd) >= $4 order by m.vis asc, m.id asc limit 200`, [th.id, u.id, t, since]);
+  else if (before) { rows = await many(`${sel} and m.vis<=$3 and (m.vis, m.id) < (select vis, id from dm_msgs where id=$4) order by m.vis desc, m.id desc limit 41`, [th.id, u.id, t, before]); more = rows.length > 40; rows = rows.slice(0, 40).reverse(); }
+  else { rows = await many(`${sel} and m.vis<=$3 order by m.vis desc, m.id desc limit 41`, [th.id, u.id, t]); more = rows.length > 40; rows = rows.slice(0, 40).reverse(); }
+  const pend = await many(`select m.* from dm_msgs m where m.thread=$1 and m.sender=$2 and m.vis_s and m.vis>$3 order by m.vis asc limit 50`, [th.id, u.id, t]);
+  if (rows.some((r) => Number(r.sender) !== Number(u.id))) await q(`update dm_threads set deliv_${me}=greatest(deliv_${me}, $2) where id=$1`, [th.id, t]);
+  return { ...head, settings: { ttl: Number(th.ttl), receipts: th[`rcpt_${me}`], peer_receipts: th[`rcpt_${pe}`] },
+    items: dmItems(rows, u.id, t), pending: dmItems(pend, u.id, t).map((x) => ({ ...x, pending: true })), more,
+    peer_read: th[`rcpt_${pe}`] ? Number(th[`read_${pe}`]) : 0, peer_delivered: Number(th[`deliv_${pe}`]) };
+});
+
+route('POST', /^\/chats\/([a-z0-9_]+)\/messages$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  if (Number(p.id) === Number(u.id)) throw new ApiErr('forbidden', 403);
+  await hit(`dm:${u.id}`, 90, 60);
+  const b = c.body, cid = String(b.cid ?? ''), kind = String(b.kind ?? '');
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(cid)) throw new ApiErr('bad_request', 400);
+  if (!DM_KINDS.includes(kind)) throw new ApiErr('bad_kind', 400);
+  const es = String(b.envs?.me ?? ''), er = String(b.envs?.peer ?? '');
+  if (!es || !er) throw new ApiErr('empty', 400);
+  if (es.length > DM_ENV_MAX || er.length > DM_ENV_MAX) throw new ApiErr('too_long', 400);
+  if (!B64.test(es) || !B64.test(er)) throw new ApiErr('bad_envs', 400);
+  const bs = await blockState(u.id, p.id);
+  if (bs.by_me) throw new ApiErr('blocked_by_me', 403);
+  if (bs.me) throw new ApiErr('cant_message', 403); // sengaja tidak memberi tahu bahwa akun ini diblokir
+  const km = await one('select pub, ver from chat_keys where user_id=$1', [u.id]);
+  if (!km) throw new ApiErr('no_key_me', 404);
+  const kp = await one('select pub, ver from chat_keys where user_id=$1', [p.id]);
+  if (!kp) throw new ApiErr('no_key', 404);
+  if (Number(b.kv?.me) !== km.ver || Number(b.kv?.peer) !== kp.ver) { const e = new ApiErr('stale_keys', 409); e.extra = { me: km, peer: kp }; throw e; }
+  const t = now(), react = kind === 'react';
+  const at = b.at == null ? 0 : Number(b.at), lock = b.lock_until == null ? 0 : Number(b.lock_until), ttlm = b.ttl == null ? 0 : Number(b.ttl);
+  const once = !!b.once;
+  if (react && (once || at || lock)) throw new ApiErr('bad_request', 400);
+  if (once && !['image', 'audio', 'voice'].includes(kind)) throw new ApiErr('bad_request', 400);
+  if ((at && (!(at > t + 5000) || at > t + 30 * DM_DAY)) || (lock && (!(lock > t + 5000) || lock > t + 30 * DM_DAY))) throw new ApiErr('bad_time', 400);
+  if (ttlm && (!(ttlm >= 10000) || ttlm > 30 * DM_DAY)) throw new ApiErr('bad_time', 400);
+  let media = null;
+  if (b.media) {
+    media = String(b.media);
+    const mr = await one('select 1 from dm_media where id=$1 and owner=$2 and peer=$3', [media, u.id, p.id]);
+    if (!mr) throw new ApiErr('bad_request', 400);
+  } else if (['image', 'audio', 'voice'].includes(kind)) throw new ApiErr('bad_request', 400);
+  const [a, bb] = pairOf(u.id, p.id);
+  const r = await tx(async (tr) => {
+    const th = (await tr.query('insert into dm_threads(a, b) values ($1,$2) on conflict (a,b) do update set a=excluded.a returning *', [a, bb])).rows[0];
+    const dup = (await tr.query('select id, created, vis, expires from dm_msgs where sender=$1 and cid=$2', [u.id, cid])).rows[0];
+    if (dup) return { id: Number(dup.id), created: Number(dup.created), vis: Number(dup.vis), expires: dup.expires ? Number(dup.expires) : null, dup: true };
+    const vis = at || t, tt = ttlm || Number(th.ttl) || 0, expires = tt ? vis + tt : null;
+    const id = (await tr.query(`insert into dm_msgs(thread, sender, cid, kind, env_s, env_r, once, lock_until, media, created, vis, upd, expires, pushed)
+      values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$10,$12,$13) returning id`, [th.id, u.id, cid, kind, es, er, once, lock || null, media, t, vis, expires, react || vis > t])).rows[0].id;
+    if (!react && !at) await tr.query('update dm_threads set last_at=$2, hid_a=false, hid_b=false where id=$1', [th.id, t]);
+    else if (!react) await tr.query('update dm_threads set hid_a=false, hid_b=false where id=$1', [th.id]);
+    return { id: Number(id), created: t, vis, expires };
+  });
+  if (!r.dup && !react && !at) pushLater(p.id, 'dm', u.id);
+  return { ok: true, id: r.id, created: r.created, vis: r.vis, expires: r.expires };
+});
+
+route('POST', /^\/chats\/([a-z0-9_]+)\/read$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  const th = await dmThread(u.id, p.id); if (!th) return { ok: true };
+  const me = sideOf(th, u.id), t = now();
+  await q(`update dm_threads set read_${me}=greatest(read_${me}, coalesce((select max(vis) from dm_msgs where thread=$1 and sender<>$2 and vis<=$3 and not gone), 0)), deliv_${me}=greatest(deliv_${me}, $3) where id=$1`, [th.id, u.id, t]);
+  return { ok: true };
+});
+
+route('POST', /^\/chats\/messages\/(\d+)\/open$/, async (c, m) => {
+  const u = c.need(); const t = now();
+  const g = await one('select m.*, h.a, h.b from dm_msgs m join dm_threads h on h.id=m.thread where m.id=$1', [m[1]]);
+  if (!g || !(Number(g.a) === Number(u.id) || Number(g.b) === Number(u.id))) throw new ApiErr('not_found', 404);
+  if (Number(g.sender) === Number(u.id) || !g.once || g.gone || !g.vis_r) throw new ApiErr('forbidden', 403);
+  if (g.lock_until && Number(g.lock_until) > t) throw new ApiErr('locked', 403);
+  const r = await one(`update dm_msgs set opened_at=$2, upd=$2, env_r=null where id=$1 and opened_at is null and env_r is not null returning (select env_r from dm_msgs where id=$1) env`, [g.id, t]);
+  if (!r) throw new ApiErr('consumed', 410);
+  if (g.media) await q('update dm_media set exp=$2 where id=$1', [g.media, t + 300000]);
+  return { env: r.env };
+});
+
+route('POST', /^\/chats\/messages\/delete$/, async (c) => {
+  const u = c.need(); await hit(`dd:${u.id}`, 60, 60);
+  const ids = (Array.isArray(c.body.ids) ? c.body.ids : []).map(Number).filter((x) => Number.isInteger(x) && x > 0).slice(0, 200);
+  if (!ids.length) throw new ApiErr('bad_request', 400);
+  const all = c.body.scope === 'all', t = now();
+  let n = 0;
+  if (all) {
+    const r = await q(`update dm_msgs set gone=true, gone_at=$2, upd=$2, env_s=null, env_r=null, once=false, lock_until=null where id = any($1::bigint[]) and sender=$3 and not gone`, [ids, t, u.id]);
+    n = r.rowCount;
+    await q(`delete from dm_media where id in (select media from dm_msgs where id = any($1::bigint[]) and sender=$2 and gone and media is not null)`, [ids, u.id]);
+    await q(`update dm_msgs set media=null where id = any($1::bigint[]) and sender=$2 and gone`, [ids, u.id]);
+  } else {
+    const r = await dropCopies((s, p) => q(s, p), u.id, `id = any($2::bigint[]) and thread in (select id from dm_threads where a=$1 or b=$1)`, [ids]);
+    n = r.rowCount;
+  }
+  await chatPurge(true);
+  return { ok: true, n };
+});
+route('DELETE', /^\/chats\/scheduled\/(\d+)$/, async (c, m) => {
+  const u = c.need(); const t = now();
+  const g = await one('select media from dm_msgs where id=$1 and sender=$2 and vis>$3', [m[1], u.id, t]);
+  if (!g) throw new ApiErr('not_found', 404);
+  await q('delete from dm_msgs where id=$1', [m[1]]);
+  if (g.media) await q('delete from dm_media where id=$1', [g.media]);
+  return { ok: true };
+});
+
+route('POST', /^\/chats\/([a-z0-9_]+)\/settings$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  const [a, b] = pairOf(u.id, p.id);
+  await q('insert into dm_threads(a, b) values ($1,$2) on conflict do nothing', [a, b]);
+  const th = await dmThread(u.id, p.id), me = sideOf(th, u.id), pe = me === 'a' ? 'b' : 'a';
+  if (c.body.ttl !== undefined) {
+    const ttl = Number(c.body.ttl);
+    if (!(ttl === 0 || (ttl >= 10000 && ttl <= 365 * DM_DAY))) throw new ApiErr('bad_time', 400);
+    await q('update dm_threads set ttl=$2 where id=$1', [th.id, ttl]);
+  }
+  if (c.body.receipts !== undefined) await q(`update dm_threads set rcpt_${me}=$2 where id=$1`, [th.id, !!c.body.receipts]);
+  const n = await dmThread(u.id, p.id);
+  return { settings: { ttl: Number(n.ttl), receipts: n[`rcpt_${me}`], peer_receipts: n[`rcpt_${pe}`] } };
+});
+route('POST', /^\/chats\/([a-z0-9_]+)\/(clear|hide)$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  const th = await dmThread(u.id, p.id); if (!th) return { ok: true };
+  await dropCopies((s, pr) => q(s, pr), u.id, 'thread=$2', [th.id]);
+  if (m[2] === 'hide') await q(`update dm_threads set hid_${sideOf(th, u.id)}=true where id=$1`, [th.id]);
+  await chatPurge(true);
+  return { ok: true };
+});
+
+route('POST', /^\/chats\/ping$/, async (c) => { const u = c.need(); await q('update users set seen_at=$2 where id=$1', [u.id, now()]); return { ok: true }; });
+
+route('POST', /^\/chats\/media$/, async (c) => {
+  const u = c.need(); await hit(`dmu:${u.id}`, 60, 3600);
+  const p = await dmPeer(c.query.to);
+  if (Number(p.id) === Number(u.id)) throw new ApiErr('forbidden', 403);
+  const bs = await blockState(u.id, p.id); if (bs.by_me || bs.me) throw new ApiErr('cant_message', 403);
+  const raw = await readBody(c.req, DM_MEDIA_MAX + 64);
+  if (raw.length < 29) throw new ApiErr('bad_request', 400);
+  const id = randomBytes(18).toString('base64url');
+  await q('insert into dm_media(id, owner, peer, data, created) values ($1,$2,$3,$4,$5)', [id, u.id, p.id, raw, now()]);
+  return { id };
+});
+route('GET', /^\/chats\/media\/([A-Za-z0-9_-]+)$/, async (c, m) => {
+  const u = c.need(); const t = now();
+  const r = await one('select data, owner, peer, exp from dm_media where id=$1', [m[1]]);
+  if (!r || ![Number(r.owner), Number(r.peer)].includes(Number(u.id)) || (r.exp && Number(r.exp) <= t)) throw new ApiErr('not_found', 404);
+  return { binary: r.data, mime: 'application/octet-stream', cache: 'private, no-store' };
+});
+
+route('POST', /^\/users\/([a-z0-9_]+)\/block$/, async (c, m) => {
+  const u = c.need(); await hit(`blk:${u.id}`, 30, 60);
+  const p = await dmPeer(m[1]);
+  if (Number(p.id) === Number(u.id)) throw new ApiErr('forbidden', 403);
+  await q('insert into blocks(blocker, blocked, created) values ($1,$2,$3) on conflict do nothing', [u.id, p.id, now()]);
+  return { blocked: true };
+});
+route('DELETE', /^\/users\/([a-z0-9_]+)\/block$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  await q('delete from blocks where blocker=$1 and blocked=$2', [u.id, p.id]);
+  return { blocked: false };
+});
+route('GET', /^\/me\/blocks$/, async (c) => {
+  const u = c.need();
+  const rows = await many('select x.username, x.name, x.av_ver, x.verified from blocks b join users x on x.id=b.blocked where b.blocker=$1 order by b.created desc limit 200', [u.id]);
+  return { users: rows.map(mini) };
+});
+
+// Dipanggil cron/sweep: hapus yang kedaluwarsa + dorong pesan terjadwal yang baru tayang.
+export async function chatSweep() {
+  await chatPurge(true);
+  const rows = await many(`update dm_msgs set pushed=true where not pushed and vis<=$1 returning sender, thread`, [now()]);
+  for (const r of rows) {
+    const th = await one('select a, b from dm_threads where id=$1', [r.thread]); if (!th) continue;
+    pushLater(Number(th.a) === Number(r.sender) ? th.b : th.a, 'dm', r.sender);
+  }
+  return { pushed: rows.length };
 }

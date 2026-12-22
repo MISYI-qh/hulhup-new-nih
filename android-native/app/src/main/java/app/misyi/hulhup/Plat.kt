@@ -169,6 +169,7 @@ object Plat {
     /** Buka pemasang sistem untuk APK yang sudah diunduh. */
     fun installApk(f: File) {
         val a = act ?: return
+        if (!Integrity.apkTrusted(a, f)) { f.delete(); android.widget.Toast.makeText(a, "Pembaruan ditolak: tanda tangan tidak cocok / Update rejected: signature mismatch", android.widget.Toast.LENGTH_LONG).show(); return } // paket/tanda tangan tidak cocok
         // Android 8+: izin "pasang aplikasi tidak dikenal" per aplikasi; arahkan ke pengaturannya dulu bila belum aktif.
         if (!a.packageManager.canRequestPackageInstalls()) {
             a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${a.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

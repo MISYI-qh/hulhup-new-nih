@@ -33,6 +33,7 @@ object Store {
 
     var me: U? by mutableStateOf(null)
     var unread = 0; var unreadSocial = 0
+    var unreadChat by mutableIntStateOf(0)
     var tapf: Map<String, Int> = emptyMap()
     val taps get() = tapf[filter] ?: 0
     @set:JvmName("rawLang") var lang by mutableStateOf("id")
@@ -143,6 +144,7 @@ object Store {
                 loadFilters(); cleanFilter(); flushCounts(); JeypCount.flush()
                 try { sp.edit().putString("me_cache", j.getJSONObject("user").toString()).apply() } catch (_: Exception) {}
                 unread = j.int("unread"); unreadSocial = j.int("unread_social")
+                unreadChat = j.int("unread_chat")
                 if (unreadSocial < pushed) { pushed = unreadSocial; sp.edit().putInt("pushed", pushed).apply() }
             }
             try { val b = Api.req("GET", "/badges").optJSONObject("badges"); if (b != null) { badges = b.keys().asSequence().associateWith { b.optString(it) }; sp.edit().putString("badges", b.toString()).apply() } } catch (_: Exception) {}
@@ -234,7 +236,7 @@ object Store {
         }
     }
 
-    private fun clear() { ApiCache.clear(); HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
+    private fun clear() { try { Chat.wipe() } catch (_: Exception) {}; unreadChat = 0; ApiCache.clear(); HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
 
     suspend fun auth(path: String, body: JSONObject): JSONObject {
         val j = Api.req("POST", path, body)

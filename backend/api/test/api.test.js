@@ -893,3 +893,111 @@ test('Jeyp: satu Jeyp lewat ?id= dan komentar membawa field ph', async () => {
   const c2 = (await call('GET', `/jeyp/${id}/comments`, { token: t })).items; assert.equal(c2.find((x) => x.id === rp.id).parent, cl[0].id); assert.equal(c2[0].liked, true);
   assert.equal((await call('POST', `/jeyp/${id}/comments`, { token: t, body: { body: 'woi @ddouq' } })).error, 'ddouq_locked');
 });
+
+
+test('pesan E2EE: kunci akun, kirim, centang, jadwal, gembok, sekali liat, dan penghapusan nyata', async () => {
+  const { many } = await import('../lib/db.js');
+  const pub = () => Buffer.concat([Buffer.from([4]), Buffer.alloc(64, Math.floor(Math.random() * 200) + 1)]).toString('base64');
+  const wrapped = JSON.stringify({ v: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iter: 310000, iv: 'AAAAAAAAAAAAAAAA', ct: 'x'.repeat(60) });
+  const env = (s) => Buffer.from('env-' + s + '-' + Math.random()).toString('base64');
+  const a = await reg('cha'), b = await reg('chb'), cc = await reg('chc');
+  assert.equal((await call('GET', '/chat/key', { token: a })).has, false);
+  assert.equal((await call('POST', '/chats/chb/messages', { token: a, body: { cid: 'cid-aaaaaaaa1', kind: 'text', envs: { me: env('a'), peer: env('b') }, kv: { me: 1, peer: 1 } } })).error, 'no_key_me');
+  assert.equal((await call('PUT', '/chat/key', { token: a, body: { pub: 'abc', wrapped } })).ok, false); // kunci publik tak valid
+  const ka = await call('PUT', '/chat/key', { token: a, body: { pub: pub(), wrapped } }); assert.ok(ka.ok && ka.ver === 1);
+  assert.equal((await call('PUT', '/chat/key', { token: a, body: { pub: pub(), wrapped } })).error, 'exists');
+  assert.equal((await call('GET', '/chat/key', { token: a })).wrapped, wrapped);
+  assert.equal((await call('GET', '/chat/keys/cha', { token: b })).ver, 1);
+  assert.equal((await call('GET', '/chat/keys/chb', { token: a })).error, 'no_key'); // lawan belum aktif
+  const send = (t, to, extra = {}) => call('POST', `/chats/${to}/messages`, { token: t, body: { cid: 'cid-' + Math.random().toString(36).slice(2, 12), kind: 'text', envs: { me: env('s'), peer: env('r') }, kv: { me: 1, peer: 1 }, ...extra } });
+  assert.equal((await send(a, 'chb')).error, 'no_key');
+  assert.ok((await call('PUT', '/chat/key', { token: b, body: { pub: pub(), wrapped } })).ok);
+  assert.equal((await call('POST', '/chats/chb/messages', { token: a, body: { cid: 'cid-stale0001', kind: 'text', envs: { me: env('s'), peer: env('r') }, kv: { me: 1, peer: 9 } } })).status, 409);
+  const m1 = await send(a, 'chb'); assert.ok(m1.ok && m1.id > 0);
+  const dupe = await call('POST', '/chats/chb/messages', { token: a, body: { cid: 'cid-dupe00001', kind: 'text', envs: { me: env('s'), peer: env('r') }, kv: { me: 1, peer: 1 } } });
+  const dupe2 = await call('POST', '/chats/chb/messages', { token: a, body: { cid: 'cid-dupe00001', kind: 'text', envs: { me: env('s'), peer: env('r') }, kv: { me: 1, peer: 1 } } });
+  assert.equal(dupe.id, dupe2.id); // idempoten
+  assert.equal((await call('GET', '/me', { token: b })).unread_chat, 2);
+  const list = await call('GET', '/chats', { token: b }); assert.equal(list.items.length, 1); assert.equal(list.items[0].peer_read, 0); assert.equal(list.items[0].unread, 2); assert.ok(list.items[0].last.env);
+  // pembaca hanya melihat salinannya; pengirim melihat salinan pengirim
+  const gb = await call('GET', '/chats/cha/messages', { token: b });
+  assert.equal(gb.items.length, 2); assert.ok(gb.items.every((x) => !x.mine && x.env)); assert.ok(gb.can_send);
+  const ga0 = await call('GET', '/chats/chb/messages', { token: a });
+  assert.ok(ga0.peer_delivered >= ga0.items[0].vis); assert.equal(ga0.peer_read, 0); // sampai, belum dibaca
+  await call('POST', '/chats/cha/read', { token: b });
+  assert.equal((await call('GET', '/me', { token: b })).unread_chat, 0);
+  const ga1 = await call('GET', '/chats/chb/messages', { token: a });
+  assert.ok(ga1.peer_read >= ga1.items[1].vis); // dibaca (laporan dibaca menyala)
+  // laporan dibaca dimatikan penerima → tidak pernah hitam
+  await call('POST', '/chats/cha/settings', { token: b, body: { receipts: false } });
+  const m3 = await send(a, 'chb'); await call('GET', '/chats/cha/messages', { token: b }); await call('POST', '/chats/cha/read', { token: b });
+  const ga2 = await call('GET', '/chats/chb/messages', { token: a });
+  assert.equal(ga2.peer_read, 0); assert.ok(ga2.peer_delivered > 0); assert.equal(ga2.settings.peer_receipts, false);
+  await call('POST', '/chats/cha/settings', { token: b, body: { receipts: true } });
+  // jadwal: penerima tak melihat sebelum waktunya; pengirim melihat di pending; bisa dibatalkan
+  const sch = await send(a, 'chb', { at: Date.now() + 3600000 }); assert.ok(sch.ok);
+  assert.equal((await call('GET', '/chats/cha/messages', { token: b })).items.length, 3);
+  const gp = await call('GET', '/chats/chb/messages', { token: a }); assert.equal(gp.pending.length, 1); assert.ok(gp.pending[0].env);
+  assert.ok((await call('DELETE', `/chats/scheduled/${sch.id}`, { token: a })).ok);
+  assert.equal((await call('GET', '/chats/chb/messages', { token: a })).pending.length, 0);
+  // gembok: penerima tidak dapat env sebelum waktunya
+  const lk = await send(a, 'chb', { lock_until: Date.now() + 3600000 });
+  const lkItem = (await call('GET', '/chats/cha/messages', { token: b })).items.find((x) => x.id === lk.id);
+  assert.ok(lkItem.lock_until && !lkItem.env);
+  assert.equal((await send(a, 'chb', { once: true })).error, 'bad_request'); // sekali liat hanya untuk media
+  // sekali liat + media
+  const up = await call('POST', '/chats/media?to=chb', { token: a, raw: Buffer.alloc(100, 7) }); assert.ok(up.id);
+  assert.equal((await call('GET', `/chats/media/${up.id}`, { token: cc })).ok, false); // orang lain tak boleh
+  assert.ok((await call('GET', `/chats/media/${up.id}`, { token: b })).binary);
+  const once = await send(a, 'chb', { kind: 'image', media: up.id, once: true });
+  const oi = (await call('GET', '/chats/cha/messages', { token: b })).items.find((x) => x.id === once.id); assert.ok(oi.once && !oi.env);
+  assert.equal((await call('POST', `/chats/messages/${once.id}/open`, { token: a })).ok, false); // pengirim tak bisa membuka
+  const op = await call('POST', `/chats/messages/${once.id}/open`, { token: b }); assert.ok(op.env);
+  assert.equal((await call('POST', `/chats/messages/${once.id}/open`, { token: b })).status, 410);
+  assert.equal((await call('GET', '/chats/chb/messages', { token: a })).items.find((x) => x.id === once.id).opened, true);
+  // hapus untuk semua: isi + media hilang di server, tersisa jejak tanpa data
+  const up2 = await call('POST', '/chats/media?to=chb', { token: a, raw: Buffer.alloc(100, 9) });
+  const mm = await send(a, 'chb', { kind: 'image', media: up2.id });
+  assert.equal((await call('POST', '/chats/messages/delete', { token: b, body: { ids: [mm.id], scope: 'all' } })).n, 0); // bukan pesan b
+  assert.equal((await call('POST', '/chats/messages/delete', { token: a, body: { ids: [mm.id], scope: 'all' } })).n, 1);
+  assert.equal((await many('select 1 from dm_media where id=$1', [up2.id])).length, 0);
+  const tomb = (await many('select env_s, env_r, media, gone from dm_msgs where id=$1', [mm.id]))[0];
+  assert.deepEqual([tomb.env_s, tomb.env_r, tomb.media, tomb.gone], [null, null, null, true]);
+  const ti = (await call('GET', '/chats/cha/messages', { token: b })).items.find((x) => x.id === mm.id); assert.ok(ti.gone && !ti.env && ti.gone_at);
+  // hapus untuk saya: salinan sendiri dibuang nyata; baris hilang setelah kedua sisi
+  const own = await send(a, 'chb');
+  await call('POST', '/chats/messages/delete', { token: a, body: { ids: [own.id], scope: 'me' } });
+  let row = (await many('select env_s, env_r, vis_s, vis_r from dm_msgs where id=$1', [own.id]))[0];
+  assert.deepEqual([row.env_s, row.vis_s, !!row.env_r, row.vis_r], [null, false, true, true]);
+  assert.equal((await call('GET', '/chats/chb/messages', { token: a })).items.some((x) => x.id === own.id), false);
+  assert.equal((await call('GET', '/chats/cha/messages', { token: b })).items.some((x) => x.id === own.id), true);
+  await call('POST', '/chats/messages/delete', { token: b, body: { ids: [own.id], scope: 'me' } });
+  assert.equal((await many('select 1 from dm_msgs where id=$1', [own.id])).length, 0); // kedua salinan tiada → baris dibuang
+  // bersihkan vs hapus chat
+  await call('POST', '/chats/chb/clear', { token: a });
+  assert.equal((await call('GET', '/chats/chb/messages', { token: a })).items.length, 0);
+  const la = await call('GET', '/chats', { token: a }); assert.equal(la.items.length, 1); assert.equal(la.items[0].last, null); // orangnya tetap ada
+  assert.ok((await call('GET', '/chats/cha/messages', { token: b })).items.length > 0); // milik lawan tetap
+  await call('POST', '/chats/chb/hide', { token: a });
+  assert.equal((await call('GET', '/chats', { token: a })).items.length, 0);
+  await send(b, 'cha'); assert.equal((await call('GET', '/chats', { token: a })).items.length, 1); // muncul lagi bila ada pesan baru
+  // hapus otomatis: pesan ber-ttl kedaluwarsa dan dibuang dari server
+  await call('POST', '/chats/chb/settings', { token: a, body: { ttl: 10000 } });
+  const tt = await send(a, 'chb'); assert.ok(tt.expires > Date.now());
+  await many('update dm_msgs set expires=$2 where id=$1', [tt.id, Date.now() - 1]);
+  await call('GET', '/chats', { token: b }); const { chatSweep } = await import('../lib/app.js'); await chatSweep();
+  assert.equal((await many('select 1 from dm_msgs where id=$1', [tt.id])).length, 0);
+  // blokir: yang diblokir tidak bisa mengirim, tanpa diberi tahu
+  assert.ok((await call('POST', '/users/cha/block', { token: b })).blocked);
+  assert.equal((await send(a, 'chb')).error, 'cant_message');
+  assert.equal((await send(b, 'cha')).error, 'blocked_by_me');
+  assert.equal((await call('GET', '/chats/chb/messages', { token: a })).can_send, false);
+  assert.deepEqual((await call('GET', '/me/blocks', { token: b })).users.map((x) => x.username), ['cha']);
+  await call('DELETE', '/users/cha/block', { token: b });
+  assert.ok((await send(a, 'chb')).ok);
+  // reset kunci: salinan sendiri dibuang nyata, salinan lawan tetap
+  const before = (await many('select count(*)::int n from dm_msgs where vis_s and sender=(select id from users where username=$1)', ['cha']))[0].n; assert.ok(before > 0);
+  const rs = await call('POST', '/chat/key/reset', { token: a, body: { pub: pub(), wrapped } }); assert.equal(rs.ver, 2);
+  assert.equal((await many('select count(*)::int n from dm_msgs where vis_s and sender=(select id from users where username=$1)', ['cha']))[0].n, 0);
+  assert.equal((await call('GET', '/chat/keys/cha', { token: b })).ver, 2);
+});

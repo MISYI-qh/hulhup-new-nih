@@ -54,6 +54,6 @@ export default async function handler(req, res) {
     res.statusCode = known ? e.status : 500;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
-    res.end(JSON.stringify({ error: known ? e.code : 'server' }));
+    res.end(JSON.stringify({ error: known ? e.code : 'server', ...(known && e.extra ? e.extra : {}) }));
   }
 }

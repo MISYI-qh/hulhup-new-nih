@@ -1,0 +1,12 @@
+{
+  "note": "vektor uji docs/chat-e2e.md",
+  "device_pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgLC/lpeU9DkEf64hu7gNsPW0Ty6NK4XJwUG/UzuQt2PehRANCAARjOiMsrWfTkSwI5KJAWZDb/TbnX/ddM5qL/3sbIka/uzSJfjSrnpu7MsjuCpHetfjkiSMCLIxZajtaYXlk0aC1",
+  "device_pub": "BGM6IyytZ9ORLAjkokBZkNv9Nudf910zmov/exsiRr+7NIl+NKuem7syyO4Kkd61+OSJIwIsjFlqO1pheWTRoLU=",
+  "plaintext": "{\"t\":\"text\",\"text\":\"halo dunia 🌏\",\"reply\":null}",
+  "blob": "AQQCtFXoN565NxY0G3MxDRtSCkZfpX/nRBprcW5a2aggfb/7TgvCKmTziXwn9NPdfEA+xQBl/g4bqFHNQc+8ptP5BwcHBwcHBwcHBwcHp+TXDC4wwZaFsYx4MrgZdr+kRDpPhsQllOPsZcFxFGiYn6UojZd/DFmTAcDirzgqVPKGKWPFqRkdskI+WiFvl5RV",
+  "wrap": {
+    "passphrase": "kata sandi tes 123",
+    "wrapped": "{\"v\":1,\"salt\":\"li/GHCuXJbe5VM3lJeIXXQ==\",\"iter\":310000,\"iv\":\"Enk16jRRrCf8vq3K\",\"ct\":\"gcRjOySkCTI4/5rbcVJ+LRqlCQvIBrESIVbAF/bqgEQ5uKs+ELbSLvBWconf7q+caN9PJjTIlGOAebQ9xxL8nKoVIayAg+4D0ea5zBQRaw9GVaAcaEUJMzcFcHFPQqO1T/zd12mudgzjt8BGe9uB1WbiLP42JoHEUKhFaDIIRESyRaHzglVzQAe8k3YnxgiHV0byyZOI5vHO9w==\"}",
+    "pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgV+zjgyP4rfCDpLxVuBaJ50/EfrxlUjqCM9xjdrNcEEahRANCAAR36Na9NfrmKKsWBSPD20Vba0lzbUDG3zZcCWfordwowwP4T5+JIfAQrl4EzuMv/XioeJbpmRLaBm8ZavWdchRs"
+  }
+}

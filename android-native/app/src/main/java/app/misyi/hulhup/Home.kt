@@ -50,7 +50,8 @@ import kotlin.math.pow
     val s = Store; val sc = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var lastHupsTap by remember { mutableLongStateOf(0L) }
-    var mode by remember { mutableIntStateOf(if (s.online) (mode0 ?: s.homeMode) else 0) }
+    var mode by remember { mutableIntStateOf((if (s.online) (mode0 ?: s.homeMode) else 0).let { if (it == 4 && s.me == null) 0 else it }) }
+    LaunchedEffect(Unit) { if (mode0 == 4 && s.me == null) go("/login") }
     @Suppress("UNUSED_EXPRESSION") s.rev
     LaunchedEffect(mode) { s.homeMode = mode }
     BackHandler(enabled = menu || mode != 0) { if (menu) menu = false else mode = 0 }
@@ -124,7 +125,8 @@ import kotlin.math.pow
                                 }
                             }
                         }
-                    } else Column(Modifier.fillMaxSize()) {
+                    } else if (m == 4) ChatTab()
+                    else Column(Modifier.fillMaxSize()) {
                         Box(Modifier.padding(bottom = 8.dp).align(Alignment.CenterHorizontally)) { filterChip(true) }
                         val f = if (s.me == null) "public" else s.hupsFilter
                         Box(Modifier.weight(1f)) {
@@ -141,13 +143,23 @@ import kotlin.math.pow
             // pengalih Acak / Hups
             Box(Modifier.navigationBarsPadding().padding(24.dp, 6.dp, 24.dp, 12.dp)) {
                 Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(4.dp)) {
-                    for ((i, k, label) in listOf(Triple(0, HK.acak, s.t("rand_tab")), Triple(1, HK.hups, s.t("hups")), Triple(2, HK.jeyp, s.t("jeyp")))) {
+                    for ((i, k, label) in listOf(Triple(0, HK.acak, s.t("rand_tab")), Triple(1, HK.hups, s.t("hups")), Triple(4, HK.chat, s.t("chat_tab")), Triple(2, HK.jeyp, s.t("jeyp")))) {
                         val on = mode == i
                         val bg by animateColorAsState(if (on) ink() else Color.Transparent, tween(260), label = "seg")
-                        Tap(Modifier.weight(1f), .97f, onTap = { if (i == 1 && !s.needNet()) return@Tap; if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n } }) {
+                        val wt by animateFloatAsState(if (on) 2.3f else 1f, tween(260), label = "segw")
+                        Tap(Modifier.weight(wt), .97f, onTap = {
+                            if (i == 1 && !s.needNet()) return@Tap
+                            if (i == 4) { if (s.me == null) { go("/login"); return@Tap }; if (!s.needNet()) return@Tap }
+                            if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n }
+                        }) {
                             Row(Modifier.fillMaxWidth().height(44.dp).background(bg, RoundedCornerShape(22.dp)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                                HIcon(k, size = 19.dp, color = if (on) bgOf() else sub()); Spacer(Modifier.width(8.dp))
-                                HText(label, 14f, FontWeight.ExtraBold, if (on) bgOf() else sub())
+                                Box {
+                                    HIcon(k, size = 19.dp, color = if (on) bgOf() else sub())
+                                    if (i == 4 && s.unreadChat > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).defaultMinSize(15.dp, 15.dp).background(Heart, CircleShape).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+                                        HText(if (s.unreadChat > 99) "99+" else "${s.unreadChat}", 9f, FontWeight.ExtraBold, Color.White, maxLines = 1)
+                                    }
+                                }
+                                if (on) { Spacer(Modifier.width(8.dp)); HText(label, 14f, FontWeight.ExtraBold, bgOf(), maxLines = 1) }
                             }
                         }
                     }

@@ -42,6 +42,7 @@ object AutoUpdate {
                 if (!r.isSuccessful) return
                 f.outputStream().use { o -> r.body!!.byteStream().copyTo(o) }
             }
+            if (!Integrity.apkTrusted(c, f)) { f.delete(); return }
             install(c, f, silent = true)
         } catch (_: Exception) {}
     }

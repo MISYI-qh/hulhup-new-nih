@@ -142,6 +142,8 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                             sc.launch { try { val j = Api.req("POST", "/users/$uname/follow"); u.isFollowing = j.optBoolean("following"); u.followers = j.optInt("followers") } catch (e: Exception) { toast(s.err(e), true) }; busy = false }
                                         }, loading = busy, ghost = u.isFollowing, icon = if (u.isFollowing) Icons.Rounded.Check else Icons.Rounded.PersonAdd)
                                         Spacer(Modifier.height(10.dp))
+                                        PBtn(s.t("chat_msg_btn"), { go("/chat/$uname") }, ghost = true, hk = HK.chat)
+                                        Spacer(Modifier.height(10.dp))
                                         val st = rel.optString("status"); val ty = rel.optString("type")
                                         if (uname == "ddouq" && s.me?.username != "qih") Unit else when (st) {
                                             "none" -> PBtn(s.t("rel_add"), { relAdd() }, ghost = true, icon = Icons.Rounded.FavoriteBorder)
@@ -466,6 +468,8 @@ fun sidecar(b: ByteArray): ByteArray {
                 label(s.t("account"))
                 row(Icons.Outlined.Edit, s.t("edit_profile")) { if (s.needNet()) go("/settings/profile") }
                 row(Icons.Rounded.Key, s.t("change_pw")) { go("/settings/password") }
+                row(Icons.Rounded.Key, s.t("chat_change_pass")) { go("/settings/chatpass") }
+                row(Icons.Rounded.Block, s.t("chat_blocked_title")) { go("/settings/blocked") }
                 run {
                     var g by remember { mutableStateOf<JSONObject?>(null) }
                     LaunchedEffect(Unit) { g = try { Api.req("GET", "/me/google") } catch (_: Exception) { JSONObject().put("linked", false) } }

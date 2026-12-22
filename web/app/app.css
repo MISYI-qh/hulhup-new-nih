@@ -366,3 +366,8 @@ button:has(.avatar),button:has(.avatar):focus,button:has(.avatar):focus-visible,
 .lkr{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:16px;padding:12px 14px;margin:10px 8px 0 0;font-weight:700;font-size:14px}
 .lkt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--soft);border-radius:20px;aspect-ratio:16/10;margin:10px 8px 0 0;font-weight:700;font-size:13.5px}
 .lkc{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--soft);font-weight:700;font-size:14px;cursor:pointer;width:100%;text-align:left}
+
+/* ===== Pesan (chat) ===== */
+@media(hover:none){.cb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+.cmine .mention,.cmine .hlink{color:inherit;text-decoration:underline}
+.cmsg .cb{transition:box-shadow .25s,opacity .2s}

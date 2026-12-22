@@ -45,6 +45,12 @@ fun pageFor(name: String): Screen? {
     }
     return when (seg[0]) {
         "hups" -> Screen("/hups") { HomePage(1) }
+        "chat" -> when {
+            seg.size == 1 -> Screen("/chat") { HomePage(4) }
+            seg.size == 2 -> Screen("/chat/${seg[1]}") { ChatPage(seg[1]) }
+            seg.size == 3 && seg[2] == "settings" -> Screen("/chat/${seg[1]}/settings") { ChatSettingsPage(seg[1]) }
+            else -> return null
+        }
         "p" -> { val id = seg.getOrNull(1)?.let { it.toIntOrNull() ?: PostCode.dec(it)?.toInt() } ?: return null
             val c = if (seg.size > 3 && seg[2] == "c") seg[3].toIntOrNull() else null
             Screen(if (c == null) "/p/${PostCode.enc(id.toLong())}" else "/p/${PostCode.enc(id.toLong())}/c/$c") { PostPage(id, comment = c) } }
@@ -62,6 +68,8 @@ fun pageFor(name: String): Screen? {
             seg.getOrNull(1) == "profile" -> Screen("/settings/profile") { EditProfilePage() }
             seg.getOrNull(1) == "sessions" -> Screen("/settings/sessions") { SessionsPage() }
             seg.getOrNull(1) == "password" -> Screen("/settings/password") { PwPage() }
+            seg.getOrNull(1) == "blocked" -> Screen("/settings/blocked") { BlockedPage() }
+            seg.getOrNull(1) == "chatpass" -> Screen("/settings/chatpass") { ChatPassPage() }
             seg.getOrNull(1) in listOf("account", "notifications", "language", "appearance", "security") -> Screen("/settings/${seg[1]}") { SettingsPage(seg[1]) }
             else -> Screen("/settings") { SettingsPage(null) }
         }

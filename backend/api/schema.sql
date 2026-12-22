@@ -535,3 +535,73 @@ CREATE TABLE IF NOT EXISTS jeyp_comment_likes (
   comment_id BIGINT NOT NULL REFERENCES jeyp_comments(id) ON DELETE CASCADE,
   PRIMARY KEY (user_id, comment_id)
 );
+
+-- Pesan (chat) E2EE: server hanya menyimpan ciphertext; salinan tiap sisi dihapus nyata saat dihapus. Lihat docs/chat-e2e.md
+ALTER TABLE users ADD COLUMN IF NOT EXISTS seen_at BIGINT NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS blocks (
+  blocker BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created BIGINT NOT NULL,
+  PRIMARY KEY (blocker, blocked)
+);
+CREATE INDEX IF NOT EXISTS blocks_blocked ON blocks(blocked);
+CREATE TABLE IF NOT EXISTS chat_keys (
+  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  pub     TEXT NOT NULL,
+  wrapped TEXT NOT NULL,
+  ver     INT NOT NULL DEFAULT 1,
+  created BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dm_threads (
+  id      BIGSERIAL PRIMARY KEY,
+  a       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  b       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_at BIGINT NOT NULL DEFAULT 0,
+  read_a  BIGINT NOT NULL DEFAULT 0,
+  read_b  BIGINT NOT NULL DEFAULT 0,
+  deliv_a BIGINT NOT NULL DEFAULT 0,
+  deliv_b BIGINT NOT NULL DEFAULT 0,
+  ttl     BIGINT NOT NULL DEFAULT 0,
+  rcpt_a  BOOLEAN NOT NULL DEFAULT TRUE,
+  rcpt_b  BOOLEAN NOT NULL DEFAULT TRUE,
+  hid_a   BOOLEAN NOT NULL DEFAULT FALSE,
+  hid_b   BOOLEAN NOT NULL DEFAULT FALSE,
+  CHECK (a < b),
+  UNIQUE (a, b)
+);
+CREATE INDEX IF NOT EXISTS dm_threads_b ON dm_threads(b, last_at DESC);
+CREATE INDEX IF NOT EXISTS dm_threads_a ON dm_threads(a, last_at DESC);
+CREATE TABLE IF NOT EXISTS dm_msgs (
+  id         BIGSERIAL PRIMARY KEY,
+  thread     BIGINT NOT NULL REFERENCES dm_threads(id) ON DELETE CASCADE,
+  sender     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  cid        TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  env_s      TEXT,
+  env_r      TEXT,
+  vis_s      BOOLEAN NOT NULL DEFAULT TRUE,
+  vis_r      BOOLEAN NOT NULL DEFAULT TRUE,
+  gone       BOOLEAN NOT NULL DEFAULT FALSE,
+  gone_at    BIGINT,
+  once       BOOLEAN NOT NULL DEFAULT FALSE,
+  opened_at  BIGINT,
+  lock_until BIGINT,
+  media      TEXT,
+  created    BIGINT NOT NULL,
+  vis        BIGINT NOT NULL,
+  upd        BIGINT NOT NULL,
+  expires    BIGINT,
+  pushed     BOOLEAN NOT NULL DEFAULT FALSE,
+  UNIQUE (sender, cid)
+);
+CREATE INDEX IF NOT EXISTS dm_msgs_thread ON dm_msgs(thread, vis DESC, id DESC);
+CREATE INDEX IF NOT EXISTS dm_msgs_expires ON dm_msgs(expires) WHERE expires IS NOT NULL;
+CREATE INDEX IF NOT EXISTS dm_msgs_sched ON dm_msgs(vis) WHERE NOT pushed;
+CREATE TABLE IF NOT EXISTS dm_media (
+  id      TEXT PRIMARY KEY,
+  owner   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  peer    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  data    BYTEA NOT NULL,
+  created BIGINT NOT NULL,
+  exp     BIGINT
+);

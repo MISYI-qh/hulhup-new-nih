@@ -185,7 +185,7 @@ export const JeypOff = {
 // ---------- Store ----------
 type Fn = () => void;
 export class Store {
-  me: U | null = null; unread = 0; unreadSocial = 0; tapf: Record<string, number> = {};
+  me: U | null = null; unread = 0; unreadSocial = 0; unreadChat = 0; tapf: Record<string, number> = {};
   lang: 'id' | 'en' = 'id'; mode: 0 | 1 | 2 = 0; remind = true; fromOffline = false; filter = 'public'; hupsFilter = 'public';
   offline: A[] = []; online = true; playing: number | null = null; dur = 0; pos = 0; rate = 1;
   bgmKey: number | null = null; bgmMuted = false; homeMode = 0; searches: string[] = [];
@@ -241,7 +241,7 @@ export class Store {
         const j = await Api.req('GET', '/me');
         this.me = new U(j.user); this.loadFilters(); this.cleanFilter(); this.flushCounts();
         ls.set('me_cache', JSON.stringify(j.user));
-        this.unread = j.unread ?? 0; this.unreadSocial = j.unread_social ?? 0;
+        this.unread = j.unread ?? 0; this.unreadSocial = j.unread_social ?? 0; this.unreadChat = j.unread_chat ?? 0;
       }
       const st = await Api.req('GET', '/stats');
       if (st.tapf && typeof st.tapf === 'object') { this.tapf = Object.fromEntries(Object.entries(st.tapf).map(([k, v]) => [k, Number(v)])); ls.set('tapf_cache', JSON.stringify(this.tapf)); }
@@ -275,7 +275,7 @@ export class Store {
     if (!this.me || this.starting) return;
     try { await this.refresh(); if (this.unreadSocial > this.pushed) this.banner?.(this.t('push_unread').replace('{n}', `${this.unreadSocial}`)); this.pushed = this.unreadSocial; } catch {}
   }
-  private clear() { Api.setSession(null); this.me = null; this.loadFilters(); this.unread = 0; this.unreadSocial = 0; this.pushed = 0; }
+  private clear() { Api.setSession(null); this.me = null; this.loadFilters(); this.unread = 0; this.unreadSocial = 0; this.unreadChat = 0; this.pushed = 0; import('./chatlib').then((m) => m.chatWipe()).catch(() => {}); }
   async auth(path: string, body: any) { const j = await Api.req('POST', path, body); this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); return j; }
   async authG(body: any) { const j = await Api.req('POST', '/auth/google', body); if (j?.user) { this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); } return j; }
   async logout() { try { await Api.req('POST', '/logout'); } catch {} this.clear(); await this.refresh(); }

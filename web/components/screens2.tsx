@@ -140,9 +140,10 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
         <div style={{ height: 12 }} />
         {!mine && s.me ? <div className="stack" style={{ gap: 10 }}>
           <PBtn loading={busy} ghost={user.isFollowing} icon={user.isFollowing ? 'check_rounded' : 'person_add_alt_1_rounded'} onClick={async () => { await follow(); tick(); }}>{user.isFollowing ? s.t('unfollow') : s.t('follow')}</PBtn>
+          <PBtn ghost hk="chat" onClick={() => { if (s.needNet()) n.push(`/chat/${user.username}`); }}>{s.t('chat_msg')}</PBtn>
           {relBtns()}
           <button className="tap row2" style={{ justifyContent: 'center', padding: 10, color: 'var(--sub)', fontSize: 13, fontWeight: 600, gap: 6 }} onClick={() => reportSheet({ user: user.username })}><Icon n="flag_outlined" size={16} />{s.t('report')}</button></div> : null}
-        {!mine && !s.me ? <PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login')}</PBtn> : null}
+        {!mine && !s.me ? <div className="stack" style={{ gap: 10 }}><PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login')}</PBtn><PBtn ghost hk="chat" onClick={() => n.push('/login')}>{s.t('chat_msg')}</PBtn></div> : null}
       </div>
       <div style={{ height: 14 }} /><div style={{ padding: '0 20px' }}><Seg<number> items={[[0, s.t('posts_tab')], [4, s.t('jeyp')], ...(mine ? [[2, s.t('sorot_tab')], [3, s.t('saved_tab')]] as [number, string][] : [])]} value={tab} on={switchTab} /></div><div style={{ height: 14 }} />
       {locked && !mine ? <Empty icon="lock_outline_rounded" text={s.t('locked')} /> : tab === 4 ? <><div style={{ padding: '0 20px', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>{[['saved', 'jeyp_k_album'], ['mine', 'jeyp_k_post'], ['all', 'jeyp_k_all']].map(([v, l]) => <button key={v} className="tap" onClick={() => setJkind(v)} style={{ background: jkind === v ? 'var(--ink)' : 'var(--soft)', color: jkind === v ? 'var(--bg)' : 'var(--ink)', borderRadius: 50, padding: '8px 14px', fontWeight: 800, fontSize: 13 }}>{s.t(l)}</button>)}</div><div style={{ padding: '10px 20px 0' }}><ShuffleBtn by={u} /><NowBar /></div>{jl.length ? <div style={{ padding: '10px 20px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>{jl.map((a) => <JeypRow key={a.id} a={a} onDelete={async () => { if (await removeJeyp(a)) setJl((c) => c.filter((x) => x.id !== a.id)); }} />)}</div> : jdone ? <Empty icon="graphic_eq_rounded" text={s.t('jeyp_empty')} /> : null}</> : !shown.length ? <Empty icon="graphic_eq_rounded" text={tab === 2 ? s.t('empty_liked') : tab === 3 ? s.t('empty_saved') : s.t('no_posts')} />
@@ -275,6 +276,8 @@ export function SettingsScreen({ section }: { section?: string }) {
     {s.me && (!section || section === 'account') ? <>{label(s.t('account'))}
       {row('edit_outlined', s.t('edit_profile'), () => { if (s.needNet()) n.push('/settings/profile'); })}
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}
+      {row('lock_rounded', s.t('chat_pw_change'), () => n.push('/settings/chatpw'))}
+      {row('shield_rounded', s.t('chat_blocked_title'), () => n.push('/settings/blocked'))}
       <GoogleRow />
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
       <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}

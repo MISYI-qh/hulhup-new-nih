@@ -9,9 +9,10 @@ import { useStore } from '@/lib/store';
 export function DesktopRail() {
   const s = useStore(); const path = usePathname() || '/';
   const me = s.me ? `/@${s.me.username}` : '/login';
-  const items: { href: string; label: string; icon?: string; img?: string; hk?: 'acak' | 'hups'; on: boolean; dot?: boolean }[] = [
+  const items: { href: string; label: string; icon?: string; img?: string; hk?: 'acak' | 'hups' | 'chat'; on: boolean; dot?: boolean }[] = [
     { href: '/', label: s.t('rand_tab'), hk: 'acak', on: path === '/' },
     { href: '/hups', label: s.t('hups'), hk: 'hups', on: path === '/hups' },
+    ...(s.me ? [{ href: '/chat', label: s.t('chat_tab'), hk: 'chat' as const, on: path.startsWith('/chat'), dot: s.unreadChat > 0 }] : []),
     { href: '/search', label: s.t('search'), icon: 'search_rounded', on: path.startsWith('/search') },
     { href: '/notifications', label: s.t('notif'), icon: 'notifications_none_rounded', on: path.startsWith('/notifications'), dot: s.unread > 0 },
     { href: me, label: s.me ? s.me.name || s.me.username : s.t('login'), icon: 'person_outline_rounded', on: !!s.me && (path.startsWith(`/@${s.me.username}`) || path.startsWith('/me')) },

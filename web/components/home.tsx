@@ -4,13 +4,14 @@ import { GuestCover } from './guest';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import AnimMark from './AnimMark';
-import { Icon, HIcon } from './Icon';
+import { Icon, HIcon, type HK } from './Icon';
 import { Brand, useNav } from './shell';
 import { IconBtn, PBtn, TopBar, confirmDlg, sheet, toast } from './ui';
 import { audIcon, audSplit, audText, filterAud, multiSheet, withLabels, reportSheet } from './aud';
 import { HupsFeed, keepFeed } from './feed';
 import { PostMedia, MentionText, Avatar, Verified } from './rich';
 import { JeypFeed } from './jeyp';
+import { ChatTab } from './chat';
 import { PostActions } from './post';
 import { postCode } from '@/lib/links';
 import { ProgBar, TimeText } from './post';
@@ -104,13 +105,14 @@ export function FilterChip({ hups = false }: { hups?: boolean }) {
     <Icon n={audIcon(audSplit(f)[0], true)} size={16} /><span style={{ fontWeight: 700, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{audText(f, true)}</span><Icon n="keyboard_arrow_down_rounded" size={18} color="var(--sub)" /></button>;
 }
 
-export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?: unknown[] }) {
+export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2 | 4; initial?: unknown[] }) {
   const s = useStore(); const n = useNav();
-  const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 ? 1 : mode0 === 2 ? 2 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
+  const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 || mode0 === 2 || mode0 === 4 ? mode0 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
-  useEffect(() => { if (s.ready && !s.online && mode === 1) setMode(0); }, [s.online, s.ready]);
-  const setTab = (i: number) => { if ((i === 1 || i === 2) && !s.needNet()) return; if (i === 2 && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
+  useEffect(() => { if (s.ready && !s.online && (mode === 1 || mode === 4)) setMode(0); }, [s.online, s.ready]);
+  useEffect(() => { if (s.ready && !s.me && mode === 4) { if (mode0 === 4) n.replace('/login'); else setMode(0); } }, [s.ready, s.me, mode]);
+  const setTab = (i: number) => { if ((i === 1 || i === 2 || i === 4) && !s.needNet()) return; if ((i === 2 || i === 4) && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); if (i === 4) s.refresh(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : i === 4 ? '/chat' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;
@@ -124,7 +126,12 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
     } catch (e) { toast(s.err(e), { bad: true }); } finally { busy.current = false; }
   };
   const f = !s.me ? 'public' : s.hupsFilter;
-  const seg = (i: number, k: 'acak' | 'hups' | 'jeyp', label: string) => <button className="tap" onClick={() => setTab(i)} style={{ flex: 1, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontWeight: 800, fontSize: 14, background: mode === i ? 'var(--ink)' : 'transparent', color: mode === i ? 'var(--bg)' : 'var(--sub)', transition: 'all .26s' }}><HIcon k={k} size={19} />{label}</button>;
+  const seg = (i: number, k: HK, label: string) => {
+    const on = mode === i, nb = i === 4 && !on ? s.unreadChat : 0, ease = 'cubic-bezier(.22,1,.36,1)';
+    return <button className="tap" aria-label={label} aria-pressed={on} onClick={() => setTab(i)} style={{ flex: on ? 2.3 : 1, minWidth: 0, height: 44, borderRadius: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 14, overflow: 'hidden', background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--bg)' : 'var(--sub)', transition: `flex .34s ${ease}, background .26s, color .26s` }}>
+      <span style={{ position: 'relative', display: 'grid', flex: 'none' }}><HIcon k={k} size={20} />{nb > 0 ? <i style={{ position: 'absolute', top: -8, right: -10, minWidth: 16, height: 16, lineHeight: '16px', padding: '0 4px', borderRadius: 10, background: 'var(--brand)', color: '#fff', fontSize: 10, fontWeight: 800, fontStyle: 'normal', textAlign: 'center', boxSizing: 'content-box', border: '2px solid var(--soft)' }}>{nb > 99 ? '99+' : nb}</i> : null}</span>
+      <span style={{ maxWidth: on ? 96 : 0, marginLeft: on ? 8 : 0, opacity: on ? 1 : 0, overflow: 'hidden', whiteSpace: 'nowrap', transition: `max-width .34s ${ease}, margin .34s ${ease}, opacity .2s` }}>{label}</span></button>;
+  };
 
   return <div className="app" style={{ position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, minHeight: 0, height: 'auto' }}>
     <TopBar lead={<button className="tap ibtn" onClick={() => setMenu(true)} aria-label="Menu"><HIcon k="menu" size={26} /></button>} center={<Brand />}
@@ -135,13 +142,13 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2; initial?
         <div key={s.taps} className="bignum rise" style={{ marginTop: 20 }}>{s.fmt(s.taps)}</div>
         <div style={{ marginTop: 16 }}><FilterChip /></div>
         <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
-      </div> : mode === 2 ? (<><JeypFeed />{s.me ? <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('jeyp_new')} onClick={() => { if (s.needNet()) n.push('/jeyp/new'); }}><HIcon k="add" size={26} /></button> : null}</>) : <>
+      </div> : mode === 4 ? <ChatTab /> : mode === 2 ? (<><JeypFeed />{s.me ? <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('jeyp_new')} onClick={() => { if (s.needNet()) n.push('/jeyp/new'); }}><HIcon k="add" size={26} /></button> : null}</>) : <>
         <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip hups /></div>
         <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />
         <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('create')} onClick={() => { if (s.needNet()) n.push(s.me ? '/new' : '/login'); }}><HIcon k="add" size={26} /></button>
       </>}
     </div>
-    <div style={{ padding: '6px 24px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{seg(1, 'hups', s.t('hups'))}{seg(2, 'jeyp', s.t('jeyp'))}</div></div>
+    <div style={{ padding: '6px 24px calc(12px + env(safe-area-inset-bottom))' }}><div style={{ display: 'flex', background: 'var(--soft)', borderRadius: 26, padding: 4 }}>{seg(0, 'acak', s.t('rand_tab'))}{seg(1, 'hups', s.t('hups'))}{seg(4, 'chat', s.t('chat_tab'))}{seg(2, 'jeyp', s.t('jeyp'))}</div></div>
     <SideMenu open={menu} close={() => setMenu(false)} />
   </div>;
 }

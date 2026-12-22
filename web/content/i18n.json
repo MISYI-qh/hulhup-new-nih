@@ -2155,5 +2155,661 @@
 "jeyp_uses": ["dipakai {n} kali sebagai backsound", "used {n} times as backsound"],
 "jeyp_plays": ["{n} kali diputar", "{n} plays"],
 "jeyp_cmt_empty": ["Belum ada komentar.", "No comments yet."],
-"offline_cache": ["Kamu offline, menampilkan data tersimpan", "You are offline, showing saved data"]
+"offline_cache": ["Kamu offline, menampilkan data tersimpan", "You are offline, showing saved data"],
+"chat_tab": [
+"Pesan",
+"Messages"
+],
+"chat_msg": [
+"Pesan",
+"Message"
+],
+"chat_act_title": [
+"Aktifkan Pesan",
+"Turn on Messages"
+],
+"chat_act_body": [
+"Pesan dienkripsi end-to-end: server hanya menyimpan data terenkripsi, tidak bisa membacanya. Riwayat bisa dibuka juga di HP atau web lain dengan kata sandi chat ini.",
+"Messages are end-to-end encrypted: the server only stores encrypted data and cannot read it. You can open your history on another phone or browser with this chat password."
+],
+"chat_act_btn": [
+"Aktifkan",
+"Turn on"
+],
+"chat_pw": [
+"Kata sandi chat",
+"Chat password"
+],
+"chat_pw2": [
+"Ulangi kata sandi chat",
+"Repeat chat password"
+],
+"chat_pw_hint": [
+"Minimal 8 karakter, dan beda dari kata sandi login.",
+"At least 8 characters, and different from your login password."
+],
+"chat_forget_warn": [
+"Kalau lupa, riwayat tidak bisa dipulihkan.",
+"If you forget it, your history cannot be recovered."
+],
+"chat_unlock_title": [
+"Buka kunci Pesan",
+"Unlock Messages"
+],
+"chat_unlock_body": [
+"Masukkan kata sandi chat untuk membaca riwayat di perangkat ini.",
+"Enter your chat password to read your history on this device."
+],
+"chat_unlock_btn": [
+"Buka",
+"Unlock"
+],
+"chat_forgot": [
+"Lupa kata sandi?",
+"Forgot password?"
+],
+"chat_forgot_q": [
+"Setel ulang Pesan?",
+"Reset Messages?"
+],
+"chat_forgot_body": [
+"Kunci baru akan dibuat dan salinan pesanmu yang lama dihapus permanen dari server. Salinan milik lawan bicara tetap ada padanya.",
+"A new key will be created and your old message copies are deleted permanently from the server. The other person keeps their own copies."
+],
+"chat_forgot_yes": [
+"Ya, setel ulang",
+"Yes, reset"
+],
+"chat_reset_title": [
+"Buat kata sandi chat baru",
+"Create a new chat password"
+],
+"chat_reset_body": [
+"Pesan lamamu tidak bisa dibuka lagi. Buat kata sandi chat baru untuk memulai kembali.",
+"Your old messages can no longer be opened. Create a new chat password to start over."
+],
+"chat_reset_btn": [
+"Setel ulang",
+"Reset"
+],
+"chat_pw_change": [
+"Ganti kata sandi chat",
+"Change chat password"
+],
+"chat_pw_old": [
+"Kata sandi chat lama",
+"Current chat password"
+],
+"chat_pw_new": [
+"Kata sandi chat baru",
+"New chat password"
+],
+"chat_pw_changed": [
+"Kata sandi chat diganti",
+"Chat password changed"
+],
+"chat_empty": [
+"Belum ada percakapan.",
+"No conversations yet."
+],
+"chat_start": [
+"Mulai chat",
+"Start a chat"
+],
+"chat_new": [
+"Pesan baru",
+"New message"
+],
+"chat_user_search": [
+"Cari akun...",
+"Search accounts..."
+],
+"chat_search": [
+"Cari pesan...",
+"Search messages..."
+],
+"chat_search_none": [
+"Tidak ada hasil.",
+"No results."
+],
+"chat_recent": [
+"Terbaru",
+"Recent"
+],
+"chat_p_photo": [
+"📷 Foto",
+"📷 Photo"
+],
+"chat_p_audio": [
+"🎵 Audio",
+"🎵 Audio"
+],
+"chat_p_voice": [
+"🎤 Pesan suara {d}",
+"🎤 Voice message {d}"
+],
+"chat_p_photo_n": [
+"Foto",
+"Photo"
+],
+"chat_p_audio_n": [
+"Audio",
+"Audio"
+],
+"chat_p_voice_n": [
+"Pesan suara",
+"Voice message"
+],
+"chat_gone": [
+"Pesan ini telah dihapus",
+"This message was deleted"
+],
+"chat_locked": [
+"Pesan ini digembok",
+"This message is locked"
+],
+"chat_once_p": [
+"Pesan sekali liat",
+"View-once message"
+],
+"chat_none_yet": [
+"Belum ada pesan",
+"No messages yet"
+],
+"chat_undecryptable": [
+"Pesan ini tidak bisa dibuka di perangkat ini",
+"This message can't be opened on this device"
+],
+"chat_online": [
+"Online",
+"Online"
+],
+"chat_blocked_ic": [
+"Diblokir",
+"Blocked"
+],
+"chat_n_sel": [
+"{n} dipilih",
+"{n} selected"
+],
+"chat_delete": [
+"Hapus",
+"Delete"
+],
+"chat_del_chats_q": [
+"Hapus {n} chat?",
+"Delete {n} chats?"
+],
+"chat_del_chat_q": [
+"Hapus chat ini?",
+"Delete this chat?"
+],
+"chat_del_chat_body": [
+"Chat hilang dari daftarmu dan salinan pesanmu dihapus permanen dari server. Salinan lawan bicara tidak terpengaruh.",
+"The chat leaves your list and your copy of the messages is deleted permanently from the server. The other person's copy is not affected."
+],
+"chat_back": [
+"Kembali",
+"Back"
+],
+"chat_menu": [
+"Menu",
+"Menu"
+],
+"chat_call": [
+"Telepon",
+"Call"
+],
+"chat_vc": [
+"VC",
+"Video"
+],
+"chat_settings": [
+"Pengaturan",
+"Settings"
+],
+"chat_settings_t": [
+"Pengaturan Chat",
+"Chat settings"
+],
+"chat_plus": [
+"Tambah",
+"Add"
+],
+"chat_m_cam": [
+"Foto Kamera Langsung",
+"Take a photo"
+],
+"chat_m_gal": [
+"Foto dari Galeri",
+"Photo from gallery"
+],
+"chat_m_aud": [
+"Audio dari Perangkat",
+"Audio from device"
+],
+"chat_m_ttl": [
+"Hapus Pesan Otomatis",
+"Auto-delete message"
+],
+"chat_m_lock": [
+"Gembok Pesan Otomatis",
+"Auto-lock message"
+],
+"chat_m_at": [
+"Jadwalkan Pesan",
+"Schedule message"
+],
+"chat_m_once": [
+"Pesan Sekali Liat",
+"View-once message"
+],
+"chat_h_ttl": [
+"Pesan akan terhapus otomatis pada waktu ini.",
+"The message will be deleted automatically at this time."
+],
+"chat_h_lock": [
+"Lawan baru bisa membuka pesan setelah waktu ini.",
+"The other person can open the message only after this time."
+],
+"chat_h_at": [
+"Pesan dikirim pada waktu ini.",
+"The message is sent at this time."
+],
+"chat_in_1h": [
+"1 jam",
+"1 hour"
+],
+"chat_in_8h": [
+"8 jam",
+"8 hours"
+],
+"chat_in_24h": [
+"24 jam",
+"24 hours"
+],
+"chat_set": [
+"Atur",
+"Set"
+],
+"chat_c_at": [
+"Dikirim {d}",
+"Sends {d}"
+],
+"chat_c_lock": [
+"Digembok sampai {d}",
+"Locked until {d}"
+],
+"chat_c_ttl": [
+"Terhapus {d}",
+"Deletes {d}"
+],
+"chat_c_once": [
+"Sekali liat",
+"View once"
+],
+"chat_ph": [
+"Apa yang mau kamu bagikan",
+"What do you want to share"
+],
+"chat_send": [
+"Kirim",
+"Send"
+],
+"chat_mic": [
+"Rekam pesan suara",
+"Record voice message"
+],
+"chat_recording": [
+"Merekam…",
+"Recording…"
+],
+"chat_play": [
+"Putar",
+"Play"
+],
+"chat_pause": [
+"Jeda",
+"Pause"
+],
+"chat_sending": [
+"Mengirim…",
+"Sending…"
+],
+"chat_failed": [
+"Gagal terkirim",
+"Failed to send"
+],
+"chat_retry": [
+"Coba lagi",
+"Retry"
+],
+"chat_discard": [
+"Buang",
+"Discard"
+],
+"chat_reply": [
+"Balas",
+"Reply"
+],
+"chat_copy": [
+"Salin",
+"Copy"
+],
+"chat_copied": [
+"Disalin",
+"Copied"
+],
+"chat_replying": [
+"Membalas {n}",
+"Replying to {n}"
+],
+"chat_reply_cancel": [
+"Batal membalas",
+"Cancel reply"
+],
+"chat_you": [
+"Kamu",
+"You"
+],
+"chat_today": [
+"Hari ini",
+"Today"
+],
+"chat_yesterday": [
+"Kemarin",
+"Yesterday"
+],
+"chat_older": [
+"Pesan lebih lama",
+"Older messages"
+],
+"chat_new_below": [
+"Pesan baru",
+"New messages"
+],
+"chat_start_with": [
+"Mulai percakapan dengan {n}",
+"Start a conversation with {n}"
+],
+"chat_start_hint": [
+"Pesanmu terenkripsi end-to-end.",
+"Your messages are end-to-end encrypted."
+],
+"chat_gone_at": [
+"Terhapus jam {t}",
+"Deleted at {t}"
+],
+"chat_locked_until": [
+"Digembok sampai {t}",
+"Locked until {t}"
+],
+"chat_expires": [
+"Akan terhapus dalam {d}",
+"Deletes in {d}"
+],
+"chat_u_d": [
+"hari",
+"days"
+],
+"chat_u_h": [
+"jam",
+"hours"
+],
+"chat_u_m": [
+"menit",
+"minutes"
+],
+"chat_u_s": [
+"detik",
+"seconds"
+],
+"chat_once_w": [
+"sekali liat",
+"view once"
+],
+"chat_once_opened": [
+"Sudah dibuka",
+"Opened"
+],
+"chat_once_unopened": [
+"Belum dibuka",
+"Not opened yet"
+],
+"chat_once_card": [
+"Pesan sekali liat — ketuk untuk membuka",
+"View-once message — tap to open"
+],
+"chat_once_done": [
+"Pesan sekali liat · sudah dibuka",
+"View-once message · opened"
+],
+"chat_once_app": [
+"Buka di aplikasi Hulhup",
+"Open in the Hulhup app"
+],
+"chat_sched": [
+"Terjadwal",
+"Scheduled"
+],
+"chat_deleted": [
+"Pesan dihapus",
+"Messages deleted"
+],
+"chat_del_msgs_q": [
+"Hapus {n} pesan?",
+"Delete {n} messages?"
+],
+"chat_del_me": [
+"Hapus untuk saya",
+"Delete for me"
+],
+"chat_del_all": [
+"Hapus untuk semua",
+"Delete for everyone"
+],
+"chat_no_key": [
+"{n} belum mengaktifkan Pesan",
+"{n} hasn't turned on Messages yet"
+],
+"chat_cant_bar": [
+"Kamu tidak bisa mengirim pesan ke akun ini",
+"You can't send messages to this account"
+],
+"chat_blocked_bar": [
+"Kamu memblokir akun ini",
+"You blocked this account"
+],
+"chat_self": [
+"Kamu tidak bisa mengirim pesan ke diri sendiri.",
+"You can't message yourself."
+],
+"chat_set_auto": [
+"Hapus Otomatis Chat",
+"Auto-delete chat"
+],
+"chat_set_auto_hint": [
+"Pesan baru akan terhapus otomatis pada waktu ini dihitung dari saat tayang.",
+"New messages are deleted automatically after this much time from when they appear."
+],
+"chat_custom": [
+"Custom",
+"Custom"
+],
+"chat_custom_sub": [
+"Pilih tanggal dan jam sendiri",
+"Pick your own date and time"
+],
+"chat_custom_on": [
+"Aktif · {d}",
+"On · {d}"
+],
+"chat_off": [
+"Mati",
+"Off"
+],
+"chat_receipts": [
+"Laporan Dibaca",
+"Read receipts"
+],
+"chat_receipts_sub": [
+"Tampilkan tanda sudah dibaca pada pesan",
+"Show read marks on messages"
+],
+"chat_code": [
+"Kode keamanan",
+"Security code"
+],
+"chat_code_sub": [
+"Bandingkan dengan lawan bicara",
+"Compare with the other person"
+],
+"chat_code_hint": [
+"Kalau kode ini sama di perangkatmu dan perangkat {n}, percakapan kalian aman dari penyadapan.",
+"If this code matches on your device and {n}'s, your conversation is safe from eavesdropping."
+],
+"chat_ok": [
+"Oke",
+"OK"
+],
+"chat_block": [
+"Blokir {n}",
+"Block {n}"
+],
+"chat_unblock": [
+"Buka blokir {n}",
+"Unblock {n}"
+],
+"chat_block_q": [
+"Blokir {n}?",
+"Block {n}?"
+],
+"chat_unblock_q": [
+"Buka blokir {n}?",
+"Unblock {n}?"
+],
+"chat_block_body": [
+"Kalian tidak bisa saling mengirim pesan sampai blokir dibuka.",
+"You can't message each other until you unblock."
+],
+"chat_unblock_body": [
+"Kalian bisa saling mengirim pesan lagi.",
+"You can message each other again."
+],
+"chat_block_btn": [
+"Blokir",
+"Block"
+],
+"chat_unblock_btn": [
+"Buka blokir",
+"Unblock"
+],
+"chat_blocked_done": [
+"Akun diblokir",
+"Account blocked"
+],
+"chat_unblocked": [
+"Blokir dibuka",
+"Account unblocked"
+],
+"chat_del_chat": [
+"Hapus Chat Ini",
+"Delete this chat"
+],
+"chat_clear": [
+"Bersihkan Chat Ini",
+"Clear this chat"
+],
+"chat_clear_q": [
+"Bersihkan chat ini?",
+"Clear this chat?"
+],
+"chat_clear_body": [
+"Semua salinan pesanmu dihapus permanen dari server. Orangnya tetap ada di daftar.",
+"All your message copies are deleted permanently from the server. The person stays in your list."
+],
+"chat_cleared": [
+"Chat dibersihkan",
+"Chat cleared"
+],
+"chat_blocked_title": [
+"Akun yang diblokir",
+"Blocked accounts"
+],
+"chat_blocked_none": [
+"Tidak ada akun yang diblokir.",
+"No blocked accounts."
+],
+"chat_e_bad_time": [
+"Pilih waktu di masa depan (maks 30 hari; hapus otomatis minimal 10 detik).",
+"Pick a future time (max 30 days; auto-delete at least 10 seconds)."
+],
+"chat_e_too_big": [
+"Berkas terlalu besar (maks 4 MB).",
+"File is too large (max 4 MB)."
+],
+"chat_e_bad_file": [
+"Berkas tidak bisa dipakai.",
+"That file can't be used."
+],
+"chat_e_no_mic": [
+"Mikrofon tidak tersedia atau izin ditolak.",
+"Microphone unavailable or permission denied."
+],
+"chat_e_pw_short": [
+"Kata sandi chat minimal 8 karakter.",
+"Chat password must be at least 8 characters."
+],
+"chat_e_pw_wrong": [
+"Kata sandi chat salah.",
+"Wrong chat password."
+],
+"chat_e_key_mismatch": [
+"Kunci tidak cocok. Coba lagi atau setel ulang.",
+"Key mismatch. Try again or reset."
+],
+"chat_e_no_key": [
+"Lawan bicara belum mengaktifkan Pesan.",
+"The other person hasn't turned on Messages."
+],
+"chat_e_no_key_me": [
+"Aktifkan Pesan dulu.",
+"Turn on Messages first."
+],
+"chat_e_blocked_by_me": [
+"Kamu memblokir akun ini.",
+"You blocked this account."
+],
+"chat_e_cant_message": [
+"Kamu tidak bisa mengirim pesan ke akun ini.",
+"You can't send messages to this account."
+],
+"chat_e_rate_limited": [
+"Terlalu cepat, coba sebentar lagi.",
+"Too fast, try again in a moment."
+],
+"chat_e_stale_keys": [
+"Kunci berubah, coba kirim lagi.",
+"Keys changed, please send again."
+],
+"chat_e_empty": [
+"Pesan kosong.",
+"Empty message."
+],
+"chat_e_too_long": [
+"Pesan terlalu panjang.",
+"Message is too long."
+],
+"chat_e_bad_envs": [
+"Pesan tidak valid.",
+"Invalid message."
+],
+"chat_e_bad_kind": [
+"Jenis pesan tidak valid.",
+"Invalid message type."
+],
+"chat_e_consumed": [
+"Pesan sudah dibuka.",
+"Message already opened."
+]
 }

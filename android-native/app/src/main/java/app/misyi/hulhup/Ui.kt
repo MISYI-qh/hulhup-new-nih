@@ -427,7 +427,7 @@ fun officialUser(u: String?) = u == "ddouq" || u == "misyi" || u == "hulhup"
     }
 }
 
-enum class HK { sorot, comment, hups, acak, save, share, add, menu, jeyp }
+enum class HK { sorot, comment, hups, acak, save, share, add, menu, jeyp, chat }
 
 /** Ikon buatan sendiri, garis tipis berujung bulat (padanan _HPainter). */
 @Composable fun HIcon(k: HK, filled: Boolean = false, size: Dp = 24.dp, color: Color, burst: Float = 1f) {
@@ -464,6 +464,15 @@ enum class HK { sorot, comment, hups, acak, save, share, add, menu, jeyp }
                         arcTo(Rect(3f, 4f, 10f, 11f), 180f, 90f, false); close()
                     }
                     drawPath(b, color, style = st); line(Offset(8f, 9f), Offset(16f, 9f)); line(Offset(8f, 12.2f), Offset(13f, 12.2f))
+                }
+                HK.chat -> {
+                    val b = Path().apply {
+                        moveTo(6.5f, 4f); lineTo(17.5f, 4f); arcTo(Rect(14f, 4f, 21f, 11f), -90f, 90f, false); lineTo(21f, 13f); arcTo(Rect(14f, 9.5f, 21f, 16.5f), 0f, 90f, false)
+                        lineTo(12.4f, 16.5f); lineTo(8f, 20.4f); lineTo(8f, 16.5f); lineTo(6.5f, 16.5f); arcTo(Rect(3f, 9.5f, 10f, 16.5f), 90f, 90f, false); lineTo(3f, 7.5f)
+                        arcTo(Rect(3f, 4f, 10f, 11f), 180f, 90f, false); close()
+                    }
+                    drawPath(b, color, style = st)
+                    drawCircle(color, 1.15f, Offset(8.4f, 10.2f)); drawCircle(color, 1.15f, Offset(12f, 10.2f)); drawCircle(color, 1.15f, Offset(15.6f, 10.2f))
                 }
                 HK.hups -> {
                     drawCircle(color, 2.4f, Offset(5.6f, 6f), style = st); drawCircle(color, 2.4f, Offset(5.6f, 17.4f), style = st)

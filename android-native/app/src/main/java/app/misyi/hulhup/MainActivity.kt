@@ -44,6 +44,11 @@ class MainActivity : ComponentActivity() {
             .diskCache { coil.disk.DiskCache.Builder().directory(java.io.File(cacheDir, "img")).maxSizeBytes(250L * 1024 * 1024).build() }.build())
         val splash = installSplashScreen()
         super.onCreate(b)
+        if (!Integrity.selfOk(this)) { // aplikasi diubah / bukan dari sumber resmi
+            android.app.AlertDialog.Builder(this).setMessage("Aplikasi ini sudah diubah atau bukan dari sumber resmi Hulhup. Unduh ulang dari hulhup.my.id.\nThis app was modified or is not from the official source. Download it again from hulhup.my.id.")
+                .setCancelable(false).setPositiveButton("OK") { _, _ -> finishAffinity() }.show()
+            return
+        }
         // Splash sistem polos (tanpa bingkai); logo penuh tampil lewat Intro Compose yang langsung menutupi layar.
         splash.setKeepOnScreenCondition { false }
         Plat.attach(this)
