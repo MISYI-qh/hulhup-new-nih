@@ -20,3 +20,7 @@
 -dontwarn org.webrtc.**
 -keep class app.misyi.hulhup.CallService { *; }
 -keep class app.misyi.hulhup.CallActionReceiver { *; }
+-dontwarn com.arthenica.**
+-dontwarn org.webrtc.**
+# Hanya pengacakan nama: kelas opsional yang tak ada di pustaka tidak boleh menggagalkan build.
+-ignorewarnings
