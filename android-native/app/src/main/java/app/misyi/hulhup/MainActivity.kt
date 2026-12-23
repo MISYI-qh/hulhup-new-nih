@@ -94,8 +94,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); Plat.googleResumed() }
-    override fun onStart() { super.onStart(); Calls.setFg(true) }
-    override fun onStop() { Calls.setFg(false); super.onStop() }
+    override fun onStart() { super.onStart(); Calls.appFg(true) }
+    override fun onStop() { Calls.appFg(false); super.onStop() }
 
     private fun callWindow(on: Boolean) {
         try {

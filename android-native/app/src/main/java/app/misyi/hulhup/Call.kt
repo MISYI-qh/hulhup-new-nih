@@ -171,7 +171,7 @@ object Calls {
     private fun t(k: String) = Store.t(k)
 
     // ── siklus hidup aplikasi ──
-    fun setFg(v: Boolean) {
+    fun appFg(v: Boolean) {
         if (!ready) return
         fg = v
         val s = st
