@@ -2365,6 +2365,110 @@ route('GET', /^\/me\/blocks$/, async (c) => {
   return { users: rows.map(mini) };
 });
 
+// ---------- telepon & VC (docs/calls.md) ----------
+const CALL_RING_MS = 45000, CALL_KEEP_MS = DM_DAY, CALL_REASONS = ['ended', 'rejected', 'missed', 'busy'];
+const callOut = (r, me) => ({ id: r.id, video: !!r.video, state: r.state, reason: r.reason || null, mine: Number(r.caller) === Number(me), created: Number(r.created), answered: r.answered ? Number(r.answered) : 0, ended: r.ended ? Number(r.ended) : 0 });
+// Tutup panggilan: baris sinyal lama dihapus nyata, lalu satu sinyal "end" untuk tiap pihak (yang dituju) supaya polling tahu.
+async function callClose(call, reason, notifyBoth) {
+  const t = now();
+  const r = await one(`update calls set state='ended', reason=$2, ended=$3 where id=$1 and state<>'ended' returning *`, [call.id, reason, t]);
+  if (!r) return null;
+  await q('delete from call_sig where call=$1', [r.id]);
+  for (const to of notifyBoth) await q(`insert into call_sig(call, to_user, kind, blob, created) values ($1,$2,'end','',$3)`, [r.id, to, t]);
+  if (reason === 'missed') pushLater(Number(r.callee), 'missed_call', Number(r.caller));
+  return r;
+}
+// Ringing > 45 dtk otomatis missed (dipanggil saat dibaca dan dari sweep).
+async function callExpire() {
+  const rows = await many(`select * from calls where state='ringing' and created<$1`, [now() - CALL_RING_MS]);
+  for (const r of rows) await callClose(r, 'missed', [Number(r.caller), Number(r.callee)]);
+  return rows.length;
+}
+async function callOf(c, id, lock) {
+  const r = await one('select * from calls where id=$1', [String(id)]);
+  if (!r || ![Number(r.caller), Number(r.callee)].includes(Number(c.id))) throw new ApiErr('not_found', 404);
+  return r;
+}
+route('GET', /^\/calls\/ice$/, async (c) => {
+  const u = c.need(); await hit(`ice:${u.id}`, 60, 3600);
+  const id = process.env.CF_TURN_KEY_ID, tk = process.env.CF_TURN_KEY_TOKEN;
+  const stun = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }], turn: false };
+  if (!id || !tk) return stun;
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(id)}/credentials/generate-ice-servers`, {
+      method: 'POST', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 3600 }),
+    });
+    const j = await r.json();
+    const list = Array.isArray(j.iceServers) ? j.iceServers : j.iceServers ? [j.iceServers] : [];
+    if (!r.ok || !list.length) return stun;
+    return { iceServers: list, turn: true };
+  } catch { return stun; }
+});
+route('GET', /^\/calls\/incoming$/, async (c) => {
+  const u = c.need(); await hit(`cinc:${u.id}`, 300, 60); await callExpire();
+  const rows = await many(`select k.*, x.username, x.name, x.av_ver, x.verified,
+      (select blob from call_sig s where s.call=k.id and s.to_user=$1 and s.kind='offer' order by s.id desc limit 1) offer
+    from calls k join users x on x.id=k.caller where k.callee=$1 and k.state='ringing' order by k.created desc limit 5`, [u.id]);
+  return { items: rows.map((r) => ({ ...callOut(r, u.id), from: mini(r), offer: r.offer || null })) };
+});
+route('POST', /^\/calls\/([a-z0-9_]+)$/, async (c, m) => {
+  const u = c.need(); const p = await dmPeer(m[1]);
+  if (Number(p.id) === Number(u.id)) throw new ApiErr('forbidden', 403);
+  await hit(`call:${u.id}`, 20, 600);
+  const blob = String(c.body.blob ?? '');
+  if (!blob) throw new ApiErr('empty', 400);
+  if (blob.length > DM_ENV_MAX) throw new ApiErr('too_long', 400);
+  if (!B64.test(blob)) throw new ApiErr('bad_envs', 400);
+  const bs = await blockState(u.id, p.id);
+  if (bs.by_me) throw new ApiErr('blocked_by_me', 403);
+  if (bs.me) throw new ApiErr('cant_message', 403);
+  await callExpire();
+  const busy = await one(`select 1 x from calls where state<>'ended' and (caller in ($1,$2) or callee in ($1,$2)) limit 1`, [u.id, p.id]);
+  if (busy) throw new ApiErr('busy', 409);
+  const id = randomBytes(15).toString('base64url'), t = now(), video = c.body.video === true;
+  await q(`insert into calls(id, caller, callee, video, state, created) values ($1,$2,$3,$4,'ringing',$5)`, [id, u.id, p.id, video, t]);
+  await q(`insert into call_sig(call, to_user, kind, blob, created) values ($1,$2,'offer',$3,$4)`, [id, p.id, blob, t]);
+  pushLater(Number(p.id), 'call', Number(u.id), JSON.stringify({ id, video }));
+  return { ok: true, id, video, created: t, ring_ms: CALL_RING_MS };
+});
+route('GET', /^\/calls\/([A-Za-z0-9_-]+)\/signals$/, async (c, m) => {
+  const u = c.need(); await hit(`csig:${u.id}`, 600, 60); await callExpire();
+  const k = await callOf(u, m[1]);
+  const since = Math.max(0, Number(c.query.since) || 0);
+  const rows = await many('select id, kind, blob, created from call_sig where call=$1 and to_user=$2 and id>$3 order by id asc limit 200', [k.id, u.id, since]);
+  return { call: callOut(k, u.id), items: rows.map((r) => ({ id: Number(r.id), kind: r.kind, blob: r.blob, created: Number(r.created) })) };
+});
+route('POST', /^\/calls\/([A-Za-z0-9_-]+)\/signal$/, async (c, m) => {
+  const u = c.need(); await hit(`csg:${u.id}`, 1200, 60);
+  const kind = String(c.body.kind ?? ''), blob = String(c.body.blob ?? '');
+  if (!['offer', 'answer', 'ice'].includes(kind)) throw new ApiErr('bad_kind', 400);
+  if (!blob) throw new ApiErr('empty', 400);
+  if (blob.length > DM_ENV_MAX) throw new ApiErr('too_long', 400);
+  if (!B64.test(blob)) throw new ApiErr('bad_envs', 400);
+  await callExpire();
+  const k = await callOf(u, m[1]);
+  if (k.state === 'ended') throw new ApiErr('call_ended', 410);
+  const to = Number(k.caller) === Number(u.id) ? Number(k.callee) : Number(k.caller);
+  if (kind === 'answer' && Number(k.callee) !== Number(u.id) && k.state === 'ringing') throw new ApiErr('forbidden', 403);
+  const t = now();
+  const r = await one(`insert into call_sig(call, to_user, kind, blob, created) values ($1,$2,$3,$4,$5) returning id`, [k.id, to, kind, blob, t]);
+  if (kind === 'answer' && k.state === 'ringing') await q(`update calls set state='active', answered=$2 where id=$1 and state='ringing'`, [k.id, t]);
+  return { ok: true, id: Number(r.id) };
+});
+route('POST', /^\/calls\/([A-Za-z0-9_-]+)\/end$/, async (c, m) => {
+  const u = c.need(); await hit(`cend:${u.id}`, 120, 60);
+  const reason = String(c.body.reason ?? 'ended');
+  if (!CALL_REASONS.includes(reason)) throw new ApiErr('bad_request', 400);
+  const k = await callOf(u, m[1]);
+  if (k.state === 'ended') return { ok: true, call: callOut(k, u.id) };
+  const caller = Number(k.caller) === Number(u.id);
+  // penelepon membatalkan saat masih berdering = tak terjawab bagi penerima
+  const rs = k.state === 'ringing' && caller && reason === 'ended' ? 'missed' : reason;
+  const other = caller ? Number(k.callee) : Number(k.caller);
+  const r = await callClose(k, rs, [other]);
+  return { ok: true, call: callOut(r || k, u.id) };
+});
+
 // Dipanggil cron/sweep: hapus yang kedaluwarsa + dorong pesan terjadwal yang baru tayang.
 export async function chatSweep() {
   await chatPurge(true);
@@ -2373,5 +2477,7 @@ export async function chatSweep() {
     const th = await one('select a, b from dm_threads where id=$1', [r.thread]); if (!th) continue;
     pushLater(Number(th.a) === Number(r.sender) ? th.b : th.a, 'dm', r.sender);
   }
-  return { pushed: rows.length };
+  const missed = await callExpire();
+  const old = await many('delete from calls where created<$1 returning 1', [now() - CALL_KEEP_MS]);
+  return { pushed: rows.length, calls_missed: missed, calls_deleted: old.length };
 }

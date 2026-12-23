@@ -13,9 +13,10 @@ import { prepImage } from '@/lib/mediaprep';
 import { clip } from '@/lib/format';
 import { Api, arr, store, useStore } from '@/lib/store';
 import { newCid } from '@/lib/e2e';
+import { startCall } from '@/lib/call';
 import { cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, sendBody, snippet, tickOf, uploadMedia, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
 
-const CALLS_ENABLED = false; // tahap 2: tombol Telepon / VC
+const CALLS_ENABLED = true; // tahap 2: tombol Telepon / VC (docs/calls.md)
 const MAXLEN = 2000, REACTS = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
 const cu = (u: string) => encodeURIComponent(u);
 const post = (p: string, b: any = {}) => Api.req('POST', p, b);
@@ -296,6 +297,10 @@ function Screen2({ user }: { user: string }) {
     if (v === 'cam') fCam.current?.click(); else if (v === 'gal') fGal.current?.click(); else if (v === 'aud') fAud.current?.click(); else if (v === 'once') setChips((c) => ({ ...c, once: !c.once }));
     else if (v === 'ttl' || v === 'lock' || v === 'at') { const w = await pickTime(t(`chat_m_${v}`), t(`chat_h_${v}`)); if (w) setChips((c) => ({ ...c, [v]: w })); }
   };
+  const dial = (video: boolean) => {
+    if (byMe || !can || noKey) { toast(t(byMe ? 'chat_e_blocked_by_me' : noKey ? 'chat_e_no_key' : 'chat_e_cant_message'), { bad: true }); return; }
+    startCall({ username: uname, name, avatar: peer?.avatar ?? null }, video).catch((e) => toast(cerr(s, e), { bad: true }));
+  };
   const back = () => (history.length > 1 ? r.back() : r.push('/chat'));
 
   const name = peer?.name ?? user, uname = peer?.username ?? user, len = text.length, ok = text.trim().length > 0 && len <= MAXLEN;
@@ -307,8 +312,8 @@ function Screen2({ user }: { user: string }) {
         <Avatar url={peer?.avatar} name={name} size={38} />
         <div style={{ minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center' }}><b style={{ fontSize: 16, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</b>{peer?.verified ? <Verified u={uname} /> : null}</div>
           {peer?.online ? <div style={{ fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>{t('chat_online')}</div> : null}</div></Link>
-      {CALLS_ENABLED ? <><button className="tap" aria-label={t('chat_call')} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><PhoneIc />{t('chat_call')}</button>
-        <button className="tap" aria-label={t('chat_vc')} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><Icon n="videocam_outlined" size={20} />{t('chat_vc')}</button></> : null}
+      {CALLS_ENABLED ? <><button className="tap" aria-label={t('chat_call')} onClick={() => dial(false)} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><PhoneIc />{t('chat_call')}</button>
+        <button className="tap" aria-label={t('chat_vc')} onClick={() => dial(true)} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><Icon n="videocam_outlined" size={20} />{t('chat_vc')}</button></> : null}
       <IconBtn n="more_vert_rounded" onClick={menu} label={t('chat_menu')} /></div>;
 
   const bar = (children: React.ReactNode) => <div className="row2" style={{ justifyContent: 'center', gap: 12, padding: '14px 16px', margin: '6px 12px calc(10px + env(safe-area-inset-bottom))', borderRadius: 22, background: 'var(--soft)', color: 'var(--sub)', fontSize: 14, fontWeight: 600, textAlign: 'center' }}>{children}</div>;

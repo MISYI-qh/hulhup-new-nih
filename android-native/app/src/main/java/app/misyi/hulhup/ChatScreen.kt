@@ -30,8 +30,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Tombol Telepon / VC di header disiapkan untuk tahap 2. */
-const val CALLS_ENABLED = false
+/** Tombol Telepon / VC di header (tahap 2: panggilan aktif). */
+const val CALLS_ENABLED = true
 
 private class CItem(val key: String, val sep: Long, val m: Msg?)
 
@@ -322,8 +322,12 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
                 }
             }
             if (CALLS_ENABLED) {
-                Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Call, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_call"), 10f, color = sub()) }
-                Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Videocam, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_vc"), 10f, color = sub()) }
+                Tap(onTap = { Calls.dial(user, peer.name, peer.avatar, false) }) {
+                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Call, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_call"), 10f, color = sub()) }
+                }
+                Tap(onTap = { Calls.dial(user, peer.name, peer.avatar, true) }) {
+                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Videocam, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_vc"), 10f, color = sub()) }
+                }
             }
             Box {
                 IconBtn(Icons.Rounded.MoreVert) { menu = true }

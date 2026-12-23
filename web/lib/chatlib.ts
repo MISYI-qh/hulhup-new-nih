@@ -26,6 +26,8 @@ export function loadKey(force = false): Promise<void> {
     } catch (e) { setKs({ st: 'error', err: store.err(e) }); } finally { ksBusy = null; }
   })());
 }
+/** Kunci pribadi sesi ini (undefined bila terkunci); dipakai sinyal panggilan. */
+export const keyPriv = (): CryptoKey | undefined => ks.priv;
 export function useChatKey(): KeySt {
   const [, f] = useState(0); const me = store.me?.username;
   useEffect(() => { const u = () => f((x) => x + 1); ksL.add(u); return () => { ksL.delete(u); }; }, []);

@@ -25,6 +25,8 @@ object Plat {
     private var pick: CompletableDeferred<Uri?>? = null
     private var permL: androidx.activity.result.ActivityResultLauncher<String>? = null
     private var notifL: androidx.activity.result.ActivityResultLauncher<String>? = null
+    private var perms: CompletableDeferred<Map<String, Boolean>>? = null
+    private var permsL: androidx.activity.result.ActivityResultLauncher<Array<String>>? = null
     private var cap: CompletableDeferred<Uri?>? = null
     private var capUri: Uri? = null
     private var capL: androidx.activity.result.ActivityResultLauncher<Pair<Uri, Boolean>>? = null
@@ -88,6 +90,7 @@ object Plat {
         }) { ok -> cap?.complete(if (ok) capUri else null) }
         permL = a.registerForActivityResult(ActivityResultContracts.RequestPermission()) { perm?.complete(it) }
         notifL = a.registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        permsL = a.registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { perms?.complete(it) }
         pickL = a.registerForActivityResult(ActivityResultContracts.OpenDocument()) { pick?.complete(it) }
         galL = a.registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { pick?.complete(it) }
     }
@@ -99,6 +102,31 @@ object Plat {
         if (ContextCompat.checkSelfPermission(a, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return true
         val d = CompletableDeferred<Boolean>(); perm = d; permL?.launch(Manifest.permission.RECORD_AUDIO)
         return d.await()
+    }
+
+    /** Izin panggilan: mikrofon (+ kamera untuk VC). true bila semua diberikan. */
+    suspend fun callPermissions(video: Boolean): Boolean {
+        val a = act ?: return false
+        val need = ArrayList<String>()
+        if (ContextCompat.checkSelfPermission(a, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO)
+        if (video && ContextCompat.checkSelfPermission(a, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.CAMERA)
+        if (need.isEmpty()) return true
+        val d = CompletableDeferred<Map<String, Boolean>>(); perms = d; permsL?.launch(need.toTypedArray())
+        val r = d.await()
+        return need.all { r[it] == true }
+    }
+
+    /** Pengaturan "tampil di atas aplikasi lain" untuk jendela melayang panggilan. */
+    fun openOverlaySettings() {
+        val a = act ?: return
+        try { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${a.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+    }
+
+    /** Pengaturan notifikasi layar penuh (Android 14+), supaya panggilan masuk muncul di layar kunci. */
+    fun openFullScreenSettings() {
+        val a = act ?: return
+        if (android.os.Build.VERSION.SDK_INT < 34) return
+        try { a.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${a.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 
     /** Pilih satu berkas; hasil: (isi, ekstensi). */

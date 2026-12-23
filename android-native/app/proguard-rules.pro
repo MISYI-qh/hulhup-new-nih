@@ -15,3 +15,8 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 -dontwarn javax.annotation.**
+# WebRTC: dipanggil balik dari kode native (JNI).
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
+-keep class app.misyi.hulhup.CallService { *; }
+-keep class app.misyi.hulhup.CallActionReceiver { *; }

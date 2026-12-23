@@ -1001,3 +1001,84 @@ test('pesan E2EE: kunci akun, kirim, centang, jadwal, gembok, sekali liat, dan p
   assert.equal((await many('select count(*)::int n from dm_msgs where vis_s and sender=(select id from users where username=$1)', ['cha']))[0].n, 0);
   assert.equal((await call('GET', '/chat/keys/cha', { token: b })).ver, 2);
 });
+
+test('telepon & VC: mulai, sinyal, tolak, sibuk, blokir, auto-missed, ice', async () => {
+  const a = await reg('cla'), b = await reg('clb'), d = await reg('cld');
+  const { many, q } = await import('../lib/db.js');
+  const { fcmMessage } = await import('../lib/push.js');
+  const blob = Buffer.from('ciphertext-offer').toString('base64');
+  // ice tanpa env: STUN publik saja
+  delete process.env.CF_TURN_KEY_ID; delete process.env.CF_TURN_KEY_TOKEN;
+  const ice = await call('GET', '/calls/ice', { token: a });
+  assert.equal(ice.turn, false); assert.deepEqual(ice.iceServers, [{ urls: ['stun:stun.cloudflare.com:3478'] }]);
+  assert.equal((await call('GET', '/calls/ice')).ok, false);
+  // validasi
+  assert.equal((await call('POST', '/calls/clb', { token: a, body: { video: true } })).error, 'empty');
+  assert.equal((await call('POST', '/calls/clb', { token: a, body: { blob: '!!' } })).error, 'bad_envs');
+  assert.equal((await call('POST', '/calls/cla', { token: a, body: { blob } })).error, 'forbidden');
+  // mulai
+  const s = await call('POST', '/calls/clb', { token: a, body: { video: true, blob } });
+  assert.ok(s.ok && s.id, JSON.stringify(s));
+  const inc = await call('GET', '/calls/incoming', { token: b });
+  assert.equal(inc.items.length, 1); assert.equal(inc.items[0].from.username, 'cla'); assert.equal(inc.items[0].offer, blob); assert.equal(inc.items[0].video, true);
+  assert.equal((await call('GET', '/calls/incoming', { token: a })).items.length, 0);
+  // sibuk (penelepon, penerima, pihak ketiga ke yang sibuk)
+  assert.equal((await call('POST', '/calls/cld', { token: a, body: { blob } })).error, 'busy');
+  assert.equal((await call('POST', '/calls/clb', { token: d, body: { blob } })).status, 409);
+  // pihak ketiga tak bisa membaca/menulis
+  assert.equal((await call('GET', `/calls/${s.id}/signals`, { token: d })).status, 404);
+  assert.equal((await call('POST', `/calls/${s.id}/signal`, { token: d, body: { kind: 'ice', blob } })).status, 404);
+  // sinyal: offer ada untuk penerima, answer untuk penelepon, ice dua arah
+  const g1 = await call('GET', `/calls/${s.id}/signals?since=0`, { token: b });
+  assert.deepEqual(g1.items.map((x) => x.kind), ['offer']); assert.equal(g1.call.state, 'ringing');
+  assert.equal((await call('POST', `/calls/${s.id}/signal`, { token: b, body: { kind: 'bogus', blob } })).error, 'bad_kind');
+  assert.equal((await call('POST', `/calls/${s.id}/signal`, { token: a, body: { kind: 'answer', blob } })).error, 'forbidden');
+  assert.ok((await call('POST', `/calls/${s.id}/signal`, { token: b, body: { kind: 'answer', blob } })).ok);
+  assert.ok((await call('POST', `/calls/${s.id}/signal`, { token: a, body: { kind: 'ice', blob } })).ok);
+  const ga = await call('GET', `/calls/${s.id}/signals`, { token: a });
+  assert.deepEqual(ga.items.map((x) => x.kind), ['answer']); assert.equal(ga.call.state, 'active');
+  assert.equal((await call('GET', `/calls/${s.id}/signals?since=${ga.items[0].id}`, { token: a })).items.length, 0);
+  assert.equal((await call('GET', '/calls/incoming', { token: b })).items.length, 0);
+  // akhiri: sinyal lama dihapus nyata, lawan dapat 'end'
+  const e = await call('POST', `/calls/${s.id}/end`, { token: a, body: { reason: 'ended' } });
+  assert.equal(e.call.state, 'ended');
+  assert.deepEqual((await many('select kind, to_user from call_sig where call=$1', [s.id])).map((x) => x.kind), ['end']);
+  assert.deepEqual((await call('GET', `/calls/${s.id}/signals`, { token: b })).items.map((x) => x.kind), ['end']);
+  assert.equal((await call('POST', `/calls/${s.id}/signal`, { token: b, body: { kind: 'ice', blob } })).status, 410);
+  assert.ok((await call('POST', `/calls/${s.id}/end`, { token: b, body: {} })).ok); // idempoten
+  assert.equal((await call('POST', `/calls/${s.id}/end`, { token: b, body: { reason: 'zzz' } })).error, 'bad_request');
+  // tolak
+  const s2 = await call('POST', '/calls/clb', { token: a, body: { blob } });
+  assert.ok(s2.ok);
+  const rj = await call('POST', `/calls/${s2.id}/end`, { token: b, body: { reason: 'rejected' } });
+  assert.equal(rj.call.reason, 'rejected');
+  assert.deepEqual((await call('GET', `/calls/${s2.id}/signals`, { token: a })).items.map((x) => x.kind), ['end']);
+  // penelepon batal saat berdering => missed
+  const s3 = await call('POST', '/calls/clb', { token: a, body: { blob } });
+  assert.equal((await call('POST', `/calls/${s3.id}/end`, { token: a, body: {} })).call.reason, 'missed');
+  // blokir
+  await call('POST', '/users/cla/block', { token: b });
+  assert.equal((await call('POST', '/calls/clb', { token: a, body: { blob } })).error, 'cant_message');
+  assert.equal((await call('POST', '/calls/cla', { token: b, body: { blob } })).error, 'blocked_by_me');
+  await call('DELETE', '/users/cla/block', { token: b });
+  // auto-missed setelah 45 dtk (saat dibaca) dan lewat sweep
+  const s4 = await call('POST', '/calls/clb', { token: a, body: { blob } });
+  await q('update calls set created=created-46000 where id=$1', [s4.id]);
+  const g4 = await call('GET', `/calls/${s4.id}/signals`, { token: a });
+  assert.equal(g4.call.state, 'ended'); assert.equal(g4.call.reason, 'missed'); assert.deepEqual(g4.items.map((x) => x.kind), ['end']);
+  const s5 = await call('POST', '/calls/clb', { token: a, body: { blob } });
+  await q('update calls set created=created-46000 where id=$1', [s5.id]);
+  const sw = await call('GET', '/cron/sweep', { cron: true });
+  assert.ok((sw.chat.calls_missed || 0) >= 1);
+  assert.equal((await many('select state from calls where id=$1', [s5.id]))[0].state, 'ended');
+  // calls lama (>1 hari) dihapus di chatSweep
+  await q('update calls set created=created-172800000 where id=$1', [s5.id]);
+  const { chatSweep } = await import('../lib/app.js'); await chatSweep();
+  assert.equal((await many('select 1 from calls where id=$1', [s5.id])).length, 0);
+  // bentuk push: "call" data-only prioritas tinggi; "missed_call" notifikasi biasa
+  const cm = fcmMessage('tok', { type: 'call', extra: JSON.stringify({ id: 'abc', video: true }) }, { name: 'Alice', username: 'cla' }, 'id');
+  assert.equal(cm.notification, undefined); assert.equal(cm.android.priority, 'HIGH');
+  assert.deepEqual(cm.data, { type: 'call', call_id: 'abc', video: '1', from_name: 'Alice', from_username: 'cla' });
+  const mm = fcmMessage('tok', { type: 'missed_call' }, { name: 'Alice', username: 'cla' }, 'id');
+  assert.equal(mm.data.type, 'missed_call'); assert.match(mm.notification.body, /Alice/);
+});

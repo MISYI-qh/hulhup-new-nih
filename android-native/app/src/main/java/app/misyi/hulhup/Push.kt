@@ -64,6 +64,11 @@ class PushService : FirebaseMessagingService() {
     override fun onMessageReceived(m: RemoteMessage) {
         // Pesan berisi notification ditampilkan sistem; pesan data saja ditampilkan di sini.
         val n = m.notification; val d = m.data
+        // Panggilan masuk (data-only, prioritas tinggi): notifikasi Terima/Tolak + layar penuh, atau layar panggilan bila aplikasi tampil.
+        if (d["type"] == "call") {
+            Calls.onPush(this, d["call_id"] ?: "", d["video"] == "1", d["from_name"] ?: "", d["from_username"] ?: "")
+            return
+        }
         if (n != null) return
         val title = d["title"] ?: "Hulhup"; val body = d["body"] ?: return
         Notifier.ensureChannel(this)

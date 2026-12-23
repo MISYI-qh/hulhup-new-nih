@@ -2,7 +2,9 @@ package app.misyi.hulhup
 
 import android.content.Intent
 import android.graphics.Color as AColor
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -53,6 +55,8 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { false }
         Plat.attach(this)
         Store.init(this)
+        Calls.ready = true
+        Calls.handleIntent(intent)
         Store.banner = { toast(it) }
         Notifier.ensureChannel(this); Notifier.permissionRequester = { Plat.askNotif() }
         enableEdgeToEdge()
@@ -66,6 +70,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val dark = when (Store.mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
             @Suppress("UNUSED_EXPRESSION") Store.rev
+            // Selama panggilan (atau saat membuka panggilan dari notifikasi): tampil di atas layar kunci dan layar tetap menyala.
+            val inCall = Calls.st != null || Calls.pendingId != null
+            LaunchedEffect(inCall) { callWindow(inCall) }
             LaunchedEffect(dark) {
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.auto(AColor.TRANSPARENT, AColor.TRANSPARENT) { dark },
@@ -76,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().background(bgOf()), contentAlignment = Alignment.TopCenter) {
                         Box(Modifier.widthIn(max = 520.dp).fillMaxSize()) {
                             Intro { if (ready) Box(Modifier.fillMaxSize().navigationBarsPadding()) { NavHost() } }
+                            CallHost()
                             OverlayHost()
                         }
                     }
@@ -86,9 +94,23 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); Plat.googleResumed() }
+    override fun onStart() { super.onStart(); Calls.setFg(true) }
+    override fun onStop() { Calls.setFg(false); super.onStop() }
+
+    private fun callWindow(on: Boolean) {
+        try {
+            if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(on); setTurnScreenOn(on) }
+            else {
+                @Suppress("DEPRECATION") val f = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+                if (on) window.addFlags(f) else window.clearFlags(f)
+            }
+            if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } catch (_: Exception) {}
+    }
 
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i)
+        Calls.handleIntent(i)
         if (i.data?.scheme == "hulhup" && i.data?.host == "google") { Plat.googleCode(i.data?.getQueryParameter("code")); return }
         val p = i.data?.let { u -> if (u.host == "hulhup.my.id" || u.host == "www.hulhup.my.id") (u.encodedPath ?: "/") else null } ?: return
         pageFor(p)?.let { Nav.go(it) }

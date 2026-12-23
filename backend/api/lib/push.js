@@ -27,9 +27,21 @@ async function accessToken() {
 }
 
 const TXT = {
-  id: { ddouq_granted: 'memberimu izin memakai ddouq. Tag @ddouq di komentar untuk mulai', ddouq_revoked: 'mencabut izin ddouq dari akunmu', dm: 'mengirimimu pesan', like: 'menyorot audiomu', follow: 'mulai mengikutimu', comment: 'mengomentari postinganmu', reply: 'membalas komentarmu', mention: 'menyebutmu', sent: 'mengirim postingan untukmu', rel_req: 'mengajakmu menjalin hubungan', rel_ok: 'menerima hubunganmu', ddouq_code: 'mengirim kode akses ddouq untukmu', badge: 'memberimu centang', takedown_post: 'menurunkan postinganmu (take down)', takedown_comment: 'menurunkan komentarmu (take down)', expiring: 'postinganmu sebentar lagi habis waktunya', expired: 'postinganmu sudah habis waktunya dan dihapus', posted: 'postingan terjadwalmu sudah tayang' },
-  en: { ddouq_granted: 'gave you access to ddouq. Tag @ddouq in a comment to start', ddouq_revoked: 'removed ddouq access from your account', dm: 'sent you a message', like: 'spotlighted your audio', follow: 'started following you', comment: 'commented on your post', reply: 'replied to your comment', mention: 'mentioned you', sent: 'sent you a post', rel_req: 'invited you to a relationship', rel_ok: 'accepted your relationship', ddouq_code: 'sent you a ddouq access code', badge: 'gave you a check', takedown_post: 'took down your post', takedown_comment: 'took down your comment', expiring: 'your post is about to expire', expired: 'your post has expired and was removed', posted: 'your scheduled post is now live' },
+  id: { ddouq_granted: 'memberimu izin memakai ddouq. Tag @ddouq di komentar untuk mulai', ddouq_revoked: 'mencabut izin ddouq dari akunmu', dm: 'mengirimimu pesan', like: 'menyorot audiomu', follow: 'mulai mengikutimu', comment: 'mengomentari postinganmu', reply: 'membalas komentarmu', mention: 'menyebutmu', sent: 'mengirim postingan untukmu', rel_req: 'mengajakmu menjalin hubungan', rel_ok: 'menerima hubunganmu', ddouq_code: 'mengirim kode akses ddouq untukmu', badge: 'memberimu centang', takedown_post: 'menurunkan postinganmu (take down)', takedown_comment: 'menurunkan komentarmu (take down)', expiring: 'postinganmu sebentar lagi habis waktunya', expired: 'postinganmu sudah habis waktunya dan dihapus', posted: 'postingan terjadwalmu sudah tayang', missed_call: 'menelepon tetapi tidak terjawab' },
+  en: { ddouq_granted: 'gave you access to ddouq. Tag @ddouq in a comment to start', ddouq_revoked: 'removed ddouq access from your account', dm: 'sent you a message', like: 'spotlighted your audio', follow: 'started following you', comment: 'commented on your post', reply: 'replied to your comment', mention: 'mentioned you', sent: 'sent you a post', rel_req: 'invited you to a relationship', rel_ok: 'accepted your relationship', ddouq_code: 'sent you a ddouq access code', badge: 'gave you a check', takedown_post: 'took down your post', takedown_comment: 'took down your comment', expiring: 'your post is about to expire', expired: 'your post has expired and was removed', posted: 'your scheduled post is now live', missed_call: 'called but you missed it' },
 };
+
+// Bentuk pesan FCM. "call": data-only (tanpa blok notification) prioritas tinggi supaya aplikasi dibangunkan
+// dan membuat layar/notifikasi panggilan sendiri; semua nilai data berupa string. Tipe lain: notifikasi biasa.
+export function fcmMessage(token, it, actor, lang) {
+  const who = (actor && (actor.name || actor.username)) || 'Hulhup';
+  if (it.type === 'call') {
+    let x = {}; try { x = JSON.parse(it.extra || '{}'); } catch { /* abaikan */ }
+    return { token, data: { type: 'call', call_id: String(x.id || ''), video: x.video ? '1' : '0', from_name: String(who), from_username: String((actor && actor.username) || '') }, android: { priority: 'HIGH', ttl: '45s' } };
+  }
+  const msg = it.type === 'admin' ? '' : TXT[lang][it.type];
+  return { token, notification: { title: 'Hulhup', body: it.type === 'admin' ? String(it.extra || 'Pesan dari Hulhup').slice(0, 160) : `${who} ${msg}` }, data: { type: it.type }, android: { priority: 'HIGH', notification: { icon: 'ic_stat_hulhup', channel_id: 'hulhup_main' } } };
+}
 
 export async function pushFlush() {
   if (!Q.length) return;
@@ -43,10 +55,10 @@ export async function pushFlush() {
       const who = (a[0] && (a[0].name || a[0].username)) || 'Hulhup';
       for (const t of toks) {
         const lang = t.lang === 'en' ? 'en' : 'id';
-        const msg = it.type === 'admin' ? '' : TXT[lang][it.type]; if (msg === undefined) continue;
+        if (it.type !== 'call' && it.type !== 'admin' && TXT[lang][it.type] === undefined) continue;
         const r = await fetch(`https://fcm.googleapis.com/v1/projects/${process.env.FCM_PROJECT}/messages:send`, {
           method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: { token: t.token, notification: { title: 'Hulhup', body: it.type === 'admin' ? String(it.extra || 'Pesan dari Hulhup').slice(0, 160) : `${who} ${msg}` }, data: { type: it.type }, android: { priority: 'HIGH', notification: { icon: 'ic_stat_hulhup', channel_id: 'hulhup_main' } } } }),
+          body: JSON.stringify({ message: fcmMessage(t.token, it, a[0], lang) }),
         });
         if (r.status === 404) await q('delete from push_tokens where token=$1', [t.token]);
       }

@@ -2811,5 +2811,125 @@
 "chat_e_consumed": [
 "Pesan sudah dibuka.",
 "Message already opened."
+],
+"call_in_voice": [
+"Panggilan suara masuk",
+"Incoming voice call"
+],
+"call_in_vc": [
+"Panggilan video masuk",
+"Incoming video call"
+],
+"call_calling": [
+"Memanggil…",
+"Calling…"
+],
+"call_connecting": [
+"Menyambungkan…",
+"Connecting…"
+],
+"call_ended": [
+"Panggilan berakhir",
+"Call ended"
+],
+"call_rejected": [
+"Panggilan ditolak",
+"Call declined"
+],
+"call_busy": [
+"Sedang sibuk",
+"Line busy"
+],
+"call_no_answer": [
+"Tidak dijawab",
+"No answer"
+],
+"call_missed": [
+"Panggilan tak terjawab",
+"Missed call"
+],
+"call_lost": [
+"Koneksi terputus",
+"Connection lost"
+],
+"call_answer": [
+"Terima",
+"Answer"
+],
+"call_decline": [
+"Tolak",
+"Decline"
+],
+"call_end": [
+"Akhiri",
+"End"
+],
+"call_mute": [
+"Bisukan",
+"Mute"
+],
+"call_unmute": [
+"Bunyikan",
+"Unmute"
+],
+"call_cam_off": [
+"Kamera mati",
+"Camera off"
+],
+"call_cam_on": [
+"Kamera nyala",
+"Camera on"
+],
+"call_flip": [
+"Balik",
+"Flip"
+],
+"call_speaker": [
+"Speaker",
+"Speaker"
+],
+"call_default": [
+"Bawaan perangkat",
+"Device default"
+],
+"call_focus": [
+"Fokus",
+"Focus"
+],
+"call_unfocus": [
+"Tampilkan tombol",
+"Show controls"
+],
+"call_focus_hint": [
+"Ketuk layar untuk menampilkan tombol",
+"Tap the screen to show controls"
+],
+"call_swap": [
+"Tukar layar",
+"Swap screens"
+],
+"chat_e_busy": [
+"Sedang dalam panggilan lain.",
+"Already on another call."
+],
+"chat_e_call_ended": [
+"Panggilan sudah berakhir.",
+"The call has ended."
+],
+"chat_e_call_perm": [
+"Izinkan mikrofon (dan kamera) untuk menelepon.",
+"Allow microphone (and camera) access to call."
+],
+"chat_e_call_media": [
+"Mikrofon atau kamera tidak bisa dipakai.",
+"Microphone or camera is unavailable."
+],
+"chat_e_call_unsupported": [
+"Peramban ini tidak mendukung panggilan.",
+"This browser does not support calls."
+],
+"chat_e_call_nokey": [
+"Buka kunci Pesan dulu untuk menelepon.",
+"Unlock Messages first to make calls."
 ]
 }

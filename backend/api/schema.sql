@@ -605,3 +605,28 @@ CREATE TABLE IF NOT EXISTS dm_media (
   created BIGINT NOT NULL,
   exp     BIGINT
 );
+
+-- Telepon & VC (docs/calls.md): isi sinyal hanya ciphertext envelope chat.
+CREATE TABLE IF NOT EXISTS calls (
+  id       TEXT PRIMARY KEY,
+  caller   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  callee   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  video    BOOLEAN NOT NULL DEFAULT FALSE,
+  state    TEXT NOT NULL DEFAULT 'ringing',
+  reason   TEXT,
+  created  BIGINT NOT NULL,
+  answered BIGINT,
+  ended    BIGINT
+);
+CREATE INDEX IF NOT EXISTS calls_caller ON calls(caller, state);
+CREATE INDEX IF NOT EXISTS calls_callee ON calls(callee, state);
+CREATE INDEX IF NOT EXISTS calls_created ON calls(created);
+CREATE TABLE IF NOT EXISTS call_sig (
+  id      BIGSERIAL PRIMARY KEY,
+  call    TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,
+  to_user BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind    TEXT NOT NULL,
+  blob    TEXT NOT NULL DEFAULT '',
+  created BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS call_sig_to ON call_sig(call, to_user, id);
