@@ -1100,3 +1100,12 @@ test('ddouq: tahu waktu gembok & hapus otomatis, isi tergembok tidak bocor, post
   try { assert.ok((await PH.backfillNotes(50)) >= 1); } finally { delete globalThis.__ddouqSee; }
   assert.match((await T.getPost(lama.id)).post.fitur, /suara orang bilang halo/);
 });
+
+test('online: hanya selama app terbuka, langsung mati saat ditutup', async () => {
+  const a = await reg('onla'), b = await reg('onlb');
+  const lihat = async () => { const r = await call('GET', '/chats/onla/messages', { token: b }); assert.ok(r.peer, JSON.stringify(r)); return r.peer.online; };
+  await call('POST', '/chats/ping', { token: a, body: {} });
+  assert.equal(await lihat(), true);
+  await call('POST', '/chats/ping', { token: a, body: { away: true } });
+  assert.equal(await lihat(), false);
+});

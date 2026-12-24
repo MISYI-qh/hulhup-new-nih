@@ -1,5 +1,6 @@
 package app.misyi.hulhup
 
+import kotlinx.coroutines.launch
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
@@ -230,7 +231,14 @@ object Chat {
     /** Status centang per pesan milikku: vis <= peer_delivered → 2 (sampai), vis <= peer_read → 3 (dibaca), selain itu 1. */
     fun tickOf(vis: Long, delivered: Long, read: Long): Int = if (read > 0 && vis <= read) 3 else if (delivered > 0 && vis <= delivered) 2 else 1
 
-    suspend fun ping() { try { Api.req("POST", "/chats/ping", JSONObject()) } catch (_: Exception) {} }
+    private val presenceScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    private var beat: kotlinx.coroutines.Job? = null
+    private suspend fun ping(away: Boolean) { try { if (Api.token != null) Api.req("POST", "/chats/ping", JSONObject().apply { if (away) put("away", true) }) } catch (_: Exception) {} }
+    /** Status online mengikuti app yang benar-benar terbuka: dipanggil dari MainActivity onStart/onStop. */
+    fun presence(open: Boolean) {
+        beat?.cancel()
+        beat = presenceScope.launch { if (open) while (true) { ping(false); kotlinx.coroutines.delay(20000) } else ping(true) }
+    }
 }
 
 /** Jam "21.47". */

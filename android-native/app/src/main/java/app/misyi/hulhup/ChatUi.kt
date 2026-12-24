@@ -172,7 +172,6 @@ private suspend fun buildRows(): List<CRow> {
     }
     LaunchedEffect(Unit) {
         whileResumed(actv) {
-            launch { while (true) { Chat.ping(); delay(30000) } }
             while (true) { load(); delay(12000) }
         }
     }

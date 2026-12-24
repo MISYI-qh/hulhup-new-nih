@@ -64,8 +64,8 @@ function List() {
       const u = l.reduce((a, c) => a + c.unread, 0); if (store.unreadChat !== u) { store.unreadChat = u; store.poke(); }
     } catch (e) { if (!had.current) setErr(cerr(s, e)); } finally { busy.current = false; }
   };
-  useEffect(() => { load(); post('/chats/ping').catch(() => {}); }, []);
-  usePoll(load, 12000); usePoll(() => { post('/chats/ping').catch(() => {}); }, 30000);
+  useEffect(() => { load(); }, []);
+  usePoll(load, 12000);
   const start = async () => { const u = await sheet<string>((close) => <NewChat close={close} recent={(items ?? []).map(({ username, name, avatar, verified, online }) => ({ username, name, avatar, verified, online }))} />); if (u) n.push(`/chat/${cu(u)}`); };
   const prev = (c: Row): { t: string; i?: boolean } => {
     const l = c.last; if (!l) return { t: s.t('chat_none_yet') }; if (l.gone) return { t: s.t('chat_gone'), i: true };
@@ -155,8 +155,7 @@ function Screen2({ user }: { user: string }) {
     if (busy.current || !loaded || err || key.st !== 'ready') return; busy.current = true;
     try { if (++tick.current % 20 === 0) await apply(await Api.req('GET', base), true); else await apply(await Api.req('GET', `${base}?since=${Math.max(0, since.current - 2000)}`), false); } catch {} finally { busy.current = false; }
   };
-  usePoll(poll, 3000); usePoll(() => { post('/chats/ping').catch(() => {}); }, 30000);
-  useEffect(() => { post('/chats/ping').catch(() => {}); }, []);
+  usePoll(poll, 3000);
   const loadOlder = async () => {
     const f = msgs[0]; if (!more || older || !f) return; setOlder(true);
     try { const j = await Api.req('GET', `${base}?before=${f.id}`); anchor.current = box.current?.scrollHeight ?? null; const l = await Promise.all(arr(j.items).map(mkMsg)); setMsgs((c) => { const m = new Map(c.map((x) => [x.id, x])); l.forEach((x) => m.set(x.id, x)); return sortMsgs([...m.values()]); }); setMore(j.more === true); } catch (e) { toast(cerr(s, e), { bad: true }); }

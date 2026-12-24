@@ -1,12 +1,22 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { store } from '@/lib/store';
+import { store, Api } from '@/lib/store';
+import { API } from '@/lib/api';
 import { toast } from './ui';
 import { flushPlays } from './jeyp';
 
 /** Daftarkan service worker dan tawarkan "pasang ke layar utama" sekali (bisa ditutup). */
 export function Pwa() {
   const [ev, setEv] = useState<any>(null); const [ios, setIos] = useState(false); const [show, setShow] = useState(false);
+  // status online: hanya selama Hulhup benar-benar terbuka di layar
+  useEffect(() => {
+    const beat = (away = false) => { if (Api.token && navigator.onLine) fetch(API + '/chats/ping', { method: 'POST', keepalive: true, headers: Api.headers('application/json'), body: JSON.stringify(away ? { away: true } : {}) }).catch(() => {}); };
+    const vis = () => beat(document.visibilityState !== 'visible'); const bye = () => beat(true);
+    if (document.visibilityState === 'visible') beat();
+    const t = setInterval(() => { if (document.visibilityState === 'visible') beat(); }, 20000);
+    document.addEventListener('visibilitychange', vis); addEventListener('pagehide', bye);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); removeEventListener('pagehide', bye); };
+  }, []);
   useEffect(() => {
     let shown = false;
     const hit = () => { if (!shown) { shown = true; toast(store.t('offline_cache')); } };

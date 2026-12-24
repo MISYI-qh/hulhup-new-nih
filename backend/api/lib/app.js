@@ -2077,7 +2077,7 @@ async function blockState(me, peer) {
   return { by_me: r.some((x) => Number(x.blocker) === Number(me)), me: r.some((x) => Number(x.blocker) === Number(peer)) };
 }
 const dmThread = (u, p) => { const [a, b] = pairOf(u, p); return one('select * from dm_threads where a=$1 and b=$2', [a, b]); };
-const online = (p) => now() - Number(p.seen_at || 0) <= 75000;
+const online = (p) => now() - Number(p.seen_at || 0) <= 45000; // denyut tiap 20 dtk selama Hulhup terbuka
 
 // Hapus nyata: baris yang kedua salinannya sudah tiada, pesan kedaluwarsa, dan media yatim dibuang beserta datanya.
 let lastPurge = 0;
@@ -2328,7 +2328,8 @@ route('POST', /^\/chats\/([a-z0-9_]+)\/(clear|hide)$/, async (c, m) => {
   return { ok: true };
 });
 
-route('POST', /^\/chats\/ping$/, async (c) => { const u = c.need(); await q('update users set seen_at=$2 where id=$1', [u.id, now()]); return { ok: true }; });
+// `away`: Hulhup ditutup/disembunyikan, status online langsung mati.
+route('POST', /^\/chats\/ping$/, async (c) => { const u = c.need(); await q('update users set seen_at=$2 where id=$1', [u.id, c.body?.away === true ? 0 : now()]); return { ok: true }; });
 
 route('POST', /^\/chats\/media$/, async (c) => {
   const u = c.need(); await hit(`dmu:${u.id}`, 60, 3600);

@@ -169,7 +169,6 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
 
     LaunchedEffect(user) {
         whileResumed(act) {
-            launch { while (true) { Chat.ping(); delay(30000) } }
             if (!loaded) loadFirst() else poll()
             while (true) { delay(3000); poll() }
         }
