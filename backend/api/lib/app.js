@@ -17,9 +17,11 @@ import { streakOf, checkinStreak, parseAud, audPlan, relAllows, followAllows, pl
 import { jadwalBaru, jadwalUbah, lockedOf, masaAktif, tayangSekarang, sematanSampai, aturanSorot, SAPU, HITUNG, putarDihitung, aturanPilih } from './waktu.js';
 import { runSelfTest } from './deks/selftest.js';
 
-const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
-const MAX_IMG = 3 * 1024 * 1024, MAX_AUDIO = 1024 * 1024; // semua audio maks 1 MB; foto profil maks 3 MB
-const MAX_PACK = 4 * 1024 * 1024 + 200 * 1024; // paket foto profil + berkas asli untuk Deks (batas badan Vercel 4,5 MB)
+const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 4 * 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
+// Batas badan permintaan Vercel 4,5 MB: berkas dikompres di perangkat, yang disimpan maks 4 MB (±15 menit audio 32 kbps). Durasi bebas.
+const MAX_IMG = 4 * 1024 * 1024, MAX_AUDIO = 4 * 1024 * 1024, MAX_SECS = 6 * 3600;
+const secsOf = (v) => Math.min(MAX_SECS, Math.max(1, parseInt(v, 10) || 1));
+const MAX_PACK = 4 * 1024 * 1024 + 400 * 1024; // paket foto profil + berkas asli untuk Deks (batas badan Vercel 4,5 MB)
 
 /** Paket foto profil dari klien: 'DKS1' + jenis(1) + panjang(4) + berkas asli/sidecar untuk Deks + foto yang disimpan. Tanpa 'DKS1' = foto biasa. */
 function unpack(body) {
@@ -822,7 +824,7 @@ route('POST', /^\/audios$/, async (c) => {
     to = us.map((r) => r.id);
     if (!to.length) throw new ApiErr('need_accounts');
   }
-  const secs = Math.min(15, Math.max(1, parseInt(f.secs, 10) || 15));
+  const secs = secsOf(f.secs);
   const desc = String(f.desc ?? '').trim().slice(0, MAX_POST_TEXT);
   const store = storeFor(secs);
   const dk = deksAudio(body); logDeks(`u${u.id} audio`, dk);
@@ -1328,7 +1330,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   if (!body.length || body.length > cap) throw new ApiErr('too_big', 413);
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
-  const secs = Math.min(kind === 'video' ? PL.MAX_VIDEO_SECS : 15, Math.max(1, parseInt(c.query.secs, 10) || (kind === 'video' ? 10 : 15)));
+  const secs = kind === 'video' ? Math.min(PL.MAX_VIDEO_SECS, Math.max(1, parseInt(c.query.secs, 10) || 10)) : secsOf(c.query.secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime, perluKunci(a.rand, a.unlock_at));
   const dk = have === 0 ? (kind === 'image' ? deksImage(meta || body, meta ? body : null) : kind === 'video' ? deksVideo(body, meta) : deksAudio(meta?.length ? meta : body)) : null; if (dk) logDeks(`u${u.id} post-audio`, dk);
   try {
@@ -1435,7 +1437,7 @@ route('POST', /^\/jeyp$/, async (c) => {
   if (!body.length || body.length > MAX_AUDIO) throw new ApiErr('too_big', 413);
   const mime = audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
-  const secs = Math.min(15, Math.max(1, parseInt(c.query.secs, 10) || 15));
+  const secs = secsOf(c.query.secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime);
   try {
     const r = await one('insert into jeyp(owner, title, store, blob_key, mime, secs, created, album) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id', [u.id, title, store, key, mime, secs, now(), c.query.album === '1']);
@@ -1746,7 +1748,7 @@ route('POST', /^\/comments\/(\d+)\/audio$/, async (c, m) => {
   if (!body.length || body.length > MAX_AUDIO) throw new ApiErr('too_big', 413);
   const mime = audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
-  const secs = Math.min(15, Math.max(1, parseInt(c.query.secs, 10) || 15));
+  const secs = secsOf(c.query.secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime);
   try {
     await q('insert into comment_audios(comment_id, idx, store, blob_key, mime, secs) values ($1,$2,$3,$4,$5,$6)', [r.id, have, store, key, mime, secs]);

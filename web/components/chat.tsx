@@ -9,7 +9,7 @@ import { Empty, IconBtn, PBtn, confirmDlg, sheet, toast } from './ui';
 import { Avatar, MentionText, Verified } from './rich';
 import { KeyGate } from './chatkey';
 import { AudioPill, BlockIc, EncImg, Lightbox, LockIc, OnceIc, PhoneIc, ReplyIc, Sk, Ticks, TrashIc, TtlIc, copyText, dayKey, dur, hm, loc, onlyEmoji, pickTime } from './chatui';
-import { prepImage } from '@/lib/mediaprep';
+import { prepAudio, prepImage } from '@/lib/mediaprep';
 import { clip } from '@/lib/format';
 import { Api, arr, store, useStore } from '@/lib/store';
 import { newCid } from '@/lib/e2e';
@@ -223,9 +223,11 @@ function Screen2({ user }: { user: string }) {
   };
   const audLen = (f: Blob) => new Promise<number>((res) => { const u = URL.createObjectURL(f), a = new Audio(); a.preload = 'metadata'; const d = (v: number) => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => d(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => d(0); a.src = u; });
   const sendAudio = async (f?: File | null) => {
-    if (!f || !can || byMe || noKey) return; if (f.size > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; } const o = opts(true); if (!o) return;
-    const secs = await audLen(f), bytes = new Uint8Array(await f.arrayBuffer());
-    enqueue('audio', { t: 'audio', media: '', key: '', mime: f.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, async () => { const u = await uploadMedia(bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+    if (!f || !can || byMe || noKey) return; const o = opts(true); if (!o) return;
+    const secs = await audLen(f); const kecil = secs <= 180 || f.size > 4 * 1024 * 1024 - 64 ? await prepAudio(f) : null; const isi: Blob = kecil?.blob ?? f;
+    if (isi.size > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; }
+    const bytes = new Uint8Array(await isi.arrayBuffer());
+    enqueue('audio', { t: 'audio', media: '', key: '', mime: isi.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, async () => { const u = await uploadMedia(bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
   };
   const startRec = async () => {
     if (!can || byMe || noKey) return; const MR = (window as any).MediaRecorder; if (!MR || !navigator.mediaDevices?.getUserMedia) { toast(t('chat_e_no_mic'), { bad: true }); return; }
@@ -234,7 +236,7 @@ function Screen2({ user }: { user: string }) {
     const chunks: Blob[] = [], amp: number[] = [], t0 = Date.now(); let ctx: AudioContext | null = null, an: AnalyserNode | null = null, go = false;
     try { ctx = new ((window as any).AudioContext || (window as any).webkitAudioContext)(); an = ctx!.createAnalyser(); an.fftSize = 512; ctx!.createMediaStreamSource(st).connect(an); } catch {}
     const buf = new Uint8Array(512), samp = setInterval(() => { if (!an) return; an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); amp.push(m / 128); }, 100);
-    const tm = setInterval(() => { const sec = Math.floor((Date.now() - t0) / 1000); setRec({ secs: sec }); if (sec >= 300) recR.current?.stop(true); }, 250);
+    const tm = setInterval(() => { const sec = Math.floor((Date.now() - t0) / 1000); setRec({ secs: sec }); if (sec >= 900) recR.current?.stop(true); }, 250);
     mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     mr.onstop = async () => {
       clearInterval(samp); clearInterval(tm); st.getTracks().forEach((x) => x.stop()); ctx?.close().catch(() => {}); setRec(null); recR.current = null; if (!go) return;

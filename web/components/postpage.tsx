@@ -139,7 +139,8 @@ type Att = { id: number; k: 'audio' | 'bgm' | 'image'; secs: number; clip?: Clip
 export type Clip = { blob: Blob; ext: string; ms: number; secs: number; orig?: Blob };
 /** Isi unggahan: bila dikompres, berkas asli ikut dikirim hanya untuk pemeriksaan AI di server. */
 export const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
-const clipSecs = (ms: number) => Math.min(15, Math.max(1, Math.ceil(ms / 1000)));
+const clipSecs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
+const MAKS_BERKAS = 4 * 1024 * 1024, MAKS_REKAM_MS = 15 * 60000; // batas kiriman server, ±15 menit pada 32 kbps
 export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
   const s = useStore(); const asli = useRef<Blob | undefined>(undefined), [sibuk, setSibuk] = useState(false);
   const [rec, setRec] = useState(false), [ms, setMs] = useState(0), [blob, setBlob] = useState<Blob | null>(null), [ext, setExt] = useState('webm'), [prev, setPrev] = useState(false);
@@ -155,18 +156,18 @@ export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
       r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
       r.onstop = () => { st.getTracks().forEach((t) => t.stop()); const type = r.mimeType || mt || 'audio/webm'; setExt(type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm'); setBlob(new Blob(chunks.current, { type })); setRec(false); };
       au.current?.pause(); setPrev(false); setBlob(null); asli.current = undefined; setMs(0); r.start(); setRec(true); t0.current = Date.now();
-      timer.current = setInterval(() => { const m = Math.min(15000, Date.now() - t0.current); setMs(m); if (m >= 15000) stop(); }, 100);
+      timer.current = setInterval(() => { const m = Math.min(MAKS_REKAM_MS, Date.now() - t0.current); setMs(m); if (m >= MAKS_REKAM_MS) stop(); }, 100);
     } catch { toast(s.t('mic_denied'), { bad: true }); }
   };
   const pick = async () => {
     const f = await new Promise<File | null>((res) => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'audio/*'; i.onchange = () => res(i.files?.[0] ?? null); i.oncancel = () => res(null); i.click(); });
-    if (!f) return; if (f.size > 25 * 1024 * 1024) { toast(s.t('e_too_big'), { bad: true }); return; }
+    if (!f) return;
     const secs = await new Promise<number | null>((res) => { const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; a.onloadedmetadata = () => { URL.revokeObjectURL(u); res(isFinite(a.duration) ? Math.round(a.duration) : null); }; a.onerror = () => res(null); a.src = u; setTimeout(() => res(null), 4000); });
-    if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; } let from = 0; if (secs > 15) { const st = await sheet<number | null>((close) => <TrimPick dur={secs} len={15} aud close={close as any} />); if (st == null) return; from = st; }
-    au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.min(15, Math.max(1, secs)) * 1000); setSibuk(true);
-    const kecil = await prepAudio(f, from, secs > 15 ? 15 : 0); setSibuk(false);
-    if (secs > 15 && !kecil) { toast(s.t('e_bad_file'), { bad: true }); return; }
-    asli.current = kecil && secs <= 15 ? f : undefined;
+    if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; }
+    au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.max(1, secs) * 1000); setSibuk(true);
+    // kompres ulang berjalan selama durasi audio: untuk audio panjang yang sudah muat, langsung dipakai
+    const kecil = secs <= 180 || f.size > MAKS_BERKAS ? await prepAudio(f) : null; setSibuk(false);
+    asli.current = kecil ? f : undefined;
     setBlob(kecil?.blob ?? f); setExt(kecil?.ext ?? (f.name.split('.').pop() || 'm4a').toLowerCase());
   };
   const preview = () => {
@@ -175,12 +176,11 @@ export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
   };
   return <div style={{ textAlign: 'center' }}><div className="sh-t">{s.t('rec_title')}</div><div style={{ height: 18 }} />
     <button className="tap" aria-label={rec ? 'Berhenti' : 'Rekam'} onClick={start} style={{ width: rec ? 84 : 112, height: rec ? 84 : 112, borderRadius: rec ? 26 : 56, background: rec ? 'var(--heart)' : 'var(--btn)', color: 'var(--cream)', display: 'inline-grid', placeItems: 'center', transition: 'all .3s cubic-bezier(.2,.8,.2,1)', boxShadow: `0 10px 26px color-mix(in srgb, ${rec ? 'var(--heart)' : 'var(--brand)'} 30%, transparent)` }}><Icon n={rec ? 'stop_rounded' : 'mic_rounded'} size={40} /></button>
-    <div style={{ fontWeight: 800, fontSize: 18, marginTop: 14 }}>{mmss(Math.floor(ms / 1000))} / 0:15</div>
-    <div style={{ margin: '4px 8px 0', height: 5, borderRadius: 4, background: 'color-mix(in srgb, var(--ink) 12%, transparent)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${ms / 150}%`, background: rec ? 'var(--heart)' : 'var(--ink)' }} /></div>
+    <div style={{ fontWeight: 800, fontSize: 18, marginTop: 14 }}>{mmss(Math.floor(ms / 1000))}</div>
     <div style={{ color: 'var(--sub)', fontSize: 13, margin: '6px 0 16px' }}>{s.t('rec_hint')}</div>
     <div className="row2" style={{ gap: 10 }}><div style={{ flex: 1 }}><PBtn ghost loading={sibuk} icon="audio_file_outlined" onClick={rec || sibuk ? undefined : pick}>{s.t('pick')}</PBtn></div>
       {blob && !rec ? <div style={{ flex: 1 }}><PBtn ghost icon={prev ? 'pause_rounded' : 'play_arrow_rounded'} onClick={preview}>{s.t('preview')}</PBtn></div> : null}</div>
-    <div style={{ height: 10 }} /><PBtn icon="check_rounded" onClick={!blob || rec ? undefined : () => { if (blob.size > 1024 * 1024) { toast(s.t('rec_over'), { bad: true }); return; } au.current?.pause(); close({ blob, ext, ms, secs: clipSecs(ms), orig: asli.current }); }}>{s.t('use_audio')}</PBtn></div>;
+    <div style={{ height: 10 }} /><PBtn icon="check_rounded" onClick={!blob || rec ? undefined : () => { if (blob.size > MAKS_BERKAS) { toast(s.t('rec_over'), { bad: true }); return; } au.current?.pause(); close({ blob, ext, ms, secs: clipSecs(ms), orig: asli.current }); }}>{s.t('use_audio')}</PBtn></div>;
 }
 
 // ---------- pilih akun ----------

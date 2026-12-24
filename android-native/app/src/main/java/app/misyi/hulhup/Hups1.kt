@@ -32,9 +32,9 @@ import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sin
 
-/** Satu klip audio yang direkam atau dipilih (maksimal 15 detik). */
+/** Satu klip audio yang direkam atau dipilih (durasi bebas, hasil kompres maks 4 MB). */
 class AudioClip(val bytes: ByteArray, val ext: String, val ms: Int, val orig: ByteArray? = null) {
-    val secs get() = Math.ceil(ms / 1000.0).toInt().coerceIn(1, 15)
+    val secs get() = Math.ceil(ms / 1000.0).toInt().coerceAtLeast(1)
     fun paket() = orig?.let { packMeta(it, bytes) } ?: bytes
 }
 
@@ -70,7 +70,6 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
     var rec by remember { mutableStateOf<MediaRecorder?>(null) }
     var file by remember { mutableStateOf<File?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
-    var trimA by remember { mutableStateOf<Triple<ByteArray, String, Int>?>(null) }; var trimS by remember { mutableFloatStateOf(0f) }
     DisposableEffect(Unit) { onDispose { job?.cancel(); try { rec?.release() } catch (_: Exception) {}; Store.stop() } }
 
     suspend fun stop() {
@@ -92,12 +91,12 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
             val f = File(Store.app.cacheDir, "h${System.currentTimeMillis()}.m4a"); file = f
             @Suppress("DEPRECATION") val r = if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(Store.app) else MediaRecorder()
             r.setAudioSource(MediaRecorder.AudioSource.MIC); r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); r.setAudioChannels(1); r.setAudioEncodingBitRate(64000); r.setAudioSamplingRate(44100)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC); r.setAudioChannels(1); r.setAudioEncodingBitRate(32000); r.setAudioSamplingRate(44100)
             r.setOutputFile(f.absolutePath); r.prepare(); r.start(); rec = r
             if (previewing) { Store.stop(); previewing = false }
             recording = true; ms = 0; bytes = null
             val t0 = System.currentTimeMillis()
-            job = sc.launch { while (true) { delay(100); ms = (System.currentTimeMillis() - t0).toInt().coerceIn(0, 15000); if (ms >= 15000) { stop(); break } } }
+            job = sc.launch { while (true) { delay(100); ms = (System.currentTimeMillis() - t0).toInt().coerceAtLeast(0); if (ms >= 15 * 60000) { stop(); break } } }
         } catch (_: Exception) { toast(s.t("e_server"), true) }
     }
     suspend fun useAudio(raw: ByteArray, rext: String, secs: Int) {
@@ -109,10 +108,9 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
     }
     suspend fun pick() {
         val r = Plat.pickFile(arrayOf("audio/*")) ?: return
-        if (r.first.size > 25 * 1024 * 1024) { toast(s.t("e_too_big"), true); return }
+        if (r.first.size > 100 * 1024 * 1024) { toast(s.t("e_too_big"), true); return } // penjaga memori HP
         val secs = Plat.audioSecs(r.first, r.second)
         if (secs == null) { toast(s.t("e_bad_file"), true); return }
-        if (secs > 15) { trimA = Triple(r.first, r.second, secs); trimS = 0f; return }
         useAudio(r.first, r.second, secs)
     }
     suspend fun preview() {
@@ -122,24 +120,6 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         try { Store.playBytes(-777, b, loop = false) { previewing = false } } catch (_: Exception) { previewing = false }
     }
 
-    trimA?.let { (tb, te, td) ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { trimA = null }) {
-            Column(Modifier.fillMaxWidth().background(cardC(), RoundedCornerShape(24.dp)).padding(20.dp)) {
-                HText(s.t("trim_title_a"), 18f, FontWeight.ExtraBold); Spacer(Modifier.height(6.dp))
-                HText(s.t("trim_note_a").replace("{n}", td.toString()), 14f, color = sub()); Spacer(Modifier.height(14.dp))
-                val a = trimS.toInt(); HText("${mmss(a)} – ${mmss(minOf(a + 15, td))}", 16f, FontWeight.Bold)
-                androidx.compose.material3.Slider(value = trimS, onValueChange = { trimS = it }, valueRange = 0f..maxOf((td - 15).toFloat(), 0.1f))
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f).background(soft(), RoundedCornerShape(50)).clickable { trimA = null }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("cancel"), 15f, FontWeight.Bold) }
-                    Box(Modifier.weight(1f).background(ink(), RoundedCornerShape(50)).clickable {
-                        val st = (trimS * 1000).toLong(); trimA = null
-                        sc.launch { val cut = MediaPrep.audioCut(Store.app, tb, te, st, 15); if (cut == null) toast(s.t("e_bad_file"), true) else useAudio(cut, "m4a", minOf(15, td)) }
-                    }.padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("trim_use"), 15f, FontWeight.Bold, color = cardC()) }
-                }
-            }
-        }
-    }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         HText(s.t("rec_title"), 18f, FontWeight.ExtraBold)
         Spacer(Modifier.height(18.dp))
@@ -147,9 +127,7 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         val rad by animateDpAsState(if (recording) 26.dp else 56.dp, tween(300), label = "rr")
         Tap(onTap = { sc.launch { start() } }) { Box(Modifier.size(sz).background(if (recording) Heart else btnBg(), RoundedCornerShape(rad)), contentAlignment = Alignment.Center) { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, null, Modifier.size(40.dp), tint = Cream) } }
         Spacer(Modifier.height(14.dp))
-        HText("${mmss(ms / 1000)} / 0:15", 18f, FontWeight.ExtraBold)
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(5.dp).background(ink().copy(alpha = .12f), RoundedCornerShape(4.dp))) { Box(Modifier.fillMaxWidth(ms / 15000f).fillMaxHeight().background(if (recording) Heart else ink(), RoundedCornerShape(4.dp))) }
+        HText(mmss(ms / 1000), 18f, FontWeight.ExtraBold)
         Spacer(Modifier.height(6.dp))
         HText(s.t("rec_hint"), 13f, color = sub(), align = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
@@ -158,7 +136,7 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
             if (bytes != null && !recording) PBtn(s.t("preview"), { sc.launch { preview() } }, ghost = true, icon = if (previewing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        PBtn(s.t("use_audio"), if (bytes == null || recording) null else ({ val b = bytes!!; if (b.size > 1024 * 1024) toast(s.t("rec_over"), true) else done(AudioClip(b, ext, ms, asli)) }), icon = Icons.Rounded.Check)
+        PBtn(s.t("use_audio"), if (bytes == null || recording) null else ({ val b = bytes!!; if (b.size > 4 * 1024 * 1024) toast(s.t("rec_over"), true) else done(AudioClip(b, ext, ms, asli)) }), icon = Icons.Rounded.Check)
     }
 }
 

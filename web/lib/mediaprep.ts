@@ -4,11 +4,11 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number; bl
   const k = Math.min(1, 1080 / bmp.width); // lebar maks 1080px, sama dengan aplikasi
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
-  // WebP bila didukung (lebih kecil di kualitas sama), jika tidak JPEG. Hasil dijaga jauh di bawah batas 1 MB.
+  // WebP bila didukung (lebih kecil di kualitas sama), jika tidak JPEG. Hasil diusahakan sekecil mungkin tanpa terlihat jelek.
   const test = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.8)); const mime = test && test.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
   let q = 0.8, b: Blob | null = null;
   for (let i = 0; i < 6; i++) { b = await new Promise<Blob | null>((r) => c.toBlob(r, mime, q)); if (b && b.size <= 400 * 1024) break; q -= 0.1; }
-  if (b && b.size > 1024 * 1024) throw new Error('too_big');
+  if (b && b.size > 4 * 1024 * 1024) throw new Error('too_big');
   if (!b) throw new Error('bad_file');
   // gambar buram mungil (lebar 20px, ±500 byte) yang ikut tersimpan di data post: tampil seketika sebelum foto tajam datang
   let blur = '';
@@ -18,11 +18,12 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number; bl
 
 /** Paket untuk server: 'DKS1' + 1 (sidecar) + panjang(4, BE) + metadata + berkas yang disimpan. */
 export function packMeta(meta: Uint8Array, stored: Uint8Array): Uint8Array {
+  if (9 + meta.length + stored.length > 4_300_000) return stored; // berkas asli hanya ikut bila muat dalam satu kiriman
   const h = new Uint8Array(9); h.set([0x44, 0x4b, 0x53, 0x31, 1]); new DataView(h.buffer).setUint32(5, meta.length, false);
   const r = new Uint8Array(9 + meta.length + stored.length); r.set(h); r.set(meta, 9); r.set(stored, 9 + meta.length); return r;
 }
 
-/** Audio dari berkas: rekam ulang jadi mono 32 kbps (Opus bila browser bisa). Berjalan selama durasi audio (maks 15 dtk).
+/** Audio dari berkas: rekam ulang jadi mono 32 kbps (Opus bila browser bisa). Berjalan selama durasi audio.
  *  Mengembalikan null bila gagal atau hasilnya tidak lebih kecil, supaya berkas asli yang dipakai. */
 export async function prepAudio(f: Blob, start = 0, cut = 0): Promise<{ blob: Blob; ext: string } | null> {
   const mt = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => (window as any).MediaRecorder?.isTypeSupported?.(t));

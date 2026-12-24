@@ -38,6 +38,7 @@ fun mp4Meta(ctx: Context, uri: Uri): ByteArray {
     return out.toByteArray()
 }
 fun packMeta(meta: ByteArray, stored: ByteArray): ByteArray {
+    if (9 + meta.size + stored.size > 4_300_000) return stored // berkas asli hanya ikut bila muat dalam satu kiriman
     val h = java.nio.ByteBuffer.allocate(9).order(java.nio.ByteOrder.BIG_ENDIAN)
     h.put(0x44).put(0x4b).put(0x53).put(0x31).put(1).putInt(meta.size)
     return h.array() + meta + stored
@@ -66,7 +67,7 @@ object MediaPrep {
             val k = 1280f / maxOf(raw.width, raw.height)
             val m = android.graphics.Matrix().apply { if (k < 1f) postScale(k, k); if (deg != 0f) postRotate(deg) }
             val bmp = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true)
-            val webp = Kompres.foto(ctx, bmp)?.takeIf { it.size <= 1_000_000 }
+            val webp = Kompres.foto(ctx, bmp)?.takeIf { it.size <= 4_000_000 }
             var q = 72; var out: ByteArray
             do { val bo = ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.JPEG, q, bo); out = bo.toByteArray(); q -= 8 } while (out.size > 500_000 && q >= 40)
             val orig = try { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() }?.takeIf { it.size <= 25_000_000 } } catch (_: Throwable) { null }

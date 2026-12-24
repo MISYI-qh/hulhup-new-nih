@@ -63,13 +63,13 @@ test('alur utama', async () => {
   assert.equal((await call('GET', '/notifications', { token: null })).error, 'unauthorized');
 });
 
-test('pengunggah ikut mendengar audio publiknya sendiri; maks 15 dtk', async () => {
+test('pengunggah ikut mendengar audio publiknya sendiri; durasi asli disimpan', async () => {
   const t = await reg('erin');
   await call('POST', '/audios?secs=40&rand=public&desc=punyaku', { token: t, raw: mp3() });
   let own = null;
   for (let i = 0; i < 60 && !own; i++) { const r = await call('GET', '/random?f=public', { token: t }); if (r.audio && r.audio.owner === 'erin') own = r.audio; }
   assert.ok(own, 'audio sendiri harus bisa muncul');
-  assert.equal(own.secs, 15);
+  assert.equal(own.secs, 40);
   assert.equal((await call('GET', '/random?f=friend', { token: t })).audio, null);
 });
 
@@ -209,7 +209,7 @@ test('Hups: aturan post (1 audio wajib, teks maks 1000), komentar tanpa audio, t
   assert.ok(seen, 'post juga muncul di Acak');
   // audio lebih dari 1 MB ditolak
   const p4 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'besar', audios: 1 } });
-  assert.equal((await call('POST', `/posts/${p4.id}/audio?secs=3`, { token: a, raw: mp3(1100 * 1024) })).error, 'too_big');
+  assert.equal((await call('POST', `/posts/${p4.id}/audio?secs=3`, { token: a, raw: mp3(4 * 1024 * 1024 + 10) })).error, 'too_big');
   await call('DELETE', `/audios/${p4.id}`, { token: a });
   // tag: akun yang di-tag dapat notifikasi "mention"
   const nb = await call('GET', '/notifications', { token: b });
@@ -1108,4 +1108,16 @@ test('online: hanya selama app terbuka, langsung mati saat ditutup', async () =>
   assert.equal(await lihat(), true);
   await call('POST', '/chats/ping', { token: a, body: { away: true } });
   assert.equal(await lihat(), false);
+});
+
+test('audio: durasi bebas dan ukuran sampai 4 MB; di atas itu ditolak', async () => {
+  const a = await reg('pjga');
+  const r = await mkpost(a, 'audio panjang', {}, mp3(100));
+  const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'besar', audios: 1 } });
+  assert.equal((await call('POST', `/posts/${p.id}/audio?secs=600`, { token: a, raw: mp3(3 * 1024 * 1024) })).ok, true);
+  assert.equal((await call('GET', `/posts/${p.id}`, { token: a })).post.files[0].secs, 600);
+  const p2 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'kebesaran', audios: 1 } });
+  assert.equal((await call('POST', `/posts/${p2.id}/audio?secs=5`, { token: a, raw: mp3(4 * 1024 * 1024 + 10) })).error, 'too_big');
+  assert.equal((await call('POST', '/jeyp?secs=75&title=panjang', { token: a, raw: mp3() })).ok, true);
+  assert.ok(r.id);
 });
