@@ -630,3 +630,6 @@ CREATE TABLE IF NOT EXISTS call_sig (
   created BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS call_sig_to ON call_sig(call, to_user, id);
+
+-- ddouq: susulan catatan mata/telinga untuk post lama (hitungan percobaan)
+ALTER TABLE audios ADD COLUMN IF NOT EXISTS ph_tries INT NOT NULL DEFAULT 0;

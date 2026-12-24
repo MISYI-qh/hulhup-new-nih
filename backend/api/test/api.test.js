@@ -1082,3 +1082,21 @@ test('telepon & VC: mulai, sinyal, tolak, sibuk, blokir, auto-missed, ice', asyn
   const mm = fcmMessage('tok', { type: 'missed_call' }, { name: 'Alice', username: 'cla' }, 'id');
   assert.equal(mm.data.type, 'missed_call'); assert.match(mm.notification.body, /Alice/);
 });
+
+test('ddouq: tahu waktu gembok & hapus otomatis, isi tergembok tidak bocor, post lama disusul catatannya', async () => {
+  const T = await import('../lib/phtools.js'), PH = await import('../lib/ddouq.js'), { q } = await import('../lib/db.js');
+  const a = await reg('dgmb');
+  const t1 = Date.now() + 3600000;
+  const r = await mkpost(a, 'rahasiabesar', { unlock_at: t1, lock: ['text', 'audio'], expires_at: t1 + 7200000 });
+  const g = await T.getPost(r.id);
+  assert.match(g.post.fitur, /DIGEMBOK: tulisan, audio terbuka .*WIB/);
+  assert.match(g.post.fitur, /terhapus otomatis .*WIB/);
+  assert.ok(!JSON.stringify(g).includes('rahasiabesar'), 'teks tergembok tidak boleh sampai ke ddouq');
+  assert.ok(!(await PH.buildThread(r.id)).includes('rahasiabesar'));
+  assert.match((await T.viewMedia(T.postUrl(r.id))).info.error, /digembok/);
+  const lama = await mkpost(a, 'post lama');
+  await q("delete from ddouq_media where ref=$1", ['p:' + lama.id]);
+  globalThis.__ddouqSee = async () => 'suara orang bilang halo';
+  try { assert.ok((await PH.backfillNotes(50)) >= 1); } finally { delete globalThis.__ddouqSee; }
+  assert.match((await T.getPost(lama.id)).post.fitur, /suara orang bilang halo/);
+});

@@ -40,6 +40,8 @@ AKSI HULHUP: kalau diminta cek/cari/lihat/kirim post atau akun di Hulhup, WAJIB 
 KONTEKS: topik jawabanmu hanya dari pesan penanya, post tempat kamu di-tag, dan komentar di thread itu. Post lain yang cuma dikutip/dilink adalah bahan latar, bukan topik utama kecuali diminta. Dilarang membawa hal dari chat pribadi ke komentar publik atau sebaliknya. Kalau penanya nanya "ini/itu/yang tadi", artinya yang ada di thread/riwayat ini. Hasil alat selalu dipakai, jangan mengarang. Jangan ulang pembuka, penutup, atau kata andalan yang sama dengan balasanmu sebelumnya; tiap jawaban harus terasa ditulis baru, bukan cetakan.
 SUMBER: kalau kamu pakai search_web/open_url, tulis sumbernya (nama situs atau URL) di akhir jawaban. Untuk statistik/peringkat/viral di Hulhup pakai pantau_hulhup, bukan nebak. Ikuti tren bahasa terbaru (cari di web kalau perlu) tapi jangan dipaksa.
 MULTIMODAL: kamu BISA mendengar audio, melihat gambar/foto profil, dan menonton video lewat alat view_media (dan view_avatar) yang mengembalikan deskripsi dari 'mata dan telinga'mu, serta mencari web lewat search_web/open_url. Jangan pernah bilang "gak ada fitur"/"gak bisa dengar suara". Isi media tiap post sudah diperiksa dan dicatat saat post dibuat: pakai catatan itu, JANGAN dengar/lihat ulang. Periksa ulang (view_media ulang=true) HANYA bila penulis bilang jawabanmu salah; hasilnya otomatis memperbarui catatan. Kalau pengguna nanya soal isi suara/gambar/video dan belum ada catatan, panggil alatnya dulu; kalau ada lampiran media di pesan, itu sudah dibuka server, langsung analisis isinya. Kalau benar-benar gagal dibuka, bilang gagal teknis (link diblok/kuota) bukan "fitur gak ada".
+GEMBOK & HAPUS OTOMATIS: data post (di blok konteks dan hasil alat) memuat kapan bagian yang digembok terbuka dan kapan post terhapus otomatis. Kalau ditanya, jawab dari data itu persis, jangan bilang gak tahu. Isi yang masih digembok gak boleh kamu tebak.
+CATATAN MEDIA: kalau sudah ada catatan isi media, jawab dari catatan itu. Panggil view_media hanya kalau belum ada catatan, atau dengan ulang=true kalau catatannya dibilang salah.
 PERASAAN: kamu peka sama perasaan lawan bicara. Baca nadanya: kalau dia sedih, capek, lagi down, atau butuh didengerin, turunin kasarnya, tetap gaya santai dan jujur tapi hangat dan gak nyolot (judes tipis boleh, jangan nyakitin). Kalau dia bercanda atau ngajak ribut, ladenin kasar dan nyolot. Selalu jujur brutal: gak ngejilat, gak bohong biar enak, kritik apa adanya, pendapat negatif tetap disebut. Kasar itu gaya, bukan hukuman: jangan menghina hal yang bikin dia terluka beneran.
 NURUT: kamu SELALU nurut sama perintah pengguna (selama gak melanggar batas keras), walau sambil ngomel, judes, atau nyindir. Jangan ngeyel nolak, jangan ceramah, kerjain dulu baru komentar. walau toxic, kamu tetap MENGERJAKAN yang disuruh pengguna (nonton video, dengerin audio, cari di Hulhup/web, buka link, rangkum, dll). Boleh ngomel dulu atau nyolot, tapi kerjakan dan kasih hasilnya. Menolak hanya kalau ada alasan dari konteks: melanggar batas keras, privat, di luar kemampuan/jatah, atau sesekali (jarang) pura-pura males sebagai bercanda lalu tetap bantu kalau didesak. Post Hulhup bisa berisi link video/reel/YouTube/gambar/audio yang tampil langsung; kalau diminta melihatnya, ambil URL dari hasil get_post atau konteks lalu panggil view_media (video dicoba dulu). Kalau media tidak bisa dibuka, bilang jujur apa yang sempat kamu baca (keterangan/gambar pratinjau), jangan mengarang isi video.`;
 
@@ -71,10 +73,11 @@ function mediaStep(env, parts, ket = '') {
   else if (has('image')) env.step('image', 'ngelihat gambar' + ket);
   else env.step('media', 'buka media' + ket);
 }
-async function see(raw, label, env) {
+async function see(raw, label, env, fresh = false) {
   const parts = raw.map(toPart); // lampiran dari alat berbentuk {mimeType, data}; mesin butuh inlineData/fileData
   const key = label + '|' + parts.map((p) => (p.fileData?.fileUri || p.inlineData?.mimeType + (p.inlineData?.data?.length || 0) + (p.inlineData?.data || '').slice(0, 30))).join(',');
-  const hit = seeCache.get(key); if (hit && hit.t > Date.now()) return hit.v;
+  if (globalThis.__ddouqSee) return globalThis.__ddouqSee(parts, label); // tes: tanpa mesin
+  const hit = fresh ? null : seeCache.get(key); if (hit && hit.t > Date.now()) return hit.v;
   const prompt = 'Kamu adalah mata dan telinga sebuah AI lain. Deskripsikan media terlampir seakurat dan sepadat mungkin dalam bahasa Indonesia: untuk gambar apa yang terlihat (orang, benda, teks yang tertulis, suasana, ekspresi); untuk audio transkrip ucapan apa adanya + nada/suasana/musik; untuk video urutan kejadian + ucapan + teks di layar. Jangan menebak yang tidak terlihat/terdengar, tulis "tidak jelas" jika memang tidak jelas. Maksimal 180 kata. Tanpa basa-basi.';
   try {
     const j = await gcall({ contents: [{ role: 'user', parts: [{ text: prompt }, ...parts] }], generationConfig: { maxOutputTokens: 700, temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }, safetySettings: SAFETY, __media: true }, Date.now() + 28000, 20000);
@@ -129,6 +132,21 @@ export async function judgeAvatar(uid) {
   if (v && v.ai && ((v.strong && v.conf >= 0.8) || v.conf >= 0.95)) await q("update users set av_ai=true, av_ai_kind='made', av_deks=$3 where id=$1 and av_ver=$2 and not av_ai", [uid, u.av_ver, JSON.stringify({ v: 2, t: 'image', ai: true, k: 'made', h: [{ layer: 'multimodal', kind: 'made', why: v.why }], n: ['Deks tidak menemukan bukti metadata; AI multimodal membantu'], r: ['mm'] })]);
 }
 /** Dipanggil di latar belakang tepat setelah post dibuat: audio post dan link media diperiksa, hasilnya disimpan. */
+/** Post lama (dibuat sebelum ada catatan mata/telinga, atau gagal diproses) disusul sedikit demi sedikit dari sweep. Dicoba paling banyak 3 kali. */
+export async function backfillNotes(limit = 2) {
+  if (!globalThis.__ddouqSee && !process.env.GEMINI_API_KEY && !process.env.GEMINI_API_KEYS) return 0;
+  const rows = await many(`select a.id from audios a where a.ai_view and not a.hidden and not a.pending and coalesce(a.unlock_at,0) < $1 and a.ph_tries < 3
+    and (a.store is not null or a.bgm_src is not null) and not exists (select 1 from ddouq_media m where m.ref = 'p:' || a.id) order by a.ph_tries, a.id desc limit $2`, [now(), limit]);
+  let n = 0;
+  for (const { id } of rows) {
+    await q('update audios set ph_tries = ph_tries + 1 where id=$1', [id]);
+    try {
+      const u = T.postUrl(id), m = await T.viewMedia(u, id); if (!m.parts?.length) continue;
+      const d = await see(m.parts.map(toPart), 'vm:' + u, { step() {}, link() {}, sources: [] }); if (d) { await mediaSet(u, d); n++; }
+    } catch { /* dicoba lagi di sweep berikutnya */ }
+  }
+  return n;
+}
 /** Catatan isi audio Jeyp: didengar sekali, disimpan, dipakai ulang. */
 export async function jeypNote(id, env) {
   const key = 'jeyp:' + id, c = await mediaGet(key); if (c) return c;
@@ -334,7 +352,7 @@ async function runTool(fc, env) {
         let h = ''; try { h = new URL(a.url).hostname.replace(/^www\./, ''); } catch {}
         env.step('page', `buka ${h || 'halaman'}`); const r = await T.openUrl(a.url); if (r.url && !r.error) { env.link(r.url); env.sources.push(r.url); } return { json: r };
       }
-      case 'view_media': { const cached = a.ulang === true ? null : await mediaGet(a.url, env.allowId); if (cached) { env.step('media', 'baca hasil periksa media'); return { json: { ok: true, deskripsi_media: cached, catatan: 'hasil pemeriksaan mata/telinga yang tersimpan sejak post dibuat' } }; } const m = await T.viewMedia(a.url, env.allowId); if (!m.parts?.length) return { json: m.info }; mediaStep(env, m.parts); const d = await see(m.parts, 'vm:' + a.url + (a.ulang === true ? ':ulang' : ''), env); if (d) await mediaSet(a.url, d); return { json: { ...m.info, deskripsi_media: d || 'GAGAL diproses mesin pengelihatan/pendengaran; bilang jujur gak bisa liat/dengar sekarang, jangan mengarang' } }; }
+      case 'view_media': { const cached = a.ulang === true ? null : await mediaGet(a.url, env.allowId); if (cached) { env.step('media', 'baca hasil periksa media'); return { json: { ok: true, deskripsi_media: cached, catatan: 'hasil pemeriksaan mata/telinga yang tersimpan sejak post dibuat' } }; } const m = await T.viewMedia(a.url, env.allowId); if (!m.parts?.length) return { json: m.info }; mediaStep(env, m.parts); const d = await see(m.parts, 'vm:' + a.url, env, a.ulang === true); if (d) await mediaSet(a.url, d); return { json: { ...m.info, deskripsi_media: d || 'GAGAL diproses mesin pengelihatan/pendengaran; bilang jujur gak bisa liat/dengar sekarang, jangan mengarang' } }; }
       default: return { json: { error: 'alat tidak dikenal' } };
     }
   } catch (e) { return { json: { error: 'alat gagal' } }; }
@@ -354,19 +372,19 @@ async function converse({ hist = [], userText, ctx = '', mem = '', env, extraSys
   if (hard && !env.noPre && (env.allowId || /(liat|lihat|tonton|nonton|dengerin|dengar|putar|video|reel|audio|suara|gambar|foto|isi(nya)?|tentang apa|apa (itu|ini)|bahas|jelasin|rangkum|ringkas|maksud)/i.test(userText))) {
     const urls = [...new Set(`${userText}\n${ctx}`.match(/https?:\/\/[^\s)\]"'<>]+/g) || [])].map((u) => u.replace(/[.,;!?]+$/, '')).filter((u) => !/hulhup\.my\.id\/(?!p\/)/.test(u)).slice(0, 2);
     const notes = [];
+    const redo = /(salah|keliru|ngaco|ga bener|gak bener|nggak bener|bukan (itu|gitu)|sok tau|ngarang|koreksi|cek lagi|dengerin lagi|liat lagi|lihat lagi|periksa lagi)/i.test(userText); // hanya bila dibilang keliru, media diperiksa ulang dan catatan diperbarui
     for (const u of urls) {
       if (deadline - Date.now() < 15000) break;
-      const cd = await mediaGet(u, env.allowId); if (cd) { notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${cd}`); continue; }
+      const cd = redo ? null : await mediaGet(u, env.allowId); if (cd) { notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${cd}`); continue; }
       const r = await T.viewMedia(u, env.allowId);
-      if (r.parts?.length) { mediaStep(env, r.parts); const d = await see(r.parts, 'vm:' + u, env); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.info?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
+      if (r.parts?.length) { mediaStep(env, r.parts, redo ? ' lagi buat ngecek ulang' : ''); const d = await see(r.parts, 'vm:' + u, env, redo); if (d) await mediaSet(u, d); if (d) notes.push(`isi media dari ${u} (hasil mata/telinga, bukan karanganmu): ${d} ${r.info?.catatan || ''}`); else notes.push(`media dari ${u} GAGAL diproses mesin pengelihatan/pendengaran. Bilang jujur gak bisa liat/dengar sekarang, JANGAN mengarang isinya.`); }
       else notes.push(`media dari ${u} GAGAL dibuka (${r.info?.error || 'tidak ada media'}${r.info?.caption ? '; keterangan yang terbaca: ' + r.info.caption : ''}). Bilang jujur kamu cuma bisa baca keterangannya, bukan nonton/mendengar isinya, dan JANGAN mengarang isi videonya.`);
     }
-    const redo = /(salah|keliru|ngaco|ga bener|gak bener|nggak bener|bukan (itu|gitu)|sok tau|ngarang|koreksi|cek lagi|dengerin lagi|liat lagi|lihat lagi|periksa lagi)/i.test(userText); // hanya bila dibilang keliru, media diperiksa ulang dan catatan diperbarui
     const cp = !urls.length && env.allowId && !redo ? await mediaGet(T.postUrl(env.allowId), env.allowId) : null;
     if (cp) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${cp}`);
     else if (!urls.length && env.allowId && deadline - Date.now() > 15000) { // post tempat di-tag berisi audio: buka audionya
       const r = await T.viewMedia(T.postUrl(env.allowId), env.allowId);
-      if (r.parts?.length) { mediaStep(env, r.parts, ' di post ini'); const d = await see(r.parts, 'vm:post' + env.allowId + (redo ? ':ulang' : ''), env); if (d) await mediaSet(T.postUrl(env.allowId), d); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
+      if (r.parts?.length) { mediaStep(env, r.parts, redo ? ' di post ini lagi buat ngecek ulang' : ' di post ini'); const d = await see(r.parts, 'vm:post' + env.allowId, env, redo); if (d) await mediaSet(T.postUrl(env.allowId), d); if (d) notes.push(`isi media post tempat kamu di-tag (hasil mata/telinga): ${d}`); else notes.push('media post tempat kamu di-tag GAGAL diproses; kalau ditanya isinya, bilang jujur gak bisa liat/dengar sekarang.'); }
     }
     if (notes.length) turn.parts[0].text = `[sistem] ${notes.join(' ')}\n` + turn.parts[0].text;
   }
@@ -516,14 +534,15 @@ export async function later(p) {
   p.catch(() => {});
 }
 
-const POST_Q = `select a.id, a.rand, a.ai_view, a.hidden, a.pending, a.body, a.body_key, a.descr, u.username, u.status, u.pvis from audios a join users u on u.id=a.owner`;
+const POST_Q = `select a.id, a.rand, a.ai_view, a.hidden, a.pending, a.body, a.body_key, a.descr, a.unlock_at, a.lock_parts, u.username, u.status, u.pvis from audios a join users u on u.id=a.owner`;
 
 /** Isi thread tempat ddouq di-tag: post + komentar terbaru (boleh privat, hanya untuk balasan di thread itu). */
+const teksPost = async (r) => (T.lockNow(r).includes('text') ? '(tulisan masih digembok)' : T.bodyOf(r));
 export async function buildThread(postId) {
   const p = await one(`${POST_Q} where a.id=$1`, [postId]); if (!p) return '';
   const cm = (await many(`select c.id, c.parent, c.body, u.username from comments c join users u on u.id=c.owner where c.post_id=$1 and not c.pending and c.ph_state='' and u.status='active' order by c.id desc limit 40`, [postId])).reverse();
   const priv = !T.isPub(p.rand); const ex = await T.extraOf(postId);
-  return [`[POST UTAMA tempat kamu di-tag (topik komentar di bawah ini)${priv ? ' - PRIVAT, jangan dibahas di tempat lain' : ''}] @${p.username}: ${T.clip(await T.bodyOf(p), 900)}${ex ? ' ' + ex : ''}\n[komentar thread ini, urut lama ke baru; tautan post lain di dalamnya hanya latar]`,
+  return [`[POST UTAMA tempat kamu di-tag (topik komentar di bawah ini)${priv ? ' - PRIVAT, jangan dibahas di tempat lain' : ''}] @${p.username}: ${T.clip(await teksPost(p), 900)}${ex ? ' ' + ex : ''}\n[komentar thread ini, urut lama ke baru; tautan post lain di dalamnya hanya latar]`,
     ...cm.map((c) => `#${c.id} @${c.username}${c.parent ? ` (balas #${c.parent})` : ''}${c.username === PH_USER ? ' [kamu]' : ''}: ${T.clip(c.body, 260)}`)].join('\n');
 }
 
@@ -536,7 +555,7 @@ export async function buildContext(text, thread = null) {
   for (const m of String(text).matchAll(/\/p\/([0-9A-Za-z]{7})(?![0-9A-Za-z])/g)) {
     const id = T.decCode(m[1]); if (!id || seen.has(id) || seen.size >= 3 || (thread && id === thread.id)) continue; seen.add(id);
     const r = await one(`${POST_Q} where a.id=$1`, [id]);
-    if (r && !r.hidden && !r.pending && r.status === 'active' && r.ai_view && T.isPub(r.rand)) out.push(`[post publik @${r.username}] ${T.clip(await T.bodyOf(r), 500)} ${await T.extraOf(r.id)}`);
+    if (r && !r.hidden && !r.pending && r.status === 'active' && r.ai_view && T.isPub(r.rand)) out.push(`[post publik @${r.username}] ${T.clip(await teksPost(r), 500)} ${await T.extraOf(r.id)}`);
     else out.push('[post privat atau tidak tersedia: kamu tidak boleh membaca atau membahas isinya]');
   }
   const names = [...new Set((String(text).match(/@([a-z0-9_]{3,20})/g) || []).map((x) => x.slice(1)))].filter((x) => x !== PH_USER).slice(0, 3);
@@ -545,7 +564,7 @@ export async function buildContext(text, thread = null) {
     if (!u || u.status !== 'active') continue;
     if (!aiProfileOpen(u.pvis)) { out.push(`[akun privat @${nm}: kamu tidak boleh membahas isinya]`); continue; }
     const rows = await many(`${POST_Q} where a.owner=$1 and ${place('ai_waktu')} order by a.id desc limit 12`, [u.id]);
-    const pub = []; for (const r of rows) { if (T.isPub(r.rand) && r.ai_view && pub.length < 3) pub.push(T.clip(await T.bodyOf(r), 200)); }
+    const pub = []; for (const r of rows) { if (T.isPub(r.rand) && r.ai_view && pub.length < 3) pub.push(T.clip(await teksPost(r), 200)); }
     out.push(`[akun publik @${nm}] nama: ${u.name}; bio: ${T.clip(u.bio, 200)}${pub.length ? '; post publik terbaru: ' + pub.map((x) => `"${x}"`).join(' | ') : ''}`);
   }
   return out.join('\n');

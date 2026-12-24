@@ -1223,6 +1223,7 @@ async function sweep(force = false) {
       if (ou && PH_TAG.test(text) && await PH.accessOf(ou.id)) { await q('update audios set ptag=true where id=$1 and ai_comment', [d.id]); await PH.later(ddouqReply(ou, Number(d.id), null, text)); }
     } catch {}
   }
+  await PH.later(PH.backfillNotes(2).catch(() => {}));
   const dead = await many(`select id, owner, descr from audios where ${SAPU.mati} limit 50`, [t]);
   for (const d of dead) {
     const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [d.id]);

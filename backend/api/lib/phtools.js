@@ -7,6 +7,7 @@ import net from 'node:net';
 import { one, many } from './db.js';
 import { privateIp, safeLookup, get, ent, preview, parseMeta } from './preview.js';
 import { getAudio } from './blobs.js';
+import { lockedOf } from './waktu.js';
 
 // ---------- kode pendek post (/p/<kode>), salinan dari web/lib/code.ts ----------
 const A62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -34,6 +35,10 @@ export const clip = (t, n) => { const x = String(t || '').replace(/\s+/g, ' ').t
 const like = (s) => '%' + String(s).toLowerCase().replace(/[\\%_]/g, (m) => '\\' + m) + '%';
 export { isPub };
 const day = (ms) => new Date(Number(ms)).toISOString().slice(0, 10);
+const waktu = (ms) => new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(Number(ms))) + ' WIB';
+/** Bagian post yang masih digembok (belum waktunya): 'text' | 'audio' | 'media' | 'poll'. */
+export const lockNow = (r) => (r && Number(r.unlock_at || 0) > Date.now() ? lockedOf(r) : []);
+const NAMA_BAGIAN = { text: 'tulisan', audio: 'audio', media: 'foto/video', poll: 'voting' };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const PUB = `a.ai_view and ${place('ai_post')}`;
 
@@ -53,20 +58,21 @@ export function refToId(ref) {
   const n = s.match(/\/p\/(\d{1,10})(?!\d)/); return n ? Number(n[1]) : null;
 }
 
-const POSTQ = `select a.id, a.descr, a.body, a.body_key, a.rand, a.created, a.likes, a.comments, a.media, a.n_audio, a.secs, a.hidden, a.pending, a.ai_view, a.bgm_src, (select j.title from jeyp j where j.id=a.bgm_src) bgm_title, (select x.username from jeyp j join users x on x.id=j.owner where j.id=a.bgm_src) bgm_by, u.username, u.name, u.status, u.pvis from audios a join users u on u.id=a.owner`;
-const card = async (r, full = false) => ({ ...(await extraOf(r.id).then((e) => (e ? { fitur: e } : {}))),
+const POSTQ = `select a.id, a.descr, a.body, a.body_key, a.rand, a.created, a.likes, a.comments, a.media, a.n_audio, a.secs, a.hidden, a.pending, a.ai_view, a.bgm_src, a.unlock_at, a.lock_parts, (select j.title from jeyp j where j.id=a.bgm_src) bgm_title, (select x.username from jeyp j join users x on x.id=j.owner where j.id=a.bgm_src) bgm_by, u.username, u.name, u.status, u.pvis from audios a join users u on u.id=a.owner`;
+const card = async (r, full = false) => { const lk = lockNow(r); return ({ ...(await extraOf(r.id).then((e) => (e ? { fitur: e } : {}))),
   id: Number(r.id), url: postUrl(r.id), oleh: `@${r.username}`, ...(r.bgm_src && r.bgm_title ? { backsound: { dari: 'Jeyp', judul: r.bgm_title, pemilik: `@${r.bgm_by}`, id_jeyp: Number(r.bgm_src) } } : {}), tanggal: day(r.created), sorot: r.likes, komentar: r.comments,
-  teks: clip(full ? await bodyOf(r) : r.descr, full ? 1800 : 240), ...(Number(r.n_audio) > 0 ? { ada_audio: true } : {}), ...((r.media || []).length ? { media: (r.media || []).slice(0, 6) } : {}),
-});
+  teks: lk.includes('text') ? '(tulisan masih digembok)' : clip(full ? await bodyOf(r) : r.descr, full ? 1800 : 240), ...(Number(r.n_audio) > 0 ? { ada_audio: true } : {}), ...((r.media || []).length && !lk.includes('media') ? { media: (r.media || []).slice(0, 6) } : {}),
+}); };
 
 
 /** Ringkasan fitur sebuah post (voting, foto/video, masa aktif, pin) agar AI melihat aplikasi seperti orang normal. */
 export async function extraOf(id) {
-  const a = await one('select kind, plan, n_audio, expires_at, pin_until from audios where id=$1', [id]).catch(() => null); if (!a) return '';
+  const a = await one('select kind, plan, n_audio, expires_at, pin_until, unlock_at, lock_parts, store, bgm_src from audios where id=$1', [id]).catch(() => null); if (!a) return '';
   const out = []; const t = Date.now();
   const left = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 1440 ? `${Math.floor(m / 1440)} hari ${Math.floor((m % 1440) / 60)} jam` : m >= 60 ? `${Math.floor(m / 60)} jam ${m % 60} menit` : `${m} menit`; };
   const pl = await one('select title, max_pick, show_first, ends_at, allow_change from polls where post_id=$1', [id]).catch(() => null);
-  if (pl) {
+  if (pl && lockNow(a).includes('poll')) out.push('[post ini punya VOTING yang masih digembok]');
+  else if (pl) {
     const ended = Number(pl.ends_at) > 0 && Number(pl.ends_at) <= t;
     const opts = await many('select label, votes from poll_opts where post_id=$1 order by pos', [id]);
     const nv = await one('select count(distinct user_id)::int n from poll_votes where post_id=$1', [id]);
@@ -74,7 +80,16 @@ export async function extraOf(id) {
     out.push(`[VOTING${pl.title ? ` "${clip(pl.title, 120)}"` : ''}] pilihan: ${opts.map((o) => `"${clip(o.label, 60)}"${show ? ` (${o.votes} suara)` : ''}`).join(', ')}; ${show ? `total ${nv?.n ?? 0} pemilih` : 'hasil disembunyikan pembuat sampai orang memilih (jangan bocorkan angka)'}; tiap orang maks ${pl.max_pick} pilihan; ${pl.allow_change ? 'boleh ganti pilihan' : 'tidak boleh ganti pilihan'}; ${Number(pl.ends_at) > 0 ? (ended ? 'voting sudah selesai' : `voting selesai dalam ${left(Number(pl.ends_at) - t)}`) : 'tanpa batas waktu'}`);
   }
   if (a.plan && /image/.test(a.plan) && /audio|bgm/.test(a.plan)) out.push('[post ini berisi FOTO dan AUDIO sekaligus]'); else if (a.kind === 'image') out.push('[post ini berisi FOTO]'); else if (a.kind === 'video') out.push('[post ini berisi VIDEO]'); else if (Number(a.n_audio) > 0) out.push('[post ini berisi AUDIO]');
-  if (Number(a.expires_at) > t) out.push(`[post ini punya masa aktif: terhapus otomatis dalam ${left(Number(a.expires_at) - t)}]`);
+  const lk = lockNow(a);
+  if (lk.length) out.push(`[post ini DIGEMBOK: ${lk.map((x) => NAMA_BAGIAN[x] || x).join(', ')} terbuka ${waktu(a.unlock_at)} (${left(Number(a.unlock_at) - t)} lagi); isinya belum boleh dilihat siapa pun]`);
+  else if (Number(a.unlock_at) > 0) out.push(`[post ini tadinya digembok, sudah terbuka sejak ${waktu(a.unlock_at)}]`);
+  if (Number(a.expires_at) > t) out.push(`[post ini punya masa aktif: terhapus otomatis ${waktu(a.expires_at)} (${left(Number(a.expires_at) - t)} lagi)]`);
+  else out.push('[post ini tanpa masa aktif: tidak terhapus otomatis]');
+  const adaBerkas = !!a.store || Number(a.n_audio) > 0 || !!a.bgm_src;
+  if (adaBerkas && !lk.includes('audio') && !lk.includes('media')) {
+    const n = await one('select descr from ddouq_media where ref=$1', ['p:' + id]).catch(() => null);
+    out.push(n?.descr ? `[isi media post ini (catatan mata/telinga yang tersimpan): ${clip(n.descr, 500)}]` : `[isi media post ini belum ada catatannya: kalau ditanya isinya, panggil view_media dengan ${postUrl(id)}]`);
+  }
   if (Number(a.pin_until) > t) out.push(`[post ini DISEMATKAN admin di Hups, sisa ${left(Number(a.pin_until) - t)}]`);
   return out.join(' ');
 }
@@ -219,9 +234,10 @@ export async function viewMedia(ref, allowId = 0) {
   const s = String(ref || '').trim();
   const pid = /hulhup\.my\.id\/p\/|^\d{1,10}$|^[0-9A-Za-z]{7}$/.test(s) && !/^https?:\/\/(?!(www\.)?hulhup\.my\.id)/i.test(s) ? refToId(s) : null;
   if (pid) {
-    const r = await one(`select a.id, a.rand, a.ai_view, a.hidden, a.pending, a.store, a.blob_key, a.mime, a.secs, a.bgm_src, u.status, u.pvis from audios a join users u on u.id=a.owner where a.id=$1`, [pid]);
+    const r = await one(`select a.id, a.rand, a.ai_view, a.hidden, a.pending, a.store, a.blob_key, a.mime, a.secs, a.bgm_src, a.unlock_at, a.lock_parts, u.status, u.pvis from audios a join users u on u.id=a.owner where a.id=$1`, [pid]);
     const ok = aiCanRead(r, !!r && Number(r.id) === Number(allowId));
     if (!ok) return { info: { error: 'post privat atau tidak ada' }, parts: [] };
+    if (lockNow(r).some((x) => x === 'audio' || x === 'media')) return { info: { error: `media post ini masih digembok, baru terbuka ${waktu(r.unlock_at)}` }, parts: [] };
     const files = [];
     if (r.store && r.blob_key) files.push({ store: r.store, key: r.blob_key, mime: r.mime });
     for (const f of await many('select store, blob_key, mime from post_audios where post_id=$1 order by idx limit 6', [pid])) files.push({ store: f.store, key: f.blob_key, mime: f.mime });
