@@ -1,6 +1,7 @@
 package app.misyi.hulhup
 
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
@@ -119,6 +120,7 @@ object Chat {
         try {
             val j = Api.req(if (reset) "POST" else "PUT", if (reset) "/chat/key/reset" else "/chat/key", body)
             keep(acc.pkcs8, pb, j.int("ver", 1), w)
+            if (reset) Store.me?.username?.let { ChatStore.forgetAll(it) }
         } catch (e: ApiErr) {
             if (e.code == "exists") loadKey(true)
             throw e
@@ -182,8 +184,11 @@ object Chat {
     }
     suspend fun mediaBytes(id: String, key: String, cache: Boolean = true): ByteArray {
         if (cache) synchronized(raw) { raw[id] }?.let { return it }
-        val cipher = Api.bytes("/chats/media/" + enc(id)) ?: throw ApiErr("not_found")
+        val me = Store.me?.username
+        val kept = if (cache && me != null) ChatStore.getMedia(me, id) else null
+        val cipher = kept ?: Api.bytes("/chats/media/" + enc(id)) ?: throw ApiErr("not_found")
         val plain = withContext(Dispatchers.Default) { E2e.decryptMedia(cipher, key) }
+        if (kept == null && cache && me != null) try { ChatStore.putMedia(me, id, cipher) } catch (_: Exception) {}
         if (cache) synchronized(raw) { raw[id] = plain; while (raw.size > 12) raw.remove(raw.keys.first()) }
         return plain
     }
@@ -193,6 +198,35 @@ object Chat {
         val bm = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(b, 0, b.size) } ?: return null
         synchronized(bmps) { bmps[id] = bm; while (bmps.size > 24) bmps.remove(bmps.keys.first()) }
         return bm
+    }
+
+    // ── riwayat di HP ──
+    private val saving = kotlinx.coroutines.sync.Mutex()
+    private val saveScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    /** Simpan di HP, baru lapor ke server bahwa salinannya aman (server boleh memangkas selain 5 terakhir). */
+    fun archive(user: String, items: List<JSONObject>) {
+        val me = Store.me?.username ?: return
+        if (items.isEmpty()) return
+        saveScope.launch {
+            saving.withLock {
+                try {
+                    val done = ArrayList<Int>()
+                    for (x in ChatStore.remember(me, user, items)) {
+                        if (x.bool("ak") || !(x.str("env").isNotEmpty() || x.bool("gone") || (x.bool("once") && x.bool("opened")))) continue
+                        val m = x.str("media")
+                        if (m.isNotEmpty() && !x.bool("gone") && !x.bool("once")) {
+                            try { if (ChatStore.getMedia(me, m) == null) ChatStore.putMedia(me, m, Api.bytes("/chats/media/" + enc(m)) ?: continue) }
+                            catch (_: Exception) { continue } // belum tersimpan: jangan dilapor
+                        }
+                        done.add(x.int("id"))
+                    }
+                    for (part in done.chunked(200)) {
+                        Api.req("POST", "/chats/${enc(user)}/saved", JSONObject().put("ids", org.json.JSONArray(part)))
+                        ChatStore.markAcked(me, user, part)
+                    }
+                } catch (_: Exception) {} // dicoba lagi pada sinkron berikutnya
+            }
+        }
     }
 
     // ── membangun model pesan ──

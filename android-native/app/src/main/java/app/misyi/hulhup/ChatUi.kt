@@ -178,7 +178,7 @@ private suspend fun buildRows(): List<CRow> {
     BackHandler(enabled = selMode) { selMode = false; sel = emptySet() }
     fun delSel() = sc.launch {
         if (!confirm(s.t("chat_del_title"), s.t("chat_del_chats_q").replace("{n}", "${sel.size}"), s.t("delete"), danger = true)) return@launch
-        for (u in sel.toList()) { try { Api.req("POST", "/chats/${Chat.enc(u)}/hide", JSONObject()) } catch (e: Exception) { toast(Chat.cerr(e), true) } }
+        for (u in sel.toList()) { try { Api.req("POST", "/chats/${Chat.enc(u)}/hide", JSONObject()); s.me?.username?.let { ChatStore.forgetPeer(it, u) } } catch (e: Exception) { toast(Chat.cerr(e), true) } }
         sel = emptySet(); selMode = false; load()
     }
 

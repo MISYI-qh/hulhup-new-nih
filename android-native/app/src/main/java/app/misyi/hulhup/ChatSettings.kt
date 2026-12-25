@@ -108,7 +108,7 @@ import org.json.JSONObject
             row(Icons.Rounded.Delete, s.t("chat_delete_chat"), Heart) {
                 sc.launch {
                     if (!confirm(s.t("chat_delete_chat"), s.t("chat_delete_chat_q"), s.t("delete"), danger = true)) return@launch
-                    try { Api.req("POST", "$path/hide", JSONObject()); Nav.back(); Nav.back() } catch (e: Exception) { toast(Chat.cerr(e), true) }
+                    try { Api.req("POST", "$path/hide", JSONObject()); Store.me?.username?.let { ChatStore.forgetPeer(it, user) }; Nav.back(); Nav.back() } catch (e: Exception) { toast(Chat.cerr(e), true) }
                 }
             }
             row(Icons.Rounded.CleaningServices, s.t("chat_clear_chat"), Heart) {

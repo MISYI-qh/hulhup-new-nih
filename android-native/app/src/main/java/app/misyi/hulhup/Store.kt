@@ -78,7 +78,7 @@ object Store {
     fun init(c: Context) {
         app = c.applicationContext
         sp = app.getSharedPreferences("hulhup", Context.MODE_PRIVATE)
-        Api.init(app); Offline.init(app)
+        Api.init(app); Offline.init(app); ChatStore.init(app)
         scope.launch(Dispatchers.IO) { try { Api.getText(Api.base + "/health?warm=1") } catch (_: Throwable) {} }
         lang = sp.getString("lang", "id") ?: "id"
         mode = sp.getInt("mode", 0).coerceIn(0, 2)

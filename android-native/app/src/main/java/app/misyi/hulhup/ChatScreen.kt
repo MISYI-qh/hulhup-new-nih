@@ -100,6 +100,9 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     var since by remember { mutableLongStateOf(0L) }
     var more by remember { mutableStateOf(false) }
     var loadingOld by remember { mutableStateOf(false) }
+    var synced by remember { mutableStateOf(false) }
+    var srvMore by remember { mutableStateOf(false) }
+    val me = remember { s.me?.username ?: "" }
     var blockedByMe by remember { mutableStateOf(false) }
     var canSend by remember { mutableStateOf(true) }
     var noKey by remember { mutableStateOf(false) }
@@ -116,12 +119,22 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     suspend fun apply(j: JSONObject, replace: Boolean) {
         peer = Peer.of(j.optJSONObject("peer"))
         blockedByMe = j.bool("blocked_by_me"); canSend = j.bool("can_send")
-        val items = Chat.mkMsgs(j.users("items"))
-        msgs = if (replace) items else merge(msgs, items)
+        val srv = j.users("items")
+        Chat.archive(user, srv)
+        val items = Chat.mkMsgs(srv)
+        if (replace) {
+            // 5 terbaru selalu ada di server; yang hilang dari zona itu berarti dihapus. Yang lebih lama bisa jadi cuma sudah dipangkas.
+            val vs = items.map { it.vis }.sortedDescending()
+            val edge = if (vs.size >= 5) vs[4] else Long.MAX_VALUE
+            val ids = items.map { it.id }.toHashSet()
+            val lost = msgs.filter { it.vis > edge && it.id !in ids }.map { it.id }
+            if (lost.isNotEmpty()) ChatStore.forget(me, user, lost)
+            msgs = merge(msgs.filter { it.vis <= edge }, items)
+        } else msgs = merge(msgs, items)
         pending = Chat.mkMsgs(j.users("pending"))
         peerRead = j.optLong("peer_read"); peerDel = j.optLong("peer_delivered")
         since = j.optLong("now", System.currentTimeMillis())
-        if (replace) more = j.bool("more")
+        if (synced || replace) ChatStore.setSince(me, user, since)
         loaded = true
     }
     suspend fun markRead() {
@@ -136,15 +149,27 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         catch (e: ApiErr) { if (e.code == "no_key") noKey = true }
         catch (_: Exception) {}
     }
+    /** Riwayat di HP sebelum [before]: 60 terakhir, dan apakah masih ada yang lebih lama. */
+    suspend fun localBefore(before: Long): Pair<List<JSONObject>, Boolean> {
+        val all = try { ChatStore.history(me, user).filter { it.optLong("vis") < before } } catch (_: Exception) { emptyList() }
+        return Pair(all.takeLast(60), all.size > 60)
+    }
     suspend fun loadFirst() {
+        val local0 = localBefore(Long.MAX_VALUE)
+        if (!loaded && local0.first.isNotEmpty()) { msgs = Chat.mkMsgs(local0.first); more = local0.second; loaded = true }
         try {
+            val last = ChatStore.since(me, user)
             val j = Api.req("GET", "/chats/${Chat.enc(user)}/messages")
-            apply(j, true); err = null
+            srvMore = j.bool("more")
+            if (srvMore) msgs = emptyList() // antrean panjang: isi dari server dulu supaya tidak bolong
+            apply(j, true); more = srvMore || local0.second; synced = true; err = null
+            // hapus-untuk-semua yang terjadi selagi chat tertutup
+            if (last > 0) try { apply(Api.req("GET", "/chats/${Chat.enc(user)}/messages?since=${maxOf(1L, last - 2000)}"), false) } catch (_: Exception) {}
             markRead(); checkKey()
         } catch (e: Exception) { if (!loaded) err = Chat.cerr(e) }
     }
     suspend fun poll() {
-        if (!loaded) { loadFirst(); return }
+        if (!loaded || !synced) { loadFirst(); return }
         if (local.any { it.st == "sending" }) return
         var q = since - 2000L
         val t = System.currentTimeMillis()
@@ -157,13 +182,21 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         } catch (_: Exception) {}
     }
     suspend fun loadOlder() {
-        if (loadingOld) return
+        if (loadingOld || !more) return
         val first = msgs.firstOrNull() ?: return
         loadingOld = true
         try {
-            val j = Api.req("GET", "/chats/${Chat.enc(user)}/messages?before=${first.id}")
-            val older = Chat.mkMsgs(j.users("items"))
-            msgs = merge(msgs, older); more = j.bool("more")
+            var srv = emptyList<JSONObject>()
+            if (srvMore || msgs.size < 60) try {
+                val j = Api.req("GET", "/chats/${Chat.enc(user)}/messages?before=${first.id}")
+                srv = j.users("items"); srvMore = j.bool("more"); Chat.archive(user, srv)
+            } catch (_: Exception) {}
+            val local1 = localBefore(first.vis)
+            val lo = if (srvMore && srv.isNotEmpty()) srv.minOf { it.optLong("vis") } else 0L
+            val rows = LinkedHashMap<Int, JSONObject>()
+            for (x in local1.first) if (x.optLong("vis") >= lo) rows[x.int("id")] = x
+            for (x in srv) rows[x.int("id")] = x
+            msgs = merge(msgs, Chat.mkMsgs(rows.values.toList())); more = srvMore || local1.second
         } catch (_: Exception) {}
         loadingOld = false
     }
@@ -289,6 +322,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         if (ids.isNotEmpty()) {
             try {
                 Api.req("POST", "/chats/messages/delete", JSONObject().put("ids", JSONArray(ids)).put("scope", k))
+                if (k != "all") ChatStore.forget(me, user, ids)
                 msgs = if (k == "all") msgs.map { if (it.id in ids) it.copy(gone = true, goneAt = System.currentTimeMillis(), body = null, hasEnv = false) else it } else msgs.filter { it.id !in ids }
             } catch (ex: Exception) { toast(Chat.cerr(ex), true) }
         }
