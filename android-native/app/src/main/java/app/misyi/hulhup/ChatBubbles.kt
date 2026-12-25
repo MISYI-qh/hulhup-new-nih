@@ -1,6 +1,5 @@
 package app.misyi.hulhup
 
-import androidx.compose.ui.draw.shadow
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -28,8 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private fun bubbleShape(mine: Boolean, first: Boolean) =
-    RoundedCornerShape(topStart = if (!mine && first) 4.dp else 16.dp, topEnd = if (mine && first) 4.dp else 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp)
+private fun bubbleShape(mine: Boolean) =
+    if (mine) RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp)
+    else RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 6.dp)
 
 /** Teks yang hanya berisi emoji ditampilkan besar tanpa gelembung. */
 fun emojiOnly(t: String): Boolean {
@@ -47,30 +47,15 @@ fun emojiOnly(t: String): Boolean {
     return any
 }
 
-/** Warna layar chat dan gelembung, sama dengan web (--chat, --mine, --peer). */
-@Composable fun chatBg(): Color = if (isDark()) Color(0xFF0B0B0B) else Color(0xFFF1F0F6)
-@Composable private fun bubbleBg(mine: Boolean): Color = if (mine) { if (isDark()) Color(0xFF2D2766) else Color(0xFFE4E0FF) } else { if (isDark()) Color(0xFF1C1C1E) else Color.White }
-
-/** Jam dan centang di dalam gelembung. */
-@Composable private fun Meta(m: Msg, tick: Int, color: Color, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        HText(chatHm(m.vis), 11f, color = color)
-        if (m.mine) {
-            Spacer(Modifier.width(4.dp))
-            when (m.st) {
-                "sending" -> Icon(Icons.Rounded.Schedule, null, Modifier.size(13.dp), tint = color)
-                "failed" -> Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(14.dp), tint = Heart)
-                else -> if (!m.gone) CTick(tick, 14.dp, if (tick >= 3) Brand else color)
-            }
-        }
-    }
-}
+/** Warna gelembung: milikku = ink (teks bg), lawan = abu muda. */
+@Composable private fun bubbleBg(mine: Boolean): Color = if (mine) ink() else soft()
+@Composable private fun bubbleFg(mine: Boolean): Color = if (mine) bgOf() else ink()
 
 /** Satu baris pesan (gelembung + waktu + centang + reaksi). */
 @Composable fun MsgRow(m: Msg, reacts: List<String>, selMode: Boolean, selected: Boolean, tick: Int, now: Long,
-                       onTap: () -> Unit, onLong: () -> Unit, onImage: (Msg) -> Unit, onOnce: (Msg) -> Unit, first: Boolean = true) {
+                       onTap: () -> Unit, onLong: () -> Unit, onImage: (Msg) -> Unit, onOnce: (Msg) -> Unit) {
     val s = Store
-    Row(Modifier.fillMaxWidth().tapLong(onTap, onLong).padding(start = 10.dp, end = 10.dp, top = if (first) 6.dp else 1.dp, bottom = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().tapLong(onTap, onLong).padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selMode) Box(Modifier.padding(end = 10.dp).size(24.dp).background(if (selected) Brand else Color.Transparent, CircleShape).border(2.dp, if (selected) Brand else sub(), CircleShape), contentAlignment = Alignment.Center) {
             if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Color.White)
         }
@@ -80,30 +65,29 @@ fun emojiOnly(t: String): Boolean {
                 val locked = !m.mine && m.lockUntil > now
                 val bare = !m.gone && !locked && !m.once && b != null && ((b.t == "text" && emojiOnly(b.text) && b.reply == null) || b.t == "image")
                 Box(Modifier.padding(bottom = if (reacts.isNotEmpty()) 12.dp else 0.dp)) {
-                    val content: @Composable () -> Unit = {
-                        when {
-                            m.gone -> DeletedBubble(m)
-                            locked -> LockedBubble(m)
-                            m.once -> OnceCard(m, onOnce)
-                            b == null -> Plain(m.mine, s.t("chat_cant"), italic = true)
-                            b.t == "text" -> if (bare) HText(b.text, 40f) else Quoted(m.mine, b) { Text1(m.mine, b.text) }
-                            b.t == "image" -> ImageBubble(m, b, onImage)
-                            b.t == "audio" || b.t == "voice" -> AudioBubble(m, b)
-                            else -> Plain(m.mine, s.t("chat_cant"), italic = true)
-                        }
-                    }
-                    if (bare && b?.t == "image") Box {
-                        content()
-                        Meta(m, tick, Color.White, Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0x80000000), RoundedCornerShape(9.dp)).padding(horizontal = 7.dp, vertical = 1.dp))
-                    } else if (bare) Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
-                        content()
-                        Meta(m, tick, sub())
-                    } else Column(Modifier.widthIn(max = 300.dp).shadow(1.dp, bubbleShape(m.mine, first)).clip(bubbleShape(m.mine, first)).background(bubbleBg(m.mine)), horizontalAlignment = Alignment.End) {
-                        Box(Modifier.align(Alignment.Start)) { content() }
-                        Meta(m, tick, sub(), Modifier.padding(start = 10.dp, end = 8.dp, bottom = 5.dp))
+                    when {
+                        m.gone -> DeletedBubble(m)
+                        locked -> LockedBubble(m)
+                        m.once -> OnceCard(m, onOnce)
+                        b == null -> Plain(m.mine, s.t("chat_cant"), italic = true)
+                        b.t == "text" -> if (bare) HText(b.text, 40f) else Quoted(m.mine, b) { Text1(m.mine, b.text) }
+                        b.t == "image" -> ImageBubble(m, b, onImage)
+                        b.t == "audio" || b.t == "voice" -> AudioBubble(m, b)
+                        else -> Plain(m.mine, s.t("chat_cant"), italic = true)
                     }
                     if (reacts.isNotEmpty()) Row(Modifier.align(if (m.mine) Alignment.BottomStart else Alignment.BottomEnd).offset(y = 12.dp).background(Color.White, CircleShape).border(1.dp, Color(0x22000000), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)) {
                         HText(reacts.joinToString(""), 14f, color = Color.Black)
+                    }
+                }
+                Row(Modifier.padding(top = 2.dp, start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HText(chatHm(m.vis), 11f, color = sub())
+                    if (m.mine) {
+                        Spacer(Modifier.width(4.dp))
+                        when (m.st) {
+                            "sending" -> Icon(Icons.Rounded.Schedule, null, Modifier.size(13.dp), tint = sub())
+                            "failed" -> Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(14.dp), tint = Heart)
+                            else -> if (!m.gone) CTick(tick, 14.dp)
+                        }
                     }
                 }
                 if (m.st == "failed") Tap(onTap = m.retry) { HText(s.t("chat_failed_retry"), 11.5f, FontWeight.Bold, Heart) }
@@ -125,23 +109,23 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
 }
 
-@Composable private fun Text1(mine: Boolean, t: String) = HText(t, 15.5f, color = ink(), lh = 1.3f)
+@Composable private fun Text1(mine: Boolean, t: String) = HText(t, 15.5f, color = bubbleFg(mine), lh = 1.3f)
 
 @Composable private fun Plain(mine: Boolean, t: String, italic: Boolean = false) {
-    Box(Modifier.widthIn(max = 280.dp).padding(10.dp, 6.dp, 10.dp, 2.dp)) {
-        androidx.compose.material3.Text(t, color = (if (mine) ink() else sub()), fontSize = 14.sp, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal, fontFamily = Outfit)
+    Box(Modifier.widthIn(max = 280.dp).clip(bubbleShape(mine)).background(if (mine) bubbleBg(true) else soft()).padding(14.dp, 9.dp)) {
+        androidx.compose.material3.Text(t, color = (if (mine) bgOf() else sub()), fontSize = 14.sp, fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal, fontFamily = Outfit)
     }
 }
 
 /** Gelembung dengan kutipan balasan (bila ada). */
 @Composable private fun Quoted(mine: Boolean, b: CBody, content: @Composable () -> Unit) {
-    Column(Modifier.widthIn(max = 290.dp).padding(10.dp, 6.dp, 10.dp, 2.dp)) {
+    Column(Modifier.widthIn(max = 290.dp).clip(bubbleShape(mine)).background(bubbleBg(mine)).padding(12.dp, 8.dp)) {
         val r = b.reply
-        if (r != null) Row(Modifier.padding(bottom = 6.dp).height(IntrinsicSize.Min).background(ink().copy(alpha = .12f), RoundedCornerShape(10.dp)).padding(8.dp, 5.dp)) {
+        if (r != null) Row(Modifier.padding(bottom = 6.dp).height(IntrinsicSize.Min).background(bubbleFg(mine).copy(alpha = .12f), RoundedCornerShape(10.dp)).padding(8.dp, 5.dp)) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(Brand, RoundedCornerShape(2.dp))); Spacer(Modifier.width(8.dp))
             Column {
                 HText(Store.t(if (r.optBoolean("mine")) "chat_you" else "chat_them"), 11.5f, FontWeight.ExtraBold, Brand)
-                HText(r.optString("text"), 13f, color = ink().copy(alpha = .8f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                HText(r.optString("text"), 13f, color = bubbleFg(mine).copy(alpha = .8f), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         content()
@@ -149,7 +133,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
 }
 
 @Composable private fun DeletedBubble(m: Msg) {
-    Row(Modifier.widthIn(max = 290.dp).padding(10.dp, 8.dp, 12.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(m.mine)).background(soft()).padding(12.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
         Column {
             androidx.compose.material3.Text(Store.t("chat_deleted"), color = sub(), fontSize = 14.sp, fontStyle = FontStyle.Italic, fontFamily = Outfit)
@@ -159,7 +143,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
 }
 
 @Composable private fun LockedBubble(m: Msg) {
-    Row(Modifier.widthIn(max = 290.dp).padding(10.dp, 8.dp, 14.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(false)).background(soft()).padding(10.dp, 9.dp, 14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).background(ink().copy(alpha = .12f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = ink()) }
         Spacer(Modifier.width(10.dp))
         HText(Store.t("chat_locked"), 14.5f, FontWeight.SemiBold)
@@ -172,12 +156,12 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     val label = if (m.mine) s.t(when (b?.t) { "image" -> "chat_once_photo"; "audio" -> "chat_once_audio"; "voice" -> "chat_once_voice"; else -> "chat_once_p" }) else s.t(if (m.opened) "chat_once_done" else "chat_once_tap")
     val on = !m.mine && !m.opened
     Tap(onTap = if (on) ({ onOnce(m) }) else null) {
-        Row(Modifier.widthIn(max = 290.dp).padding(10.dp, 8.dp, 14.dp, 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(m.mine)).background(if (m.mine) bubbleBg(true) else soft()).padding(12.dp, 10.dp, 14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(34.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Visibility else Icons.Rounded.CheckCircle, null, Modifier.size(18.dp), tint = Color.White) }
             Spacer(Modifier.width(10.dp))
             Column {
-                HText(label, 14f, FontWeight.Bold)
-                if (m.mine) HText(s.t(if (m.opened) "chat_once_opened" else "chat_once_unopened"), 12f, color = sub())
+                HText(label, 14f, FontWeight.Bold, if (m.mine) bgOf() else ink())
+                if (m.mine) HText(s.t(if (m.opened) "chat_once_opened" else "chat_once_unopened"), 12f, color = bgOf().copy(alpha = .7f))
             }
         }
     }
@@ -201,7 +185,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
 }
 
-/** Pesan suara: tombol putar, gelombang batang, durasi. */
+/** Pil hitam: tombol putar, gelombang batang, durasi. */
 @Composable fun AudioBubble(m: Msg, b: CBody) {
     val s = Store; val sc = rememberCoroutineScope()
     val pk = 1_000_000 + m.id
@@ -210,8 +194,8 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     var loading by remember { mutableStateOf(false) }
     val frac = if (on && s.dur > 0) (s.posMs.toFloat() / s.dur).coerceIn(0f, 1f) else 0f
     val bars: List<Int> = if (b.wave.size >= 8) b.wave else List(40) { i -> 6 + ((i * 7) % 13) }
-    val fg = ink(); val dim = ink().copy(alpha = .35f)
-    Row(Modifier.widthIn(max = 280.dp).padding(8.dp, 8.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
+    val fg = bgOf(); val dim = bgOf().copy(alpha = .35f)
+    Row(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(26.dp)).background(ink()).padding(8.dp, 8.dp, 16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Tap(onTap = {
             if (m.media.isEmpty() || loading) return@Tap
             sc.launch {
@@ -222,8 +206,8 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
             }
         }) {
             Box(Modifier.size(40.dp).background(fg, CircleShape), contentAlignment = Alignment.Center) {
-                if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = bgOf(), strokeWidth = 2.dp)
-                else Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(26.dp), tint = bgOf())
+                if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp)
+                else Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(26.dp), tint = ink())
             }
         }
         Spacer(Modifier.width(10.dp))

@@ -1,6 +1,5 @@
 package app.misyi.hulhup
 
-import androidx.compose.foundation.lazy.itemsIndexed
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -385,17 +384,17 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
             }
         }
         // isi
-        Box(Modifier.weight(1f).fillMaxWidth().background(chatBg())) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!loaded) {
                 if (err != null) Empty(Icons.Rounded.CloudOff, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { loadFirst() } }, modifier = Modifier.width(160.dp)) })
                 else Loader("users")
             } else if (visible.isEmpty()) Empty(null, s.t("chat_start"), custom = { HIcon(HK.chat, size = 30.dp, color = sub()) })
             else LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 8.dp)) {
-                itemsIndexed(rev, key = { _, it -> it.key }) { i, ci ->
+                items(rev, key = { it.key }) { ci ->
                     val m = ci.m
-                    if (m == null) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { HText(chatDaySep(ci.sep), 12f, FontWeight.SemiBold, sub(), modifier = Modifier.background(if (isDark()) Color(0xFF1C1C1E) else Color.White, RoundedCornerShape(10.dp)).padding(12.dp, 4.dp)) }
-                    else MsgRow(first = rev.getOrNull(i + 1)?.m.let { o -> o == null || o.mine != m.mine || m.vis - o.vis > 300000 }, m = m, reacts = (reacts[m.id]?.values?.toList() ?: emptyList()).filter { it.isNotEmpty() }.distinct(), selMode = selMode, selected = m.id in sel,
-                        tick = if (m.mine) Chat.tickOf(m.vis, peerDel, peerRead) else 1, now = now,
+                    if (m == null) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { HText(chatDaySep(ci.sep), 12f, FontWeight.SemiBold, sub()) }
+                    else MsgRow(m, (reacts[m.id]?.values?.toList() ?: emptyList()).filter { it.isNotEmpty() }.distinct(), selMode, m.id in sel,
+                        if (m.mine) Chat.tickOf(m.vis, peerDel, peerRead) else 1, now,
                         onTap = { tapMsg(m) }, onLong = { longMsg(m) }, onImage = { openImage(it) }, onOnce = { openOnce(it) })
                 }
                 if (more) item(key = "more") {

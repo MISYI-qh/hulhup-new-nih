@@ -8,9 +8,9 @@ h1,h2,h3,p{overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:12px}
 ::selection{background:color-mix(in srgb,var(--brand) 28%,transparent)}
 /* Gaya aplikasi (terjemahan ui.dart): hitam-putih dominan, aksen ungu, bentuk bulat. */
-:root{--ink:#111;--sub:rgba(17,17,17,.6);--bg:#fff;--soft:#f4f4f4;--card:#fff;--btn:#111;--acc:#2b6fde;--heart:#e0524a;--cream:#fbf6e9;--brand:#5b47f5;--deep:#4330d0;--hair:rgba(17,17,17,.07);--chat:#f1f0f6;--mine:#e4e0ff;--peer:#fff}
-:root[data-theme=dark]{--ink:#f2f2f2;--sub:rgba(242,242,242,.6);--bg:#0b0b0b;--soft:#1a1a1a;--card:#141414;--btn:#2e2e2e;--acc:#7db4ff;--hair:rgba(242,242,242,.07);--chat:#0b0b0b;--mine:#2d2766;--peer:#1c1c1e}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#f2f2f2;--sub:rgba(242,242,242,.6);--bg:#0b0b0b;--soft:#1a1a1a;--card:#141414;--btn:#2e2e2e;--acc:#7db4ff;--hair:rgba(242,242,242,.07);--chat:#0b0b0b;--mine:#2d2766;--peer:#1c1c1e}}
+:root{--ink:#111;--sub:rgba(17,17,17,.6);--bg:#fff;--soft:#f4f4f4;--card:#fff;--btn:#111;--acc:#2b6fde;--heart:#e0524a;--cream:#fbf6e9;--brand:#5b47f5;--deep:#4330d0;--hair:rgba(17,17,17,.07)}
+:root[data-theme=dark]{--ink:#f2f2f2;--sub:rgba(242,242,242,.6);--bg:#0b0b0b;--soft:#1a1a1a;--card:#141414;--btn:#2e2e2e;--acc:#7db4ff;--hair:rgba(242,242,242,.07)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--ink:#f2f2f2;--sub:rgba(242,242,242,.6);--bg:#0b0b0b;--soft:#1a1a1a;--card:#141414;--btn:#2e2e2e;--acc:#7db4ff;--hair:rgba(242,242,242,.07)}}
 body{font-family:Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 .app{max-width:520px;width:100%;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative;overflow-x:clip;animation:pgin .2s cubic-bezier(.2,.8,.2,1) both}
 .app>div{min-width:0}
@@ -373,8 +373,3 @@ button:has(.avatar),button:has(.avatar):focus,button:has(.avatar):focus-visible,
 @media(hover:none){.cb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
 .cmine .mention,.cmine .hlink{color:inherit;text-decoration:underline}
 .cmsg .cb{transition:box-shadow .25s,opacity .2s}
-.cwrap{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end;column-gap:8px}
-.cwrap>.cc{flex:0 1 auto;min-width:0;margin-right:auto}
-.cmeta{display:flex;align-items:center;gap:4px;flex:none;font-size:11px;line-height:14px;font-weight:600;color:var(--sub);margin:0 -4px -3px 0}
-.cmeta.over{position:absolute;right:8px;bottom:8px;margin:0;padding:1px 7px;border-radius:9px;background:rgba(0,0,0,.5);color:#fff}
-.cmeta.over svg{stroke:#fff}

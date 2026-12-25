@@ -369,7 +369,7 @@ function Screen2({ user }: { user: string }) {
       <input ref={fGal} type="file" accept="image/*" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = ''; }} />
       <input ref={fAud} type="file" accept="audio/*" hidden onChange={(e) => { sendAudio(e.target.files?.[0]); e.target.value = ''; }} /></div>;
 
-  const quote = (m: Msg, q: Q) => { const qm = m.mine ? q.mine : !q.mine; return <div onClick={(e) => { e.stopPropagation(); q.id && jump(q.id); }} role="button" style={{ margin: '-2px -6px 6px', padding: '6px 10px', borderRadius: 12, borderLeft: '3px solid var(--brand)', background: 'color-mix(in srgb, var(--ink) 7%, transparent)', cursor: 'pointer', fontSize: 13.5, lineHeight: 1.3 }}>
+  const quote = (m: Msg, q: Q) => { const qm = m.mine ? q.mine : !q.mine; return <div onClick={(e) => { e.stopPropagation(); q.id && jump(q.id); }} role="button" style={{ margin: '-2px -6px 6px', padding: '6px 10px', borderRadius: 12, borderLeft: '3px solid currentColor', background: m.mine ? 'color-mix(in srgb, var(--bg) 16%, transparent)' : 'color-mix(in srgb, var(--ink) 8%, transparent)', cursor: 'pointer', fontSize: 13.5, lineHeight: 1.3 }}>
     <div style={{ fontWeight: 800, opacity: .8, fontSize: 12 }}>{qm ? t('chat_you') : name}</div><div style={{ opacity: .85, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{clip(q.text, 160)}</div></div>; };
   const content = (m: Msg): { node: React.ReactNode; bare?: boolean } => {
     const b = m.body, mine = m.mine, kindLbl = t(m.kind === 'image' ? 'chat_p_photo_n' : m.kind === 'audio' ? 'chat_p_audio_n' : 'chat_p_voice_n');
@@ -393,37 +393,36 @@ function Screen2({ user }: { user: string }) {
       {sched.map((m) => <div key={m.id} className="row2" style={{ gap: 10, padding: '6px 4px' }}><Icon n="event_rounded" size={18} color="var(--sub)" /><div style={{ flex: 1, minWidth: 0 }}><div style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.body ? snippet(m.body, s) : t('chat_undecryptable')}</div><div className="hsub">{dt(m.vis)}</div></div>
         <button className="tap" onClick={() => cancelSched(m)} style={{ padding: '7px 12px', borderRadius: 16, background: 'var(--bg)', fontWeight: 700, fontSize: 12.5 }}>{t('cancel')}</button></div>)}</div> : null;
     if (!vis.length && !schedBox) return <div className="empty" style={{ minHeight: '100%', justifyContent: 'center' }}><Avatar url={peer?.avatar} name={name} size={76} /><b style={{ color: 'var(--ink)', fontSize: 18 }}>{name}</b><div>{t('chat_start_with').replace('{n}', name)}<br />{t('chat_start_hint')}</div></div>;
-    return <div style={{ padding: '8px 10px 12px' }}>{schedBox}
+    return <div style={{ padding: '8px 14px 12px' }}>{schedBox}
       {more ? <div style={{ textAlign: 'center', padding: '6px 0 10px' }}><button className="tap" disabled={older} onClick={loadOlder} style={{ padding: '8px 16px', borderRadius: 18, background: 'var(--soft)', color: 'var(--sub)', fontWeight: 700, fontSize: 13 }}>{older ? <span className="spin" style={{ width: 14, height: 14, display: 'inline-block' }} /> : t('chat_older')}</button></div> : null}
       {vis.map((m, i) => {
-        const pv = vis[i - 1], newDay = !pv || dayKey(pv.vis) !== dayKey(m.vis);
-        const head1 = newDay || pv.mine !== m.mine || m.vis - pv.vis > 300000;
+        const pv = vis[i - 1], nx = vis[i + 1], newDay = !pv || dayKey(pv.vis) !== dayKey(m.vis), nxDay = !nx || dayKey(nx.vis) !== dayKey(m.vis);
+        const head1 = newDay || pv.mine !== m.mine || m.vis - pv.vis > 300000, tail = nxDay || nx.mine !== m.mine || nx.vis - m.vis > 300000;
         const today = dayKey(Date.now()), dl = dayKey(m.vis) === today ? t('chat_today') : dayKey(m.vis) === dayKey(Date.now() - 864e5) ? t('chat_yesterday') : new Date(m.vis).toLocaleDateString(loc(s.lang), { weekday: 'long', day: 'numeric', month: 'long', year: new Date(m.vis).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-        const R = 16, T = 4, mine = m.mine, badm = m.st === 'failed', c = content(m), plain = m.gone || (!!m.once && !mine) || !m.body || (m.lockUntil > now && !m.body);
-        const bubble: React.CSSProperties = c.bare ? { padding: 0, background: 'none', color: 'inherit' } : { minWidth: 0, maxWidth: '100%', padding: '6px 10px 7px', fontSize: 15.5, lineHeight: 1.38, borderRadius: mine ? `${R}px ${head1 ? T : R}px ${R}px ${R}px` : `${head1 ? T : R}px ${R}px ${R}px ${R}px`, background: mine ? 'var(--mine)' : 'var(--peer)', color: 'var(--ink)', boxShadow: '0 1px 1px rgba(0,0,0,.1)', overflowWrap: 'anywhere' };
+        const R = 20, T = 6, mine = m.mine, badm = m.st === 'failed', c = content(m), plain = m.gone || (!!m.once && !mine) || !m.body || (m.lockUntil > now && !m.body);
+        const bubble: React.CSSProperties = c.bare ? { padding: 0, background: 'none', color: 'inherit' } : { maxWidth: '78%', minWidth: 0, padding: '9px 14px', fontSize: 15.5, lineHeight: 1.4, borderRadius: mine ? `${R}px ${R}px ${tail ? T : R}px ${R}px` : `${R}px ${R}px ${R}px ${tail ? T : R}px`, background: plain ? 'var(--soft)' : mine ? 'var(--ink)' : 'var(--soft)', color: plain ? 'var(--ink)' : mine ? 'var(--bg)' : 'var(--ink)', overflowWrap: 'anywhere' };
         const rx = m.id ? react.get(m.id) : undefined, emo = [rx?.peer, rx?.me].filter(Boolean) as string[], chosen = !!sel?.has(m.id), tk = mine && !m.st ? tickOf(m, rd.delivered, rd.read) : 0;
         return <div key={m.k ? `p${m.k}` : m.id}>
-          {newDay ? <div style={{ textAlign: 'center', margin: i ? '16px 0 8px' : '4px 0 8px' }}><span style={{ background: 'var(--peer)', color: 'var(--sub)', fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 10, boxShadow: '0 1px 1px rgba(0,0,0,.1)' }}>{dl}</span></div> : null}
+          {newDay ? <div style={{ textAlign: 'center', margin: i ? '16px 0 8px' : '4px 0 8px' }}><span style={{ background: 'var(--soft)', color: 'var(--sub)', fontSize: 12, fontWeight: 700, padding: '4px 12px', borderRadius: 12 }}>{dl} {hm(m.vis, s.lang)}</span></div> : null}
           <div className="cmsg row2" data-mid={m.id || undefined} onClick={sel ? () => tap(m) : undefined} style={{ gap: 10, marginTop: head1 && !newDay && i ? 10 : 2, justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-start' }}>
             {sel ? <span role="checkbox" aria-checked={chosen} style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', alignSelf: 'center', border: `2px solid ${chosen ? 'var(--brand)' : 'var(--sub)'}`, background: chosen ? 'var(--brand)' : 'transparent', display: 'grid', placeItems: 'center', color: '#fff', order: -1 }}>{chosen ? <Icon n="check_rounded" size={16} /> : null}</span> : null}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', minWidth: 0, maxWidth: '82%', marginLeft: mine && sel ? 'auto' : undefined, marginRight: !mine && sel ? 'auto' : undefined }}>
-              <div className={`cb${mine && !plain ? ' cmine' : ''}`} style={{ ...bubble, position: 'relative', opacity: m.st === 'sending' ? .65 : 1, boxShadow: flash === m.id && m.id ? '0 0 0 3px color-mix(in srgb, var(--brand) 45%, transparent)' : badm ? 'inset 0 0 0 1.5px var(--heart)' : c.bare ? 'none' : bubble.boxShadow, marginBottom: emo.length ? 10 : 0, cursor: 'pointer' }}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', minWidth: 0, maxWidth: '100%', flex: sel ? 1 : undefined }}>
+              <div className={`cb${mine && !plain ? ' cmine' : ''}`} style={{ ...bubble, position: 'relative', opacity: m.st === 'sending' ? .65 : 1, boxShadow: flash === m.id && m.id ? '0 0 0 3px color-mix(in srgb, var(--brand) 45%, transparent)' : badm ? 'inset 0 0 0 1.5px var(--heart)' : 'none', marginBottom: emo.length ? 10 : 0, cursor: 'pointer' }}
                 {...(sel ? {} : hold(m))} onClick={sel ? undefined : () => tap(m)}>
-                {(() => {
-                  const meta = <span className={`cmeta${c.bare && m.body?.t === 'image' ? ' over' : ''}`}>{m.st === 'sending' ? <Icon n="schedule_rounded" size={12} /> : null}{hm(m.vis, s.lang)}{tk ? <Ticks n={tk as 1 | 2 | 3} /> : null}</span>;
-                  return c.bare ? <>{c.node}{m.body?.t === 'image' ? meta : <div style={{ display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start' }}>{meta}</div>}</> : <div className="cwrap"><div className="cc">{c.node}</div>{meta}</div>;
-                })()}
+                {c.node}
                 {emo.length ? <span aria-label={emo.join(' ')} style={{ position: 'absolute', bottom: -12, [mine ? 'left' : 'right']: 8, display: 'flex', gap: 2, padding: '1px 5px', borderRadius: 11, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.28)', fontSize: 14, lineHeight: '20px' }}>{emo.map((e, k) => <span key={k}>{e}</span>)}</span> : null}</div>
               {m.expires > now && !m.gone ? <div className="row2" style={{ gap: 4, margin: '4px 6px 0', fontSize: 11.5, color: 'var(--sub)', fontWeight: 600 }}><TtlIc size={13} />{t('chat_expires').replace('{d}', dur(m.expires - now, t))}</div> : null}
               {m.lockUntil > now && m.body && mine ? <div className="row2" style={{ gap: 4, margin: '4px 6px 0', fontSize: 11.5, color: 'var(--sub)', fontWeight: 600 }}><LockIc size={13} />{t('chat_locked_until').replace('{t}', dt(m.lockUntil))}</div> : null}
-              {badm ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 4px 0', fontSize: 11.5, color: 'var(--heart)', fontWeight: 600 }}><span>{t('chat_failed')}</span><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => retry(m)}>{t('chat_retry')}</button><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => discard(m)}>{t('chat_discard')}</button></div> : null}</div></div></div>;
+              {tail ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 4px 0', fontSize: 11.5, color: badm ? 'var(--heart)' : 'var(--sub)', fontWeight: 600 }}>
+                {m.st === 'sending' ? t('chat_sending') : badm ? <><span>{t('chat_failed')}</span><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => retry(m)}>{t('chat_retry')}</button><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => discard(m)}>{t('chat_discard')}</button></>
+                  : <><span>{hm(m.vis, s.lang)}</span>{tk ? <Ticks n={tk as 1 | 2 | 3} /> : null}</>}</div> : null}</div></div></div>;
       })}</div>;
   };
 
   return <div className="app" style={{ position: 'fixed', left: 0, right: 0, top: vv.h ? vv.top : 0, ...(vv.h ? { height: vv.h } : { bottom: 0 }), minHeight: 0 }}>
     {head}
     <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
-      <div ref={box} onScroll={onScroll} style={{ position: 'absolute', inset: 0, background: 'var(--chat)', overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>{body()}</div>
+      <div ref={box} onScroll={onScroll} style={{ position: 'absolute', inset: 0, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain' }}>{body()}</div>
       {below ? <button className="tap" onClick={() => { const el = box.current; if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); setBelow(false); }} style={{ position: 'absolute', bottom: 12, left: '50%', transform: 'translateX(-50%)', padding: '9px 16px', borderRadius: 20, background: 'var(--brand)', color: '#fff', fontWeight: 800, fontSize: 13.5, boxShadow: '0 6px 18px rgba(0,0,0,.28)', whiteSpace: 'nowrap' }}>{t('chat_new_below')} ↓</button> : null}</div>
     {loaded && !err && !sel ? composer : null}
     {lb ? <Lightbox url={lb} close={() => setLb('')} /> : null}

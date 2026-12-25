@@ -66,7 +66,7 @@ object Strings {
         "chat_call" to listOf("Telepon", "Call"),
         "chat_vc" to listOf("VC", "Video"),
         "chat_m_settings" to listOf("Pengaturan", "Settings"),
-        "chat_hint" to listOf("Ketik pesan", "Message"),
+        "chat_hint" to listOf("Apa yang mau kamu bagikan", "What do you want to share"),
         "chat_start" to listOf("Mulai percakapan", "Start the conversation"),
         "chat_today" to listOf("Hari ini", "Today"),
         "chat_yesterday" to listOf("Kemarin", "Yesterday"),
