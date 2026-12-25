@@ -6,6 +6,7 @@ import dns from 'node:dns';
 import net from 'node:net';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { q, one } from './db.js';
+import { xRef, xApi, xData, threadsQuote } from './xsource.js';
 
 const MAX_BYTES = 700 * 1024, TIMEOUT = 6000, MAX_HOPS = 4;
 let ready = null;
@@ -39,7 +40,7 @@ export const safeLookup = (host, opts, cb) => dns.lookup(host, { all: true }, (e
   cb(null, ok[0].address, ok[0].family);
 });
 
-export function get(url, ua) {
+export function get(url, ua, json) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     if (!/^https?:$/.test(u.protocol) || u.username || u.password) return reject(new Error('bad_url'));
@@ -51,7 +52,7 @@ export function get(url, ua) {
       const type = String(res.headers['content-type'] || '');
       const mk = (type.match(/^(image|video|audio)\//i) || [])[1];
       if (res.statusCode === 200 && mk) { res.destroy(); return resolve({ media: mk.toLowerCase(), url: u.toString() }); }
-      if (res.statusCode !== 200 || !/text\/html|application\/xhtml/i.test(type)) { res.resume(); return reject(new Error('not_html ' + res.statusCode + ' ' + type.slice(0, 40))); }
+      if (res.statusCode !== 200 || !(json ? /application\/json/i : /text\/html|application\/xhtml/i).test(type)) { res.resume(); return reject(new Error('not_html ' + res.statusCode + ' ' + type.slice(0, 40))); }
       const parts = []; let n = 0;
       res.on('data', (d) => { n += d.length; parts.push(d); if (n > MAX_BYTES) { res.destroy(); resolve({ body: Buffer.concat(parts).toString('utf8'), url: u.toString() }); } });
       res.on('end', () => resolve({ body: Buffer.concat(parts).toString('utf8'), url: u.toString() }));
@@ -103,6 +104,7 @@ function signed(d) {
   if (o.kind === 'image') { o.src = imgSrc(o.url); }
   if (o.image) o.image = imgSrc(o.image);
   if (o.icon) o.icon = imgSrc(o.icon);
+  if (o.quote) o.quote = { ...o.quote, avatar: imgSrc(o.quote.avatar), photos: (o.quote.photos || []).map(imgSrc) };
   return o;
 }
 
@@ -129,7 +131,7 @@ export async function preview(raw) {
   try { u = new URL(raw); } catch { return null; }
   if (!/^https?:$/.test(u.protocol)) return null;
   u.hash = '';
-  const key = u.toString(), h = createHash('sha256').update('v2:' + key).digest('hex');
+  const key = u.toString(), h = createHash('sha256').update('v3:' + key).digest('hex');
   await ensure();
   const c = await one('select data, at from link_previews where h=$1', [h]);
   if (c && Date.now() - Number(c.at) < (c.data ? 86400e3 : 120e3)) return signed(c.data);
@@ -138,11 +140,15 @@ export async function preview(raw) {
     let cur = key;
     for (let i = 0; i <= MAX_HOPS; i++) {
       if (/^\/accounts\/login/.test(new URL(cur).pathname)) { data = null; break; }
+      const x = xRef(cur);
+      if (x) { // X tidak memberi meta OG: pakai layanan sematannya; bila gagal, lanjut seperti halaman biasa
+        try { data = xData(JSON.parse((await get(xApi(x.id), undefined, true)).body), x, cur); if (data) break; } catch (er) { console.error('preview_x', String(er?.message || er).slice(0, 100)); }
+      }
       const r = await get(cur, uaFor(cur)).catch((er) => get(cur, BROWSER_UA)); // bila ditolak situs karena UA bot, coba sekali lagi seperti peramban
       if (r.redirect) { cur = r.redirect; continue; }
       if (r.media) { data = { kind: r.media, url: r.url, host: new URL(r.url).hostname.replace(/^www\./, '') }; break; }
       const m = parseMeta(r.body, r.url);
-      data = m.title || m.image || m.video ? m : null;
+      data = m.title || m.image || m.video ? threadsQuote(m, cur) : null;
       break;
     }
   } catch (er) { data = null; console.error('preview_fail', new URL(key).hostname, String(er?.message || er).slice(0, 100)); }
