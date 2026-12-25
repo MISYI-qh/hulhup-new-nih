@@ -52,6 +52,11 @@ Model: SATU kunci identitas per AKUN (bukan per perangkat), supaya login di HP/w
 - `POST /chats/:user/clear` salinanku semua pesan dihapus permanen (orangnya tetap di daftar). `POST /chats/:user/hide` sama + hilang dari daftar sampai ada pesan baru.
 - Pesan yang kedaluwarsa (ttl) dihapus total dari server (baris + media), juga oleh cron.
 
+### Cadangan 5 pesan terakhir
+- Riwayat lengkap disimpan di perangkat (ciphertext: web IndexedDB, Android berkas aplikasi). Server hanya cadangan.
+- `POST /chats/:user/saved` `{ids}` (≤200) → `{ok}`: perangkat melapor pesan yang sudah tersimpan beserta medianya.
+- Pesan yang lebih lama dari 5 terakhir DAN sudah dilaporkan kedua sisi dibuang envelope + medianya. Yang masih tergembok / sekali liat belum dibuka tidak dibuang. Baris kosongnya tetap, agar "hapus untuk semua" sampai.
+
 ### Daftar & status
 - `GET /chats` → `{items:[{username,name,avatar,verified,online,unread,blocked,ttl,peer_read,peer_delivered,last:{id,kind,mine,created,vis,gone,once,lock_until?,env?}|null}]}`; `last=null` bila baru dibersihkan; chat yang di-hide tidak ada.
 - `POST /chats/ping` `{}` tiap 30 dtk saat layar Pesan terlihat; `online` = terlihat ≤75 dtk lalu.

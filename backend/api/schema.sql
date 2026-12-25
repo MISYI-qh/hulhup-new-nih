@@ -633,3 +633,7 @@ CREATE INDEX IF NOT EXISTS call_sig_to ON call_sig(call, to_user, id);
 
 -- ddouq: susulan catatan mata/telinga untuk post lama (hitungan percobaan)
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS ph_tries INT NOT NULL DEFAULT 0;
+-- Cadangan chat di server hanya 5 pesan terakhir; lihat dmPrune di lib/app.js
+ALTER TABLE dm_msgs ADD COLUMN IF NOT EXISTS saved_s BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE dm_msgs ADD COLUMN IF NOT EXISTS saved_r BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE dm_msgs ADD COLUMN IF NOT EXISTS pruned  BOOLEAN NOT NULL DEFAULT FALSE;

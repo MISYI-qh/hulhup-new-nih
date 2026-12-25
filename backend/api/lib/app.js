@@ -2091,6 +2091,20 @@ async function chatPurge(force) {
   await q('delete from dm_media where exp is not null and exp <= $1', [t]);
   await q(`delete from dm_media where created < $1 and id not in (select media from dm_msgs where media is not null)`, [t - 3600000]);
 }
+// Server hanya cadangan: isi (envelope + media) pesan yang lebih lama dari 5 terakhir dibuang, TAPI hanya
+// setelah kedua sisi melapor sudah menyimpannya di perangkat (POST /chats/:user/saved). Baris kosongnya
+// tetap ada supaya "hapus untuk semua" masih sampai. Klien lama tidak pernah melapor, jadi tidak ada yang hilang.
+export const DM_KEEP = 5;
+async function dmPrune(th) {
+  const t = now();
+  const edge = await one(`select vis, id from dm_msgs where thread=$1 and kind<>'react' and not gone and vis<=$2 and (vis_s or vis_r)
+    and (expires is null or expires>$2) order by vis desc, id desc offset ${DM_KEEP - 1} limit 1`, [th, t]);
+  if (!edge) return;
+  await q(`with old as (select id, media from dm_msgs where thread=$1 and (vis, id) < ($2, $3) and not pruned and not gone
+      and (saved_s or not vis_s) and (saved_r or not vis_r) and (lock_until is null or lock_until<=$4) and (not once or opened_at is not null)),
+    upd as (update dm_msgs m set env_s=null, env_r=null, media=null, pruned=true from old where m.id=old.id)
+    delete from dm_media where id in (select media from old where media is not null)`, [th, edge.vis, edge.id, t]);
+}
 // Buang salinan milik `me` pada semua (atau sebagian) pesan satu percakapan.
 const dropCopies = (tq, me, where, params) => tq(`update dm_msgs set
     vis_s = case when sender=$1 then false else vis_s end, env_s = case when sender=$1 then null else env_s end,
@@ -2167,7 +2181,7 @@ route('GET', /^\/chats$/, async (c) => {
       l.id l_id, l.kind l_kind, l.sender l_sender, l.created l_created, l.vis l_vis, l.gone l_gone, l.once l_once, l.lock_until l_lock, l.opened_at l_opened,
       case when l.sender=$1 then l.env_s else l.env_r end l_env
     from dm_threads h join users x on x.id = case when h.a=$1 then h.b else h.a end and x.status='active'
-    left join lateral (select * from dm_msgs k where k.thread=h.id and k.kind<>'react' and k.vis<=$2 and (k.expires is null or k.expires>$2)
+    left join lateral (select * from dm_msgs k where k.thread=h.id and k.kind<>'react' and (not k.pruned or k.gone) and k.vis<=$2 and (k.expires is null or k.expires>$2)
         and (case when k.sender=$1 then k.vis_s else k.vis_r end) order by k.vis desc, k.id desc limit 1) l on true
     where (h.a=$1 and not h.hid_a) or (h.b=$1 and not h.hid_b)
     order by greatest(h.last_at, coalesce(l.vis,0)) desc limit 100`, [u.id, t]);
@@ -2198,7 +2212,7 @@ route('GET', /^\/chats\/([a-z0-9_]+)\/messages$/, async (c, m) => {
   const th = await dmThread(u.id, p.id);
   if (!th) return { ...head, settings: { ttl: 0, receipts: true, peer_receipts: true }, items: [], pending: [], peer_read: 0, peer_delivered: 0, more: false };
   const me = sideOf(th, u.id), pe = me === 'a' ? 'b' : 'a';
-  const vis = `(case when m.sender=$2 then m.vis_s else m.vis_r end) and (m.expires is null or m.expires>$3)`;
+  const vis = `(case when m.sender=$2 then m.vis_s else m.vis_r end) and (m.expires is null or m.expires>$3) and (not m.pruned or m.gone)`;
   const sel = `select m.* from dm_msgs m where m.thread=$1 and ${vis}`;
   const since = Math.max(0, Number(c.query.since) || 0), before = Math.max(0, Number(c.query.before) || 0);
   let rows, more = false;
@@ -2265,6 +2279,16 @@ route('POST', /^\/chats\/([a-z0-9_]+)\/read$/, async (c, m) => {
   const th = await dmThread(u.id, p.id); if (!th) return { ok: true };
   const me = sideOf(th, u.id), t = now();
   await q(`update dm_threads set read_${me}=greatest(read_${me}, coalesce((select max(vis) from dm_msgs where thread=$1 and sender<>$2 and vis<=$3 and not gone), 0)), deliv_${me}=greatest(deliv_${me}, $3) where id=$1`, [th.id, u.id, t]);
+  return { ok: true };
+});
+
+// Perangkat melapor pesan mana yang sudah tersimpan lengkap (termasuk media) di perangkatnya.
+route('POST', /^\/chats\/([a-z0-9_]+)\/saved$/, async (c, m) => {
+  const u = c.need(); await hit(`dsv:${u.id}`, 120, 60); const p = await dmPeer(m[1]);
+  const ids = (Array.isArray(c.body.ids) ? c.body.ids : []).map(Number).filter((x) => Number.isInteger(x) && x > 0).slice(0, 200);
+  const th = await dmThread(u.id, p.id); if (!th || !ids.length) return { ok: true };
+  await q(`update dm_msgs set saved_s = saved_s or sender=$3, saved_r = saved_r or sender<>$3 where id = any($1::bigint[]) and thread=$2 and vis<=$4`, [ids, th.id, u.id, now()]);
+  await dmPrune(th.id);
   return { ok: true };
 });
 

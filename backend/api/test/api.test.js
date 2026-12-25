@@ -1121,3 +1121,36 @@ test('audio: durasi bebas dan ukuran sampai 4 MB; di atas itu ditolak', async ()
   assert.equal((await call('POST', '/jeyp?secs=75&title=panjang', { token: a, raw: mp3() })).ok, true);
   assert.ok(r.id);
 });
+
+test('chat: server hanya menyimpan 5 pesan terakhir setelah kedua sisi menyimpannya', async () => {
+  const pub = () => Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64');
+  const wrapped = JSON.stringify({ v: 1, salt: 'AAAAAAAAAAAAAAAAAAAAAA==', iter: 310000, iv: 'AAAAAAAAAAAAAAAA', ct: 'x'.repeat(60) });
+  const env = () => Buffer.from('env-' + Math.random()).toString('base64');
+  const a = await reg('bka'), b = await reg('bkb');
+  for (const t of [a, b]) assert.ok((await call('PUT', '/chat/key', { token: t, body: { pub: pub(), wrapped } })).ok);
+  const send = (extra = {}) => call('POST', '/chats/bkb/messages', { token: a, body: { cid: 'cid-' + Math.random().toString(36).slice(2, 12), kind: 'text', envs: { me: env(), peer: env() }, kv: { me: 1, peer: 1 }, ...extra } });
+  const up = await call('POST', '/chats/media?to=bkb', { token: a, raw: Buffer.alloc(100, 3) });
+  const ids = [(await send({ kind: 'image', media: up.id })).id];
+  for (let i = 0; i < 7; i++) ids.push((await send()).id);
+  const list = async (t, peer, qs = '') => (await call('GET', `/chats/${peer}/messages${qs}`, { token: t })).items;
+  const saved = (t, peer, x) => call('POST', `/chats/${peer}/saved`, { token: t, body: { ids: x } });
+  assert.equal((await list(b, 'bka')).length, 8);
+  await saved(a, 'bkb', ids);
+  assert.equal((await list(a, 'bkb')).length, 8); // lawan belum menyimpan: tidak ada yang dibuang
+  assert.ok((await call('GET', `/chats/media/${up.id}`, { token: b })).binary);
+  await saved(b, 'bka', ids);
+  assert.deepEqual((await list(b, 'bka')).map((x) => x.id), ids.slice(3));
+  assert.deepEqual((await list(a, 'bkb')).map((x) => x.id), ids.slice(3));
+  assert.equal((await call('GET', `/chats/media/${up.id}`, { token: b })).ok, false); // media lama ikut dibuang
+  assert.ok((await call('GET', '/chats', { token: b })).items[0].last.env);
+  // hapus untuk semua pada pesan yang sudah dipangkas tetap sampai ke lawan
+  const since = Date.now();
+  assert.equal((await call('POST', '/chats/messages/delete', { token: a, body: { ids: [ids[0]], scope: 'all' } })).n, 1);
+  const d = (await list(b, 'bka', `?since=${since - 1}`)).find((x) => x.id === ids[0]);
+  assert.ok(d && d.gone && !d.env);
+  // pesan tergembok tidak dipangkas sebelum penerima bisa menyimpannya
+  const lk = (await send({ lock_until: Date.now() + 3600000 })).id;
+  const more = []; for (let i = 0; i < 5; i++) more.push((await send()).id);
+  await saved(a, 'bkb', [lk, ...more]); await saved(b, 'bka', [lk, ...more]);
+  assert.ok((await list(a, 'bkb')).some((x) => x.id === lk && x.env));
+});
