@@ -2452,6 +2452,10 @@
 "Apa yang mau kamu bagikan",
 "What do you want to share"
 ],
+"from_site": [
+"Dari {s}",
+"From {s}"
+],
 "chat_send": [
 "Kirim",
 "Send"

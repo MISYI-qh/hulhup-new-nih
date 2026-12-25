@@ -141,6 +141,7 @@ export function LinkEmbed({ url }: { url: string }) {
   if (k === 'video') return <VideoEmbed url={url} />;
   if (k === 'audio') return <AudioEmbed url={url} host={host(url)} />;
   if (!p) return done && socialHost(url) ? <OpenCard url={url} /> : done ? <ImageEmbed src={url} orig={url} quiet={k !== 'image'} /> : null; // pratinjau gagal: gambar langsung dimuat dari alamat aslinya
+  if (p.quote) return <SiteQuote url={url} p={p} />;
   if (p.video) return <VideoEmbed url={`${p.video}`} poster={p.image ? proxied(`${p.image}`) : undefined} tall={socialHost(url)} orig={url} />;
   switch (`${p.kind}`) {
     case 'image': return <ImageEmbed src={proxied(`${p.src}`)} orig={`${p.url}`} />;
@@ -148,6 +149,26 @@ export function LinkEmbed({ url }: { url: string }) {
     case 'audio': return <AudioEmbed url={`${p.url}`} host={host(url)} />;
   }
   return <PageCard url={url} p={p} />;
+}
+
+/** Post X / Threads: tampil seperti kutipan, dengan tulisan asal situsnya. */
+function SiteQuote({ url, p }: { url: string; p: any }) {
+  const q = p.quote, from = q.source === 'x' ? 'X' : 'Threads', photos: string[] = (q.photos ?? []).filter(Boolean);
+  const [full, setFull] = useState('');
+  const hide = (e: React.SyntheticEvent) => ((e.target as HTMLElement).style.visibility = 'hidden');
+  return <div className="embed" style={{ marginRight: 8, padding: 12, cursor: 'default' }} onClick={(e) => e.stopPropagation()}>
+    <a className="tap" href={linkUri(url)?.toString()} target="_blank" rel="noopener noreferrer nofollow ugc" style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        {q.avatar ? <img src={proxied(q.avatar)} alt="" width={24} height={24} onError={hide} style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none' }} /> : null}
+        <b style={{ fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{q.name}</b>
+        <span style={{ fontSize: 13, color: 'var(--sub)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0, flex: 1 }}>@{q.user}</span>
+        <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--sub)', flex: 'none' }}>{store.t('from_site').replace('{s}', from)}</span></div>
+      {q.text ? <div style={{ marginTop: 6, fontSize: 14.5, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 8, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{q.text}</div> : null}
+    </a>
+    {p.video ? <div style={{ marginTop: 8, marginRight: -8 }}><VideoEmbed url={`${p.video}`} poster={p.image ? proxied(`${p.image}`) : undefined} orig={url} /></div>
+      : photos.length ? <div style={{ display: 'grid', gridTemplateColumns: photos.length > 1 ? '1fr 1fr' : '1fr', gap: 4, marginTop: 8 }}>{photos.slice(0, 4).map((f) => <img key={f} src={proxied(f)} alt="" loading="lazy" decoding="async" onClick={() => setFull(proxied(f))} style={{ width: '100%', maxHeight: 420, aspectRatio: photos.length > 1 ? '1' : undefined, objectFit: 'cover', borderRadius: 14, cursor: 'zoom-in' }} />)}</div> : null}
+    {full ? <Lightbox src={full} onClose={() => setFull('')} /> : null}
+  </div>;
 }
 
 /** Pemutar sematan situs lain langsung tampil di dalam post (iframe resmi, dimuat malas saat mendekati layar). */
@@ -216,6 +237,9 @@ export function Lightbox({ src, onClose }: { src: string; onClose: () => void })
 /** Video dari URL: tidak diunduh sampai diketuk (hemat kuota), lalu langsung diputar di tempat. */
 export function VideoEmbed({ url, poster, orig }: { url: string; poster?: string; tall?: boolean; orig?: string }) {
   const [on, setOn] = useState(false), [bad, setBad] = useState(false), [ratio, setRatio] = useState(0);
+  // video.twimg.com menolak permintaan yang membawa alamat situs lain, jadi diputar dalam bingkai tanpa referrer
+  if (/^https:\/\/video\.twimg\.com\//i.test(url)) return <div className="embed" style={{ marginRight: 8, background: '#000' }} onClick={(e) => e.stopPropagation()}>
+    <iframe title="video" sandbox="allow-same-origin" allow="fullscreen" allowFullScreen srcDoc={`<meta name="referrer" content="no-referrer"><body style="margin:0;background:#000"><video controls playsinline preload="metadata" style="width:100%;height:100vh" src="${url.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}#t=0.4"${poster ? ` poster="${poster.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"` : ''}></video>`} style={{ display: 'block', width: '100%', aspectRatio: '16/9', border: 0 }} /></div>;
   if (bad) return <a className="embed" style={{ display: 'grid', placeItems: 'center', height: 120, marginRight: 8, background: 'var(--soft)', color: 'var(--ink)' }} href={orig ?? url} target="_blank" rel="noopener noreferrer"><Icon n="open_in_new_rounded" size={34} /></a>;
   return <div className="embed vemb" style={{ marginRight: 8 }} onClick={(e) => e.stopPropagation()}>
     {on ? <VPlayer url={url} poster={poster} maxH={440} onBad={() => setBad(true)} /> : <div className={'vpre' + (poster ? '' : ' np')} style={poster ? undefined : ratio ? { width: `min(100%, calc(min(70vh,560px) * ${ratio}))`, aspectRatio: String(ratio) } : { width: '100%' }}>

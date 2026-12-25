@@ -13,7 +13,7 @@ export function firstUrl(text: string): string | null {
 }
 export type UrlKind = 'image' | 'video' | 'audio' | 'page';
 export function kindOfUrl(url: string): UrlKind {
-  let p = ''; try { p = new URL(url).pathname; } catch {}
+  let p = ''; try { const u = new URL(url); p = u.pathname; if (u.hostname === 'pbs.twimg.com' && u.searchParams.has('format')) return 'image'; } catch {}
   if (/\.(jpe?g|png|gif|webp|avif|bmp|svg)$/i.test(p)) return 'image';
   if (/\.(mp4|webm|mov|m4v|ogv)$/i.test(p)) return 'video';
   if (/\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i.test(p)) return 'audio';
@@ -58,7 +58,7 @@ export function embedOf(url: string): FrameEmbed | null {
 /** Situs sosial yang medianya diambil server (og:video / sematan resmi) dan tampil sebagai pemutar atau kartu. */
 export function socialHost(url: string): boolean {
   const u = linkUri(url); if (!u) return false;
-  return /^(?:[\w-]+\.)*(instagram\.com|tiktok\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|x\.com|twitter\.com)$/i.test(u.hostname);
+  return /^(?:[\w-]+\.)*(instagram\.com|tiktok\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|x\.com|twitter\.com|t\.co)$/i.test(u.hostname);
 }
 /** Tautan pertama di teks yang berupa media (foto/video/audio langsung atau sematan situs): posisinya disembunyikan karena medianya tampil langsung. */
 /** Semua tautan media/sosial di teks (urutan muncul): dipakai untuk deretan media dan untuk menyembunyikan URL-nya. */

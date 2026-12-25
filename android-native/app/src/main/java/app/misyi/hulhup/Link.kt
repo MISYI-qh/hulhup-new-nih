@@ -108,7 +108,9 @@ private val vidRe = Regex("\\.(mp4|webm|mov|m4v|ogv)$", RegexOption.IGNORE_CASE)
 private val audRe = Regex("\\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$", RegexOption.IGNORE_CASE)
 
 fun kindOfUrl(url: String): UrlKind {
-    val p = try { Uri.parse(url).path ?: "" } catch (_: Exception) { "" }
+    val u = try { Uri.parse(url) } catch (_: Exception) { null }
+    if (u?.host == "pbs.twimg.com" && u.getQueryParameter("format") != null) return UrlKind.Image
+    val p = u?.path ?: ""
     return when { imgRe.containsMatchIn(p) -> UrlKind.Image; vidRe.containsMatchIn(p) -> UrlKind.Video; audRe.containsMatchIn(p) -> UrlKind.Audio; else -> UrlKind.Page }
 }
 
@@ -132,12 +134,37 @@ private suspend fun fetchPreview(url: String): JSONObject? {
     LaunchedEffect(url) { p = fetchPreview(url); done = true }
     val pv = p
     if (pv == null) { if (done && socialHost(url)) OpenCard(url, host) else if (done) ImageEmbed(url, url, quiet = k != UrlKind.Image); return } // pratinjau gagal: gambar dimuat langsung
+    pv.optJSONObject("quote")?.let { SiteQuote(url, pv, it); return }
     if (pv.optString("video").isNotEmpty()) { VideoEmbed(pv.optString("video"), pv.optString("image").ifEmpty { null }, socialHost(url), url); return }
     when (pv.optString("kind")) {
         "image" -> ImageEmbed(proxied(pv.optString("src")), pv.optString("url"))
         "video" -> VideoEmbed(pv.optString("url"))
         "audio" -> AudioEmbed(pv.optString("url"), host)
         else -> PageCard(url, pv)
+    }
+}
+
+/** Post X / Threads: tampil seperti kutipan, dengan tulisan asal situsnya. */
+@Composable private fun SiteQuote(url: String, p: JSONObject, q: JSONObject) {
+    val from = if (q.optString("source") == "x") "X" else "Threads"
+    val avatar = proxied(q.optString("avatar")); val text = q.optString("text"); val video = p.optString("video")
+    val photos = q.optJSONArray("photos")?.let { a -> (0 until a.length()).map { proxied(a.optString(it)) }.filter { it.isNotEmpty() && it != Api.base } } ?: emptyList()
+    Column(Modifier.embedPad().fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp)).padding(12.dp)) {
+        Tap(scale = .99f, onTap = { openLink(url) }) {
+            Column(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (avatar.isNotEmpty() && avatar != Api.base) Img(avatar, Modifier.padding(end = 8.dp).size(24.dp).clip(CircleShape))
+                    HText(q.optString("name"), 14f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+                    HText("@" + q.optString("user"), 13f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp).weight(1f))
+                    HText(Store.t("from_site").replace("{s}", from), 11.5f, FontWeight.ExtraBold, sub(), Modifier.padding(start = 8.dp))
+                }
+                if (text.isNotEmpty()) HText(text, 14.5f, modifier = Modifier.padding(top = 6.dp), maxLines = 8, overflow = TextOverflow.Ellipsis, lh = 20f)
+            }
+        }
+        if (video.isNotEmpty()) Box(Modifier.padding(top = 8.dp)) { VideoEmbed(video, p.optString("image").ifEmpty { null }, orig = url) }
+        else for (row in photos.take(4).chunked(2)) Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (f in row) Box(Modifier.weight(1f)) { PhotoTile(f, "", Modifier.fillMaxWidth().aspectRatio(if (photos.size > 1) 1f else 1.4f)) }
+        }
     }
 }
 
@@ -508,7 +535,7 @@ fun embedOf(url: String): FrameSpec? {
 /** Situs sosial yang medianya diambil server (og:video / sematan resmi) dan tampil sebagai pemutar atau kartu. */
 fun socialHost(url: String): Boolean {
     val h = (linkUri(url)?.host ?: "").lowercase()
-    return listOf("instagram.com", "tiktok.com", "facebook.com", "fb.watch", "threads.net", "threads.com", "x.com", "twitter.com").any { h == it || h.endsWith(".$it") }
+    return listOf("instagram.com", "tiktok.com", "facebook.com", "fb.watch", "threads.net", "threads.com", "x.com", "twitter.com", "t.co").any { h == it || h.endsWith(".$it") }
 }
 /** Tautan media pertama di teks (foto/video/audio langsung atau sematan situs): disembunyikan karena medianya tampil langsung. */
 fun mediaRef(text: String, images: Boolean = true): QuoteRef? {

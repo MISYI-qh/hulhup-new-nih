@@ -29,6 +29,7 @@ object Strings {
         "delete_acc" to listOf("Hapus akun", "Delete account"),
         "delete_acc_q" to listOf("Akun, semua audio, dan datamu akan dihapus permanen.", "Your account, all audio, and data will be permanently deleted."),
         "cancel" to listOf("Batal", "Cancel"),
+        "from_site" to listOf("Dari {s}", "From {s}"),
         "chat_tab" to listOf("Pesan", "Messages"),
         "chat_search" to listOf("Cari pesan...", "Search messages..."),
         "chat_empty" to listOf("Belum ada percakapan. Ketuk tombol pensil untuk memulai.", "No conversations yet. Tap the pencil to start one."),
