@@ -1,5 +1,6 @@
 'use client';
 // Logika Pesan (E2EE) di sisi web: sesi kunci akun, kirim, buka envelope, media. Protokol: docs/chat-e2e.md.
+import * as H from './chatstore';
 import { useEffect, useRef, useState } from 'react';
 import { API } from './api';
 import { Api, ApiErr, store } from './store';
@@ -48,7 +49,7 @@ const minPass = (p: string) => { if (p.length < E.MIN_PASS) throw bad('pw_short'
 export async function makeKey(pass: string, reset: boolean) {
   minPass(pass); const k = await E.genAccountKey(), wrapped = await E.wrapKey(k.pkcs8, pass);
   const body = { pub: E.b64(k.pub), wrapped };
-  try { const j = await Api.req(reset ? 'POST' : 'PUT', reset ? '/chat/key/reset' : '/chat/key', body); await keep(k.pkcs8, k.pub, Number(j.ver) || 1, wrapped); }
+  try { const j = await Api.req(reset ? 'POST' : 'PUT', reset ? '/chat/key/reset' : '/chat/key', body); await keep(k.pkcs8, k.pub, Number(j.ver) || 1, wrapped); if (reset) H.forgetAll(store.me!.username).catch(() => {}); }
   catch (e) { if (e instanceof ApiErr && e.code === 'exists') await loadKey(true); throw e; }
 }
 export async function unlockKey(pass: string) {
@@ -119,14 +120,35 @@ export const reactBody = (target: number, emoji: string): Body => ({ t: 'react',
 const mediaCache = new Map<string, Promise<string>>();
 export async function uploadMedia(bytes: Uint8Array): Promise<{ id: string; key: string }> {
   const { key, data } = await E.encryptMedia(bytes); if (data.length > 4 * 1024 * 1024) throw bad('too_big');
-  const j = await Api.send('/chats/media', data as any); return { id: `${j.id}`, key };
+  const j = await Api.send('/chats/media', data as any); H.putMedia(store.me!.username, `${j.id}`, new Uint8Array(data).buffer as ArrayBuffer).catch(() => {}); return { id: `${j.id}`, key };
+}
+async function download(id: string): Promise<ArrayBuffer> {
+  const r = await fetch(API + `/chats/media/${encodeURIComponent(id)}`, { headers: Api.headers() }); if (!r.ok) throw bad('not_found');
+  return r.arrayBuffer();
+}
+/** Simpan halaman dari server ke perangkat (termasuk media), lalu lapor supaya server boleh membuang cadangan lama. */
+export async function archive(user: string, items: any[]) {
+  const me = store.me?.username; if (!me) return;
+  const done: H.Raw[] = [];
+  for (const x of await H.remember(me, user, items)) {
+    if (x.ak || !(x.env || x.gone || (x.once && x.opened))) continue;
+    if (x.media && !x.gone && !x.once) {
+      try { if (!(await H.getMedia(me, `${x.media}`))) await H.putMedia(me, `${x.media}`, await download(`${x.media}`)); } catch { continue; } // belum tersimpan: jangan dilapor
+    }
+    done.push(x);
+  }
+  for (let i = 0; i < done.length; i += 200) {
+    const part = done.slice(i, i + 200);
+    await Api.req('POST', `/chats/${encodeURIComponent(user)}/saved`, { ids: part.map((x) => x.id) }); await H.markAcked(me, user, part);
+  }
 }
 export function mediaUrl(id: string, key: string, mime: string): Promise<string> {
   let p = mediaCache.get(id);
   if (!p) {
     p = (async () => {
-      const r = await fetch(API + `/chats/media/${encodeURIComponent(id)}`, { headers: Api.headers() }); if (!r.ok) throw bad('not_found');
-      return URL.createObjectURL(new Blob([(await E.decryptMedia(new Uint8Array(await r.arrayBuffer()), key)) as any], { type: mime }));
+      const me = store.me!.username; let buf = await H.getMedia(me, id).catch(() => undefined);
+      if (!buf) buf = await download(id);
+      return URL.createObjectURL(new Blob([(await E.decryptMedia(new Uint8Array(buf), key)) as any], { type: mime }));
     })();
     mediaCache.set(id, p); p.catch(() => mediaCache.delete(id));
   }

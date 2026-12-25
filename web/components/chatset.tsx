@@ -9,7 +9,8 @@ import { Empty, Loader, Toggle, confirmDlg, sheet, toast } from './ui';
 import { Avatar, Verified } from './rich';
 import { KeyGate } from './chatkey';
 import { BlockIc, TrashIc, TtlIc, dur, pickTime } from './chatui';
-import { Api, arr, useStore } from '@/lib/store';
+import { Api, arr, store, useStore } from '@/lib/store';
+import { forgetPeer } from '@/lib/chatstore';
 import { cerr, mkPeer, pubOf, safety, useChatKey, type Peer } from '@/lib/chatlib';
 import { b64 } from '@/lib/e2e';
 
@@ -40,7 +41,7 @@ function Settings({ user }: { user: string }) {
     if (!(await confirmDlg(t(byMe ? 'chat_unblock_q' : 'chat_block_q').replace('{n}', n), t(byMe ? 'chat_unblock_body' : 'chat_block_body'), t(byMe ? 'chat_unblock_btn' : 'chat_block_btn'), !byMe))) return;
     try { await Api.req(byMe ? 'DELETE' : 'POST', `/users/${cu(user)}/block`); setByMe(!byMe); toast(t(byMe ? 'chat_unblocked' : 'chat_blocked_done')); } catch (e) { toast(cerr(s, e), { bad: true }); }
   };
-  const hide = async () => { if (!(await confirmDlg(t('chat_del_chat_q'), t('chat_del_chat_body'), t('chat_delete'), true))) return; try { await Api.req('POST', `/chats/${cu(user)}/hide`, {}); r.replace('/chat'); } catch (e) { toast(cerr(s, e), { bad: true }); } };
+  const hide = async () => { if (!(await confirmDlg(t('chat_del_chat_q'), t('chat_del_chat_body'), t('chat_delete'), true))) return; try { await forgetPeer(store.me!.username, user).catch(() => {}); await Api.req('POST', `/chats/${cu(user)}/hide`, {}); r.replace('/chat'); } catch (e) { toast(cerr(s, e), { bad: true }); } };
   const clear = async () => { if (!(await confirmDlg(t('chat_clear_q'), t('chat_clear_body'), t('chat_clear'), true))) return; try { await Api.req('POST', `/chats/${cu(user)}/clear`, {}); toast(t('chat_cleared')); } catch (e) { toast(cerr(s, e), { bad: true }); } };
   if (err) return <Empty icon="cloud_off_rounded" text={err} action={<button className="tap pbtn" style={{ width: 160 }} onClick={load}>{t('retry')}</button>} />;
   if (!peer) return <Loader k="rows" />;

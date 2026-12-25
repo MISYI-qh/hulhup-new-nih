@@ -11,10 +11,11 @@ import { KeyGate } from './chatkey';
 import { AudioPill, BlockIc, EncImg, Lightbox, LockIc, OnceIc, PhoneIc, ReplyIc, Sk, Ticks, TrashIc, TtlIc, copyText, dayKey, dur, hm, loc, onlyEmoji, pickTime } from './chatui';
 import { prepAudio, prepImage } from '@/lib/mediaprep';
 import { clip } from '@/lib/format';
-import { Api, arr, store, useStore } from '@/lib/store';
+import { Api, arr, ls, store, useStore } from '@/lib/store';
+import * as H from '@/lib/chatstore';
 import { newCid } from '@/lib/e2e';
 import { startCall } from '@/lib/call';
-import { cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, sendBody, snippet, tickOf, uploadMedia, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
+import { archive, cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, sendBody, snippet, tickOf, uploadMedia, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
 
 const CALLS_ENABLED = true; // tahap 2: tombol Telepon / VC (docs/calls.md)
 const MAXLEN = 2000, REACTS = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
@@ -77,7 +78,7 @@ function List() {
   const toggle = (u: string) => setSel((c) => { const x = new Set(c); x.has(u) ? x.delete(u) : x.add(u); return x.size ? x : null; });
   const del = async () => {
     if (!sel || !(await confirmDlg(s.t('chat_del_chats_q').replace('{n}', `${sel.size}`), s.t('chat_del_chat_body'), s.t('chat_delete'), true))) return;
-    const l = [...sel]; setSel(null); await Promise.all(l.map((u) => post(`/chats/${cu(u)}/hide`).catch((e) => toast(cerr(s, e), { bad: true })))); setItems((c) => (c ?? []).filter((x) => !l.includes(x.username))); load();
+    const l = [...sel]; setSel(null); await Promise.all(l.map((u) => post(`/chats/${cu(u)}/hide`).then(() => H.forgetPeer(store.me!.username, u)).catch((e) => toast(cerr(s, e), { bad: true })))); setItems((c) => (c ?? []).filter((x) => !l.includes(x.username))); load();
   };
   const hold = (u: string) => ({
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); if (!sel) setSel(new Set([u])); },
@@ -127,7 +128,7 @@ function Screen2({ user }: { user: string }) {
   const [reply, setReply] = useState<Q | null>(null); const [flash, setFlash] = useState(0); const [text, setText] = useState(''); const [vv, setVv] = useState({ h: 0, top: 0 });
   const [chips, setChips] = useState<Chips>(NOCHIP); const [sel, setSel] = useState<Set<number> | null>(null); const [lb, setLb] = useState(''); const [rec, setRec] = useState<null | { secs: number }>(null);
   const box = useRef<HTMLDivElement>(null), ta = useRef<HTMLTextAreaElement>(null), fCam = useRef<HTMLInputElement>(null), fGal = useRef<HTMLInputElement>(null), fAud = useRef<HTMLInputElement>(null);
-  const stick = useRef(true), want = useRef(true), anchor = useRef<number | null>(null), since = useRef(0), tick = useRef(0), busy = useRef(false), seq = useRef(0), prevKey = useRef(''), press = useRef<any>(0), held = useRef(false), lastIn = useRef(0);
+  const srvMore = useRef(false), saving = useRef<Promise<unknown>>(Promise.resolve()), stick = useRef(true), want = useRef(true), anchor = useRef<number | null>(null), since = useRef(0), tick = useRef(0), busy = useRef(false), seq = useRef(0), prevKey = useRef(''), press = useRef<any>(0), held = useRef(false), lastIn = useRef(0);
   const queue = useRef<Promise<unknown>>(Promise.resolve()); const runs = useRef(new Map<number, () => void>()); const recR = useRef<{ stop: (send: boolean) => void } | null>(null);
   const base = `/chats/${cu(user)}/messages`; const now = useNow(1000);
 
@@ -136,18 +137,30 @@ function Screen2({ user }: { user: string }) {
     const d = { delivered: Number(j.peer_delivered) || 0, read: Number(j.peer_read) || 0 }; setRd(d); seen.set(user, d);
   };
   const apply = async (j: any, full: boolean) => {
-    meta(j); const l = await Promise.all(arr(j.items).map(mkMsg)); if (Array.isArray(j.pending)) setSched(sortMsgs(await Promise.all(arr(j.pending).map(mkMsg))));
-    if (typeof j.now === 'number') since.current = j.now;
-    setMsgs((c) => { const m = new Map<number, Msg>(); const lo = l.length ? Math.min(...l.map((x) => x.vis)) : Infinity; for (const x of c) if (!full || x.vis < lo) m.set(x.id, x); for (const x of l) m.set(x.id, x); return sortMsgs([...m.values()]); });
+    meta(j); save(arr(j.items)); const l = await Promise.all(arr(j.items).map(mkMsg)); if (Array.isArray(j.pending)) setSched(sortMsgs(await Promise.all(arr(j.pending).map(mkMsg))));
+    if (typeof j.now === 'number') { since.current = j.now; ls.set(`hh_sync:${meName()}:${user}`, `${j.now}`); }
+    // 5 terbaru selalu ada di server; yang hilang dari zona itu berarti dihapus. Yang lebih lama bisa jadi cuma sudah dipangkas.
+    const vs = l.map((x) => x.vis).sort((a, b) => b - a), edge = vs.length >= 5 ? vs[4] : Infinity;
+    if (full) { const ids = new Set(l.map((x) => x.id)); const lostIds = msgs.filter((x) => x.vis > edge && !ids.has(x.id)).map((x) => x.id); if (lostIds.length) H.forget(meName(), user, lostIds).catch(() => {}); }
+    setMsgs((c) => { const m = new Map<number, Msg>(); for (const x of c) if (!full || x.vis <= edge) m.set(x.id, x); for (const x of l) m.set(x.id, x); return sortMsgs([...m.values()]); });
     const inc = l.filter((x) => !x.mine && x.kind !== 'react' && x.id > lastIn.current); if (inc.length) { lastIn.current = Math.max(...inc.map((x) => x.id)); markRead(); }
     return l;
   };
+  const meName = () => store.me!.username;
+  const save = (items: any[]) => { if (items.length) saving.current = saving.current.then(() => archive(user, items)).catch(() => {}); };
+  // pesan lama dari perangkat (lebih lama dari `f`), paling banyak 60
+  const localBefore = async (f: number) => { const all = (await H.history(meName(), user).catch(() => [])).filter((x) => x.vis < f); return { rows: all.slice(-60), more: all.length > 60 }; };
   const markRead = () => post(`/chats/${cu(user)}/read`).then(() => { if (store.unreadChat > 0) store.refresh(); }).catch(() => {});
   const first = async () => {
     try {
-      pubCheck(); const j = await Api.req('GET', base); const l = await apply(j, true); setMore(j.more === true); setMsgs((c) => (l.length ? c : [])); want.current = true; setErr(null); setLoaded(true);
+      pubCheck();
+      const local = await localBefore(Infinity); if (local.rows.length) { const h = await Promise.all(local.rows.map(mkMsg)); setMsgs(sortMsgs(h)); setMore(local.more); want.current = true; setLoaded(true); }
+      const last = ls.json<number>(`hh_sync:${meName()}:${user}`, 0);
+      const j = await Api.req('GET', base); if (j.more === true) setMsgs([]); // ada antrean panjang: isi dari server dulu supaya tidak bolong
+      const l = await apply(j, true); srvMore.current = j.more === true; setMore(j.more === true || local.more); want.current = true; setErr(null); setLoaded(true);
+      if (last) Api.req('GET', `${base}?since=${Math.max(0, last - 2000)}`).then((x) => apply(x, false)).catch(() => {}); // hapus-untuk-semua yang terjadi selagi tertutup
       const inc = l.filter((x) => !x.mine && x.kind !== 'react'); lastIn.current = inc.length ? Math.max(...inc.map((x) => x.id)) : 0; markRead();
-    } catch (e) { setErr(cerr(s, e)); setLoaded(true); }
+    } catch (e) { const local = await localBefore(Infinity); if (!local.rows.length) setErr(cerr(s, e)); setLoaded(true); } // offline: tetap tampilkan riwayat di perangkat
   };
   const pubCheck = () => { pubOf(user).then(() => setNoKey(false)).catch((e) => { if ((e as any)?.code === 'no_key') setNoKey(true); }); };
   useEffect(() => { if (key.st === 'ready') { setLoaded(false); first(); } }, [key.st, user]);
@@ -158,7 +171,14 @@ function Screen2({ user }: { user: string }) {
   usePoll(poll, 3000);
   const loadOlder = async () => {
     const f = msgs[0]; if (!more || older || !f) return; setOlder(true);
-    try { const j = await Api.req('GET', `${base}?before=${f.id}`); anchor.current = box.current?.scrollHeight ?? null; const l = await Promise.all(arr(j.items).map(mkMsg)); setMsgs((c) => { const m = new Map(c.map((x) => [x.id, x])); l.forEach((x) => m.set(x.id, x)); return sortMsgs([...m.values()]); }); setMore(j.more === true); } catch (e) { toast(cerr(s, e), { bad: true }); }
+    try {
+      const j = srvMore.current || msgs.length < 60 ? await Api.req('GET', `${base}?before=${f.id}`).catch(() => null) : null;
+      const srv = arr(j?.items); save(srv); srvMore.current = j?.more === true;
+      const local = await localBefore(f.vis); const lo = srvMore.current && srv.length ? Math.min(...srv.map((x: any) => Number(x.vis) || 0)) : 0;
+      const rows = new Map<number, any>(); for (const x of local.rows) if (x.vis >= lo) rows.set(x.id, x); for (const x of srv) rows.set(Number(x.id), x);
+      const l = await Promise.all([...rows.values()].map(mkMsg)); anchor.current = box.current?.scrollHeight ?? null;
+      setMsgs((c) => { const m = new Map(c.map((x) => [x.id, x])); l.forEach((x) => m.set(x.id, x)); return sortMsgs([...m.values()]); }); setMore(srvMore.current || local.more);
+    } catch (e) { toast(cerr(s, e), { bad: true }); }
     setOlder(false);
   };
   // pesan yang gemboknya baru lewat: muat ulang agar envelope-nya datang
@@ -279,6 +299,7 @@ function Screen2({ user }: { user: string }) {
     if (!v) return;
     try {
       await post('/chats/messages/delete', { ids, scope: v });
+      if (v === 'me') H.forget(meName(), user, ids).catch(() => {});
       setMsgs((c) => (v === 'me' ? c.filter((m) => !ids.includes(m.id)) : c.map((m) => (ids.includes(m.id) ? { ...m, gone: true, goneAt: Date.now(), body: null } : m)))); setSel(null); toast(t('chat_deleted'));
     } catch (e) { toast(cerr(s, e), { bad: true }); }
   };

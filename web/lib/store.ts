@@ -201,7 +201,7 @@ export class Store {
   poke() { this.notify(); }
 
   get taps() { return this.tapf[this.filter] ?? 0; }
-  t(k: string): string { return (T[k] ?? [k, k])[this.lang === 'id' ? 0 : 1]; }
+  t = (k: string): string => { return (T[k] ?? [k, k])[this.lang === 'id' ? 0 : 1]; };
   err(e: unknown): string { return e instanceof ApiErr ? (T[`e_${e.code}`] ? this.t(`e_${e.code}`) : this.t('e_server')) : this.t('e_network'); }
   fmt(n: number) { const s = `${n}`, sep = this.lang === 'id' ? '.' : ','; let o = ''; for (let i = 0; i < s.length; i++) { if (i > 0 && (s.length - i) % 3 === 0) o += sep; o += s[i]; } return o; }
   ago(ms: number) { const m = Math.floor((Date.now() - ms) / 60000); if (m < 1) return this.t('ago_now'); if (m < 60) return `${m} ${this.t('ago_m')}`; const h = Math.floor(m / 60); return h < 24 ? `${h} ${this.t('ago_h')}` : `${Math.floor(h / 24)} ${this.t('ago_d')}`; }
