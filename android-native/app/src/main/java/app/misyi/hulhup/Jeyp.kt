@@ -102,7 +102,7 @@ suspend fun likeJeyp(a: JeypItem) {
 }
 
 /** Sheet komentar sebuah Jeyp: tampilan dan fitur sama dengan komentar post (balas berutas, sorot, sematkan oleh pemilik Jeyp, hapus, ddouq). Tamu boleh membaca, menulis perlu login. */
-@Composable fun JeypComments(a: JeypItem) {
+@Composable fun JeypComments(a: JeypItem, header: (@Composable () -> Unit)? = null) {
     val s = Store; val sc = rememberCoroutineScope()
     val list = remember { mutableStateListOf<org.json.JSONObject>() }
     val openT = remember { mutableStateListOf<Int>() }
@@ -163,9 +163,10 @@ suspend fun likeJeyp(a: JeypItem) {
         if (s.me == null) { toast(s.t("need_login")); return }
         try { val j = Api.req("POST", "/jeyp/comments/${c.optInt("id")}/like"); c.put("liked", j.opt("liked")); c.put("likes", j.opt("likes")); tick++ } catch (e: Exception) { toast(s.err(e), true) }
     }
-    Column(Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp).imePadding().padding(20.dp, 8.dp, 20.dp, 16.dp)) {
-        HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
+    Column((if (header != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp)).imePadding().padding(20.dp, 8.dp, 20.dp, 16.dp)) {
+        if (header == null) HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
         LazyColumn(Modifier.weight(1f)) {
+            if (header != null) item(key = "card") { Column(Modifier.padding(bottom = 10.dp)) { header(); HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp)) } }
             if (!loading && list.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(vertical = 30.dp), contentAlignment = Alignment.Center) { HText(s.t("jeyp_cmt_empty"), 14.5f, color = sub()) } }
             itemsIndexed(flatThread(list, openT, null), key = { _, e -> e.first.optInt("id") }) { _, e ->
                 val c = e.first
@@ -216,14 +217,15 @@ suspend fun loadJeypOne(id: Int): JeypItem? = (Api.req("GET", "/jeyp?id=$id").op
     LaunchedEffect(id) { try { item = loadJeypOne(id); gone = item == null } catch (_: Exception) { gone = true } }
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("jeyp"))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp, 6.dp, 20.dp, 24.dp)) {
-            val a = item
-            if (a != null) {
-                JeypRow(a, null)
-                Box(Modifier.padding(top = 14.dp)) { PBtn(s.t("jeyp_open_all"), { Nav.go(Screen("/") { HomePage(2) }) }, ghost = true) }
-            } else if (gone) Empty(Icons.Rounded.Search, s.t("not_found"))
-            else Box(Modifier.fillMaxWidth()) { Loader("postpage") }
-        }
+        val a = item
+        if (a != null) Box(Modifier.weight(1f)) {
+            JeypComments(a) {
+                Column {
+                    JeypRow(a, null, detail = true)
+                    Box(Modifier.padding(top = 14.dp)) { PBtn(s.t("jeyp_open_all"), { Nav.go(Screen("/") { HomePage(2) }) }, ghost = true) }
+                }
+            }
+        } else Box(Modifier.fillMaxWidth().padding(20.dp, 6.dp)) { if (gone) Empty(Icons.Rounded.Search, s.t("not_found")) else Loader("postpage") }
     }
 }
 
@@ -281,9 +283,11 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
     try { Api.req("DELETE", "/jeyp/${a.id}"); done(); toast(s.t("jeyp_deleted")) } catch (e: Exception) { toast(s.err(e), true) }
 }
 
-@Composable fun JeypRow(a: JeypItem, onPick: ((JeypItem) -> Unit)?, onDelete: (() -> Unit)? = null) {
+@Composable fun JeypRow(a: JeypItem, onPick: ((JeypItem) -> Unit)?, onDelete: (() -> Unit)? = null, detail: Boolean = false) {
     val s = Store; val sc = rememberCoroutineScope()
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp)).padding(14.dp, 12.dp, 14.dp, 14.dp)) {
+    // ketuk kartu: halaman Jeyp dengan komentar, seperti post biasa (tidak saat memilih backsound)
+    val open = if (onPick == null && !detail) Modifier.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { Nav.go(Screen("/jeyp/${a.id}") { JeypPage(a.id) }) } else Modifier
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).border(1.dp, ink().copy(alpha = .1f), RoundedCornerShape(20.dp)).then(open).padding(14.dp, 12.dp, 14.dp, 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (a.cover) { coil.compose.AsyncImage(model = Api.base + "/jeyp/${a.id}/cover", contentDescription = null, modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(soft()), contentScale = ContentScale.Crop); Spacer(Modifier.width(12.dp)) }
             Column(Modifier.weight(1f)) {
@@ -297,7 +301,7 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
         HText(s.t("jeyp_uses").replace("{n}", s.fmt(a.uses)) + " · " + s.t("jeyp_plays").replace("{n}", s.fmt(a.plays)), 12f, color = sub(), modifier = Modifier.padding(top = 8.dp, start = 2.dp))
         Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             ActBtn(HK.sorot, a.liked, a.likes) { sc.launch { likeJeyp(a) } }
-            ActBtn(HK.comment, false, a.comments) { sc.launch { sheet<Boolean>(full = true) { _ -> JeypComments(a) } } }
+            ActBtn(HK.comment, false, a.comments) { if (!detail) sc.launch { sheet<Boolean>(full = true) { _ -> JeypComments(a) } } }
             ActBtn(HK.share) { sc.launch { shareJeyp(a) } }
         }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

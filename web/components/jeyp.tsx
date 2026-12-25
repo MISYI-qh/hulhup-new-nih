@@ -47,7 +47,7 @@ export function countJeypPlay(id: number) {
 }
 
 /** Sheet komentar Jeyp: tampilan dan fitur sama dengan komentar post (balas, sorot, sematkan, hapus, ddouq). */
-function JeypComments({ a, onCount }: { a: JeypItem; onCount: (n: number) => void }) {
+function JeypComments({ a, onCount, inline }: { a: JeypItem; onCount: (n: number) => void; inline?: boolean }) {
   const s = useStore(); const r = useRouter();
   const [items, setItems] = useState<any[]>([]); const [loading, setLoading] = useState(true); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [replyTo, setReplyTo] = useState<any>(null); const autoTag = useRef('');
   const load = async () => { try { const j = await Api.req('GET', `/jeyp/${a.id}/comments`); setItems((Array.isArray(j.items) ? j.items : []).map((c: any) => ({ ...c }))); } catch (e) { if (!(e instanceof Error && e.message === 'network')) toast(store.err(e), { bad: true }); } setLoading(false); };
@@ -74,7 +74,7 @@ function JeypComments({ a, onCount }: { a: JeypItem; onCount: (n: number) => voi
   const like = async (c: any) => { if (!store.me) { toast(s.t('need_login')); return; } try { const j = await Api.req('POST', `/jeyp/comments/${c.id}/like`); setItems((l) => l.map((e) => (e.id === c.id ? { ...e, liked: j.liked, likes: j.likes } : e))); } catch (e) { toast(store.err(e), { bad: true }); } };
   return <div style={{ padding: '4px 0 8px' }}>
     <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 10 }}>{s.t('comments')}</div>
-    <div style={{ maxHeight: '48vh', overflow: 'auto' }}>
+    <div style={inline ? undefined : { maxHeight: '48vh', overflow: 'auto' }}>
       {!loading && !items.length ? <div style={{ color: 'var(--sub)', textAlign: 'center', padding: '24px 0' }}>{s.t('jeyp_cmt_empty')}</div> : null}
       <Thread cmts={items} tile={(c, d) => <CommentTile c={c} depth={d} postOwner={a.owner} onReply={() => reply(c)} onLike={() => like(c)} onDelete={() => del(c)} onPin={() => pin(c)} />} />
     </div>
@@ -96,7 +96,7 @@ export async function removeJeyp(a: JeypItem): Promise<boolean> {
   try { await Api.req('DELETE', `/jeyp/${a.id}`); toast(store.t('jeyp_deleted')); return true; } catch (e) { toast(store.err(e), { bad: true }); return false; }
 }
 
-export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: JeypItem) => void; onDelete?: () => void }) {
+export function JeypRow({ a, onPick, onDelete, detail }: { a: JeypItem; onPick?: (a: JeypItem) => void; onDelete?: () => void; detail?: boolean }) {
   const s = useStore(); const r = useRouter(); const [saved, setSaved] = useState(a.saved); const [liked, setLiked] = useState(a.liked === true); const [likes, setLikes] = useState(a.likes ?? 0); const [cmts, setCmts] = useState(a.comments ?? 0); const [plays, setPlays] = useState(a.plays ?? 0);
   useEffect(() => { setLikes(a.likes ?? 0); setCmts(a.comments ?? 0); setPlays(a.plays ?? 0); setLiked(a.liked === true); }, [a.likes, a.comments, a.plays, a.liked]);
   const login = () => { if (store.me) return false; r.push('/login'); return true; };
@@ -107,8 +107,11 @@ export function JeypRow({ a, onPick, onDelete }: { a: JeypItem; onPick?: (a: Jey
     try { const j = await Api.req(on ? 'POST' : 'DELETE', `/jeyp/${a.id}/like`); setLiked(j.liked === true); setLikes(Number(j.likes ?? 0)); a.liked = j.liked === true; a.likes = Number(j.likes ?? 0); }
     catch (e) { setLiked(!on); setLikes(pl); toast(store.err(e), { bad: true }); }
   };
-  const openCmts = () => { sheet<void>(() => <JeypComments a={{ ...a, comments: cmts }} onCount={(n) => { setCmts(n); a.comments = n; }} />); };
-  return <div style={{ border: '1px solid color-mix(in srgb,var(--ink) 10%,transparent)', borderRadius: 20, padding: '12px 14px 14px' }}>
+  // ketuk kartu: halaman Jeyp dengan komentar, seperti post biasa (tidak saat memilih backsound)
+  const openable = !onPick && !detail;
+  const openCard = (e: React.MouseEvent) => { if (!openable || (e.target as HTMLElement).closest('button,a,input,textarea,[role=slider],.fbar')) return; r.push(`/jeyp/${a.id}`); };
+  const openCmts = () => { if (detail) { document.querySelector<HTMLInputElement>('.jeyp-cmts input')?.focus(); return; } sheet<void>(() => <JeypComments a={{ ...a, comments: cmts }} onCount={(n) => { setCmts(n); a.comments = n; }} />); };
+  return <div onClick={openCard} style={{ border: '1px solid color-mix(in srgb,var(--ink) 10%,transparent)', borderRadius: 20, padding: '12px 14px 14px', cursor: openable ? 'pointer' : undefined }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       {a.cover ? <img src={`${API}/jeyp/${a.id}/cover`} alt="" width={64} height={64} style={{ width: 64, height: 64, borderRadius: 14, objectFit: 'cover', background: 'var(--soft)', flex: 'none' }} /> : null}
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -216,7 +219,8 @@ export function JeypPage({ id, initial }: { id: number; initial: JeypItem }) {
   const s = useStore(); const [a, setA] = useState(initial);
   useEffect(() => { if (!s.ready) return; Api.req('GET', `/jeyp?id=${id}`).then((j) => { const e = Array.isArray(j.items) ? j.items[0] : null; if (e) setA(toItem(e)); }).catch(() => {}); }, [id, s.ready, s.me?.username]);
   return <Screen title={s.t('jeyp')}><div style={{ padding: '6px 20px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-    <JeypRow a={a} />
+    <JeypRow a={a} detail />
+    <div className="jeyp-cmts"><JeypComments key={a.id} inline a={a} onCount={(n) => setA((x) => ({ ...x, comments: n }))} /></div>
     <Link href="/jeyp" className="tap" style={{ alignSelf: 'center', background: 'var(--soft)', borderRadius: 50, padding: '10px 18px', fontWeight: 800, fontSize: 14 }}>{s.t('jeyp_all')}</Link>
   </div></Screen>;
 }
