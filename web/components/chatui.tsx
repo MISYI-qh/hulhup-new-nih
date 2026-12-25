@@ -18,7 +18,7 @@ export const LockIc = ({ size = 20, color = 'currentColor' }: P) => sv(size, col
 export const TtlIc = ({ size = 22, color = 'currentColor' }: P) => sv(size, color, <><circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2.4 1.6M9.5 3h5" /></>);
 /** Centang: 1 = ✓ abu, 2 = ✓✓ abu, 3 = ✓✓ hitam. */
 export function Ticks({ n }: { n: 1 | 2 | 3 }) {
-  const c = n === 3 ? 'var(--ink)' : 'var(--sub)';
+  const c = n === 3 ? 'var(--brand)' : 'var(--sub)';
   return <svg width={n === 1 ? 14 : 18} height={12} viewBox={n === 1 ? '0 0 14 12' : '0 0 18 12'} fill="none" stroke={c} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none' }}>
     <path d="M1.5 6.4L4.8 9.6L11.6 2.2" />{n > 1 ? <path d="M7.4 9.4L9 9.6L16.2 2.2" /> : null}</svg>;
 }
@@ -86,11 +86,11 @@ export function AudioPill({ b, mine }: { b: Extract<Body, { t: 'audio' | 'voice'
       cur?.a !== au.current && cur?.stop(); const a = au.current; cur = { a, stop: () => a.pause() }; await a.play();
     } catch (e) { toast(cerr(s, e), { bad: true }); } finally { setLd(false); }
   };
-  const fg = mine ? 'var(--bg)' : 'var(--ink)';
+  const fg = 'var(--ink)'; void mine;
   return <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 190, maxWidth: '100%' }}>
     {b.t === 'audio' ? <div style={{ fontSize: 13, fontWeight: 700, opacity: .85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }}>{b.name}</div> : null}
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <button className="tap" aria-label={s.t(on ? 'chat_pause' : 'chat_play')} onClick={toggle} style={{ width: 36, height: 36, borderRadius: '50%', background: fg, color: mine ? 'var(--ink)' : 'var(--bg)', display: 'grid', placeItems: 'center', flex: 'none' }}>
+      <button className="tap" aria-label={s.t(on ? 'chat_pause' : 'chat_play')} onClick={toggle} style={{ width: 36, height: 36, borderRadius: '50%', background: fg, color: 'var(--bg)', display: 'grid', placeItems: 'center', flex: 'none' }}>
         {ld ? <span className="spin" style={{ width: 16, height: 16 }} /> : <Icon n={on ? 'pause_rounded' : 'play_arrow_rounded'} size={22} />}</button>
       <div aria-hidden="true" style={{ flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', gap: 2 }}>{wave.slice(0, 40).map((v, i) => <i key={i} style={{ flex: 1, minWidth: 1.5, maxWidth: 4, height: `${14 + Math.min(31, Math.max(0, v)) * 2.6}%`, borderRadius: 2, background: fg, opacity: i / 40 < p ? 1 : .38 }} />)}</div>
       <span style={{ fontSize: 12.5, fontWeight: 700, flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{mmss(b.secs)}</span></div></div>;
