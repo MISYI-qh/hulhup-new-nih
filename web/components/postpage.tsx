@@ -228,6 +228,7 @@ export function ComposeScreen() {
       const tos = arr(p.to).map((x: any) => (typeof x === 'string' ? x : x.username)); if (tos.length) setPicked(Object.fromEntries(tos.map((u: string) => [u, { username: u, name: u }])));
     }).catch((e) => toast(s.err(e), { bad: true }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (store.me) Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); }, [s.me?.username]); // hook harus sebelum return di bawah
   if (!s.me) return <Screen title={s.t('new_post')}>{s.ready ? <NeedLogin /> : <Loader k="form" />}</Screen>;
   const addClip = async (k: 'audio' | 'bgm') => { const c = await sheet<Clip>((close) => <RecordSheet close={close as any} />); if (!c) return; au.current?.pause(); setPlaying(null); setAtts((l) => [...l, { id: ++nid.current, k, clip: c, secs: c.secs }]); setMediaOpen(false); };
   const play = (t: Att) => {
@@ -239,7 +240,6 @@ export function ComposeScreen() {
     const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (!r) return;
     setPicked(r); if (!Object.keys(r).length) { const l = audSplit(rand).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); }
   };
-  useEffect(() => { Api.req('GET', '/media-slot').then(setSlot).catch(() => {}); }, []);
   const nAud = atts.filter((x) => x.k === 'audio').length, nImg = atts.filter((x) => x.k === 'image').length, bgmAtt = atts.some((x) => x.k === 'bgm');
   const imgMax = slot?.photo ? slot.photo.left : 3, solo = atts.length === 1 && atts[0].k === 'audio' && !jsrc;
   const pickPhotos = async (fl: File[]) => {
@@ -301,7 +301,7 @@ export function ComposeScreen() {
     } catch (e) { if (id != null) { try { await Api.req('DELETE', `/audios/${id}`); } catch {} } toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
   };
   const hasAcc = audSplit(rand).includes('accounts');
-  const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-label={label} title={label} disabled={off || busy} onClick={click}><Icon n={icon} size={22} /></button>;
+  const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-pressed={on} disabled={off || busy} onClick={click}>{icon === 'jeyp' ? <HIcon k="jeyp" size={22} /> : <Icon n={icon} size={22} />}<span>{label}</span></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
   return <Screen title={s.t(editId ? 'edit_title' : 'new_post')}><div className="cp">
     <textarea className="cp-ta" rows={4} value={text} autoFocus placeholder={s.t('cp_ph')} onChange={(e) => onText(e.target.value)} />
@@ -330,20 +330,23 @@ export function ComposeScreen() {
     {expOpen ? <ExpiryEditor v={exp} set={setExp} onClose={() => setExpOpen(false)} min={sch.custom && sch.at ? sch.at + 60000 : undefined} /> : exp.custom && expMs(exp) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setExpOpen(true)}><Icon n="schedule_rounded" size={14} />{exp.at != null ? s.t('exp_at') + ' ' + fmtFull(exp.at, s.lang) : s.t('exp_set').replace('{t}', leftText(expMs(exp)!))}</button> : null}
     {schOpen ? <ExpiryEditor kind="sched" v={sch} set={setSch} onClose={() => setSchOpen(false)} max={exp.custom && exp.at ? exp.at - 60000 : undefined} extra={lockParts.length ? <div style={{ marginTop: 14 }}><div className="cx-sub" style={{ fontWeight: 700, margin: '0 0 6px' }}>{s.t('lock_title')}</div><div style={{ display: 'flex', flexWrap: 'wrap' }}>{lockParts.map((k) => { const on = !lockOff.includes(k); return <button key={k} className="tap pxchip" style={{ margin: '0 6px 6px 0', padding: '8px 12px', fontSize: 13.5, ...(on ? { background: 'var(--ink)', color: 'var(--card)' } : {}) }} onClick={() => setLockOff((l) => (on ? [...l, k] : l.filter((x) => x !== k)))}><Icon n={on ? 'lock_rounded' : 'lock_open_rounded'} size={15} />{s.t(`lock_p_${k}`)}</button>; })}</div></div> : null} /> : sch.custom && expMs(sch) ? <button className="tap pxchip" style={{ marginTop: 12 }} onClick={() => setSchOpen(true)}><Icon n="lock_rounded" size={14} />{s.t('unlock_at').replace('{w}', fmtFull(sch.at ?? Date.now() + expMs(sch)!, s.lang))}</button> : null}
     {linkOpen || media.length ? <MediaEditor items={media} set={(v) => { setMedia(v); if (!v.length) setLinkOpen(false); }} /> : null}
-    <div className="cp-tools">
+    <div className="cp-h">{s.t('cp_add')}</div>
+    <div className="cp-grid">
       {tool('mic_rounded', s.t('cp_voice'), nAud > 0, () => addClip('audio'), nAud >= 5)}
       {tool('music_note_rounded', s.t('cp_bgm'), bgmAtt || !!jsrc, () => addClip('bgm'), bgmAtt || !!jsrc)}
-      {tool('image_outlined', s.t('cp_media'), mediaOpen || nImg > 0, () => setMediaOpen((v) => !v), nImg >= imgMax)}
+      {tool('image_outlined', s.t('cp_photo'), mediaOpen || nImg > 0, () => setMediaOpen((v) => !v), nImg >= imgMax)}
       {tool('poll_rounded', s.t('poll'), !!poll, () => setPoll((p) => (p ? null : newPoll())))}
-      {tool('schedule_rounded', s.t('cp_time'), expOpen || (exp.custom && !!expMs(exp)), () => setExpOpen((v) => !v))}
+      {tool('schedule_rounded', s.t('cp_expire'), expOpen || (exp.custom && !!expMs(exp)), () => setExpOpen((v) => !v))}
       {tool('lock_rounded', s.t('cp_sched'), schOpen || (sch.custom && !!expMs(sch)), () => setSchOpen((v) => !v))}
       {tool('link_rounded', s.t('cp_link'), linkOpen || media.length > 0, () => setLinkOpen((v) => !v))}
-      <button className={`tap cp-t${jsrc ? ' on' : ''}`} aria-label={s.t('jeyp_pick')} title={s.t('jeyp_pick')} disabled={busy || !!editId || bgmAtt} onClick={async () => { const a = await pickJeyp(); if (a) setJsrc(a); }}><HIcon k="jeyp" size={20} /></button>
+      {tool('jeyp', s.t('jeyp'), !!jsrc, async () => { const a = await pickJeyp(); if (a) setJsrc(a); }, !!editId || bgmAtt)}
     </div>
     <div className="cp-sec">
       <Pick label={s.t('who_see')} value={rand} opts={withLabels(uploadAud)} on={async (v) => { setRand(v); if (audSplit(v).includes('accounts') && !Object.keys(picked).length) { const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (r) { setPicked(r); if (!Object.keys(r).length) { const l = audSplit(v).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); } } } }} />
       {hasAcc ? <button className="tap srow" style={{ marginTop: 10, marginBottom: 0, fontSize: 15 }} onClick={pickAcc}><Icon n="person_search_outlined" size={20} /><span style={{ flex: 1 }}>{s.t('pick_acc_n').replace('{n}', `${Object.keys(picked).length}`)}</span><Icon n="edit_outlined" size={18} color="var(--sub)" /></button> : null}
       <div style={{ marginTop: 10 }}>{setRow(s.t('in_rand'), null, <Toggle v={inR} on={setInR} />)}{setRow(s.t('in_hups'), null, <Toggle v={inH} on={setInH} />)}</div>
+    </div>
+    <div className="cp-sec">
       <button className="tap cp-more" onClick={() => setMore((v) => !v)}><Icon n="tune_rounded" size={20} /><span style={{ flex: 1 }}>{s.t('cp_more')}</span><Icon n="expand_more_rounded" size={22} style={{ transform: more ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
       {more ? <div>
         {setRow(s.t('pprof'), null, <Toggle v={pprof} on={setPprof} />)}
@@ -351,5 +354,5 @@ export function ComposeScreen() {
         {setRow(s.t('ai_cmt'), s.t('ai_cmt_d'), <Toggle v={aiC && aiV} on={(v) => aiV && setAiC(v)} />, !aiV)}
       </div> : null}
     </div>
-    <div style={{ height: 22 }} /><PBtn loading={busy} icon={editId ? 'check_rounded' : 'arrow_upward_rounded'} onClick={submit}>{s.t(editId ? 'edit_save' : 'upload')}</PBtn></div></Screen>;
+    <div className="cp-bar"><PBtn loading={busy} icon={editId ? 'check_rounded' : 'arrow_upward_rounded'} onClick={submit}>{s.t(editId ? 'edit_save' : 'upload')}</PBtn></div></div></Screen>;
 }

@@ -1,5 +1,7 @@
 package app.misyi.hulhup
 
+import androidx.compose.foundation.border
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -318,10 +320,10 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
     }
 
     /** Menambah audio baru, atau (at >= 0) mengganti isi audio ke-at dengan rekaman/berkas baru. */
-    suspend fun add(at: Int = -1) {
+    suspend fun add(at: Int = -1, bgm: Boolean = false) {
         val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return
         Store.stop(); playingClip = null; mediaOpen = false
-        if (at >= 0 && at < clips.size) clips[at] = AudioDraft(c, clips[at].bgm) else clips.add(AudioDraft(c))
+        if (at >= 0 && at < clips.size) clips[at] = AudioDraft(c, clips[at].bgm) else clips.add(AudioDraft(c, bgm))
     }
     suspend fun play(c: AudioClip) {
         if (playingClip === c) { Store.stop(); playingClip = null; return }
@@ -426,13 +428,20 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
     }
     val hasAcc = audSplit(rand).contains("accounts")
     @Composable fun CountChip(label: String) = Box(Modifier.background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp)) { HText(label, 12f, FontWeight.Bold, sub()) }
-    @Composable fun ToolBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, enabled: Boolean = true, click: () -> Unit) =
-        Tap(scale = .9f, onTap = if (enabled && !busy) click else null) {
-            Box(Modifier.size(38.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(19.dp), tint = if (on) bgOf() else ink()) }
+    @Composable fun ToolBtn(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, on: Boolean, enabled: Boolean, modifier: Modifier, click: () -> Unit) {
+        val fg = if (on) bgOf() else ink()
+        Tap(modifier, .95f, onTap = if (enabled && !busy) click else null) {
+            Column(Modifier.fillMaxWidth().height(68.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), RoundedCornerShape(18.dp)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = fg) else HIcon(HK.jeyp, size = 22.dp, color = fg)
+                Spacer(Modifier.height(5.dp)); HText(label, 11.5f, FontWeight.Bold, fg, maxLines = 2, align = TextAlign.Center)
+            }
         }
+    }
+    @Composable fun Section(content: @Composable ColumnScope.() -> Unit) =
+        Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(cardC(), RoundedCornerShape(22.dp)).border(1.dp, ink().copy(alpha = .07f), RoundedCornerShape(22.dp)).padding(14.dp, 12.dp), content = content)
     Column(Modifier.fillMaxSize().imePadding()) {
         TopBar(back = true, title = s.t(if (editId != null) "edit_post" else "new_post"))
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(22.dp, 0.dp, 22.dp, 40.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 8.dp)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 if (text.isEmpty()) HText(s.t("cp_ph"), 19f, color = ink().copy(alpha = .35f))
                 BasicTextField(text, { text = absorbQuote(it) { u -> quote = u } }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 19.sp, lineHeight = (19 * 1.5).sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), minLines = 4, maxLines = 14, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
@@ -446,14 +455,10 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
                     Tap(onTap = { fileRemoved = true }) { Icon(Icons.Rounded.Close, null, Modifier.size(22.dp), tint = sub()) }
                 }
             clips.forEachIndexed { i, ac ->
-                val can = if (ac.bgm) audioN < 5 else !hasBgm // satu backsound; kembali ke audio biasa hanya bila masih ada tempat
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(6.dp)) {
                     Column {
                         AudioSlot(ac.clip, playingClip === ac.clip, { sc.launch { play(ac.clip) } }, if (busy) null else ({ sc.launch { add(i) } })) { if (playingClip === ac.clip) { Store.stop(); playingClip = null }; clips.remove(ac) }
-                        Row(Modifier.padding(10.dp, 8.dp, 6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { HText(s.t("bgm_label"), 15f, FontWeight.SemiBold) }
-                            Box(Modifier.alpha2(if (can) 1f else .4f)) { Toggle(ac.bgm) { if (can) ac.bgm = it } }
-                        }
+                        if (ac.bgm) HText(s.t("cp_bgm"), 12.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(10.dp, 6.dp, 6.dp, 2.dp))
                         if (jeypOk && audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 4.dp, 6.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) { HText(s.t("jeyp_toggle"), 15f, FontWeight.SemiBold); HText(s.t("jeyp_toggle_d"), 12f, color = sub()) }
                             Toggle(toJeyp) { toJeyp = it }
@@ -502,20 +507,21 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             if (expOpen) ExpiryEditor(exp, { expOpen = false }, min = if (sch.custom && sch.at > 0) sch.at + 60000 else 0L)
             else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)
-            Row(Modifier.padding(top = 8.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ToolBtn(Icons.Rounded.Mic, clips.isNotEmpty(), audioN < 5) { sc.launch { add() } }
-                ToolBtn(Icons.Rounded.Image, mediaOpen || photos.isNotEmpty()) { mediaOpen = !mediaOpen }
-                ToolBtn(Icons.Rounded.Poll, poll != null) { poll = if (poll == null) PollDraft() else null }
-                ToolBtn(Icons.Rounded.Event, schOpen || (sch.custom && sch.ms() > 0)) { schOpen = !schOpen }
-                ToolBtn(Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0)) { expOpen = !expOpen }
-                ToolBtn(Icons.Rounded.Link, linkOpen || media.isNotEmpty()) { linkOpen = !linkOpen }
-                val jeypBtn = editId == null && clips.none { it.bgm }
-                Tap(scale = .9f, onTap = if (jeypBtn && !busy) ({ sc.launch { val a = pickJeyp(); if (a != null) jeypSrc = a } }) else null) {
-                    Box(Modifier.size(38.dp).alpha(if (jeypBtn) 1f else .35f).background(if (jeypSrc != null) ink() else soft(), CircleShape), contentAlignment = Alignment.Center) { HIcon(HK.jeyp, size = 20.dp, color = if (jeypSrc != null) bgOf() else ink()) }
-                }
+            HText(s.t("cp_add"), 14f, FontWeight.ExtraBold, sub(), modifier = Modifier.padding(start = 2.dp, top = 16.dp, bottom = 8.dp))
+            val gap = Arrangement.spacedBy(8.dp)
+            Row(horizontalArrangement = gap) {
+                ToolBtn(s.t("cp_voice"), Icons.Rounded.Mic, clips.any { !it.bgm }, audioN < 5, Modifier.weight(1f)) { sc.launch { add() } }
+                ToolBtn(s.t("cp_bgm"), Icons.Rounded.MusicNote, hasBgm, !hasBgm, Modifier.weight(1f)) { sc.launch { add(bgm = true) } }
+                ToolBtn(s.t("cp_photo"), Icons.Rounded.Image, mediaOpen || photos.isNotEmpty(), true, Modifier.weight(1f)) { mediaOpen = !mediaOpen }
+                ToolBtn(s.t("poll"), Icons.Rounded.Poll, poll != null, true, Modifier.weight(1f)) { poll = if (poll == null) PollDraft() else null }
             }
-            Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(1.dp).background(ink().copy(alpha = .07f)))
-            Spacer(Modifier.height(10.dp))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = gap) {
+                ToolBtn(s.t("cp_expire"), Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0), true, Modifier.weight(1f)) { expOpen = !expOpen }
+                ToolBtn(s.t("cp_sched"), Icons.Rounded.Lock, schOpen || (sch.custom && sch.ms() > 0), true, Modifier.weight(1f)) { schOpen = !schOpen }
+                ToolBtn(s.t("cp_link"), Icons.Rounded.Link, linkOpen || media.isNotEmpty(), true, Modifier.weight(1f)) { linkOpen = !linkOpen }
+                ToolBtn(s.t("jeyp"), null, jeypSrc != null, editId == null && clips.none { it.bgm }, Modifier.weight(1f)) { sc.launch { val a = pickJeyp(); if (a != null) jeypSrc = a } }
+            }
+            Section {
             Pick(s.t("who_see"), rand, withLabels(uploadAud)) { v -> rand = v; if (audSplit(v).contains("accounts") && picked.isEmpty()) sc.launch { pickAcc() } }
             if (hasAcc) Box(Modifier.padding(top = 10.dp)) {
                 Tap(scale = .98f, onTap = { sc.launch { pickAcc() } }) {
@@ -525,20 +531,25 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
                     }
                 }
             }
-            Tap(Modifier.fillMaxWidth(), .99f, onTap = { more = !more }) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Tune, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("cp_more"), 15f, FontWeight.Bold, modifier = Modifier.weight(1f))
-                    Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(22.dp), tint = ink())
+                Spacer(Modifier.height(10.dp))
+                Row2(s.t("in_rand"), inR, { inR = it })
+                Row2(s.t("in_hups"), inH, { inH = it })
+            }
+            Section {
+                Tap(Modifier.fillMaxWidth(), .99f, onTap = { more = !more }) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Tune, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("cp_more"), 15f, FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(22.dp), tint = ink())
+                    }
+                }
+                if (more) {
+                    Row2(s.t("pprof"), pprof, { pprof = it })
+                    Row2(s.t("ai_see"), aiV, { aiV = it; if (!it) aiC = false })
+                    Row2(s.t("ai_cmt"), aiC && aiV, if (aiV) ({ aiC = it }) else null)
                 }
             }
-            Row2(s.t("in_rand"), inR, { inR = it })
-            Row2(s.t("in_hups"), inH, { inH = it })
-            if (more) {
-                Row2(s.t("pprof"), pprof, { pprof = it })
-                Row2(s.t("ai_see"), aiV, { aiV = it; if (!it) aiC = false })
-                Row2(s.t("ai_cmt"), aiC && aiV, if (aiV) ({ aiC = it }) else null)
-            }
-            Spacer(Modifier.height(18.dp))
+        }
+        Box(Modifier.fillMaxWidth().background(bgOf()).navigationBarsPadding().padding(16.dp, 10.dp)) {
             PBtn(s.t(if (editId != null) "edit_save" else "upload"), { sc.launch { send() } }, loading = busy, icon = if (editId != null) Icons.Rounded.Check else Icons.Rounded.ArrowUpward)
         }
     }

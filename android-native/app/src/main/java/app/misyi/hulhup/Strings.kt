@@ -582,7 +582,7 @@ object Strings {
         "pin_n" to listOf("{n} disematkan", "{n} pinned"),
         "pinned_tag" to listOf("Disematkan", "Pinned"),
         "cp_ph" to listOf("Apa yang mau kamu bagikan?", "What do you want to share?"),
-        "cp_voice" to listOf("Suara", "Voice"),
+        "cp_add" to listOf("Tambahkan", "Add"), "cp_photo" to listOf("Foto", "Photo"), "cp_expire" to listOf("Hapus otomatis", "Auto delete"), "cp_voice" to listOf("Suara", "Voice"),
         "cp_media" to listOf("Foto / video", "Photo / video"),
         "cp_time" to listOf("Waktu", "Timer"),
         "cp_link" to listOf("Tautan", "Link"),

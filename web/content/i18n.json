@@ -1739,7 +1739,7 @@
 "Apa yang mau kamu bagikan?",
 "What do you want to share?"
 ],
-"cp_voice": [
+"cp_add": ["Tambahkan", "Add"], "cp_photo": ["Foto", "Photo"], "cp_expire": ["Hapus otomatis", "Auto delete"], "cp_voice": [
 "Suara",
 "Voice"
 ],
