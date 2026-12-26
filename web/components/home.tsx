@@ -15,7 +15,7 @@ import { ChatTab } from './chat';
 import { PostActions } from './post';
 import { postCode } from '@/lib/links';
 import { ProgBar, TimeText } from './post';
-import { type A, store, useStore } from '@/lib/store';
+import { Api, type A, store, useStore } from '@/lib/store';
 
 function TapButton({ onTap }: { onTap: () => void }) {
   const [down, setDown] = useState(false); const [burst, setBurst] = useState(0); const mark = useRef<HTMLDivElement>(null);
@@ -111,7 +111,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2 | 4; init
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
   useEffect(() => { if (s.ready && !s.online && (mode === 1 || mode === 4)) setMode(0); }, [s.online, s.ready]);
-  useEffect(() => { if (s.ready && !s.me && mode === 4) { if (mode0 === 4) n.replace('/login'); else setMode(0); } }, [s.ready, s.me, mode]);
+  useEffect(() => { if (s.ready && !s.me && !Api.hasSession && mode === 4) { if (mode0 === 4) n.replace('/login'); else setMode(0); } }, [s.ready, s.me, mode]);
   const setTab = (i: number) => { if ((i === 1 || i === 2 || i === 4) && !s.needNet()) return; if ((i === 2 || i === 4) && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); if (i === 4) s.refresh(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : i === 4 ? '/chat' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
