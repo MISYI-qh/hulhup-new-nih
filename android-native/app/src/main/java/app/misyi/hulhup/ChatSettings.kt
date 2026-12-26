@@ -114,7 +114,7 @@ import org.json.JSONObject
             row(Icons.Rounded.CleaningServices, s.t("chat_clear_chat"), Heart) {
                 sc.launch {
                     if (!confirm(s.t("chat_clear_chat"), s.t("chat_clear_chat_q"), s.t("chat_clear_yes"), danger = true)) return@launch
-                    try { Api.req("POST", "$path/clear", JSONObject()); toast(s.t("chat_cleared")) } catch (e: Exception) { toast(Chat.cerr(e), true) }
+                    try { Api.req("POST", "$path/clear", JSONObject()); Store.me?.username?.let { ChatStore.forgetPeer(it, user) }; toast(s.t("chat_cleared")) } catch (e: Exception) { toast(Chat.cerr(e), true) }
                 }
             }
         }

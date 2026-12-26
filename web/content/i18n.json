@@ -2429,8 +2429,8 @@
 "Schedule message"
 ],
 "chat_m_once": [
-"Pesan Sekali Liat",
-"View-once message"
+"Foto/Audio Sekali Liat",
+"View-once Photo/Audio"
 ],
 "chat_h_ttl": [
 "Pesan akan terhapus otomatis pada waktu ini.",
@@ -2473,8 +2473,8 @@
 "Deletes {d}"
 ],
 "chat_c_once": [
-"Sekali liat",
-"View once"
+"Sekali liat (foto/audio)",
+"View once (photo/audio)"
 ],
 "chat_ph": [
 "Apa yang mau kamu bagikan",
