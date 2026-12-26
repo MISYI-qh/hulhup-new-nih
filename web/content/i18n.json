@@ -2103,6 +2103,34 @@
 "Video berdurasi {n} detik. Geser untuk memilih bagian 20 detik yang dipakai.",
 "The video is {n} seconds long. Slide to pick the 20 seconds to use."
 ],
+"rg_row": [
+"Bagian yang diputar",
+"Part to play"
+],
+"rg_all": [
+"Semua",
+"All"
+],
+"rg_title": [
+"Pilih bagian",
+"Choose a part"
+],
+"rg_note": [
+"Opsional. Hanya bagian ini yang diputar; file aslinya tidak dipotong.",
+"Optional. Only this part is played; the original file is not cut."
+],
+"rg_from": [
+"Mulai",
+"Start"
+],
+"rg_to": [
+"Selesai",
+"End"
+],
+"rg_use": [
+"Pakai",
+"Use"
+],
 "trim_use": [
 "Pakai bagian ini",
 "Use this part"

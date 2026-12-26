@@ -2,6 +2,8 @@
 import { pickJeyp, type JeypItem } from './jeyp';
 import { useEffect, useRef, useState } from 'react';
 import { GuestCover } from './guest';
+import { RangeRow } from './range';
+import type { Range } from '@/lib/clip';
 import { Icon, HIcon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Toggle, confirmDlg, sheet, toast } from './ui';
@@ -135,7 +137,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
 }
 
 // ---------- perekam ----------
-type Att = { id: number; k: 'audio' | 'bgm' | 'image'; secs: number; clip?: Clip; blob?: Blob; url?: string; blur?: string };
+type Att = { id: number; k: 'audio' | 'bgm' | 'image'; secs: number; clip?: Clip; blob?: Blob; url?: string; blur?: string; range?: Range };
 export type Clip = { blob: Blob; ext: string; ms: number; secs: number; orig?: Blob };
 /** Isi unggahan: bila dikompres, berkas asli ikut dikirim hanya untuk pemeriksaan AI di server. */
 export const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
@@ -210,7 +212,7 @@ function AccountPick({ init, close }: { init: Record<string, any>; close: (v?: R
 // ---------- tulis post ----------
 export function ComposeScreen() {
   const s = useStore(); const n = useNav();
-  const [text, setText] = useState(''), [atts, setAtts] = useState<Att[]>([]), [playing, setPlaying] = useState<number | null>(null), [pprof, setPprof] = useState(true), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [toJeyp, setToJeyp] = useState(false), [jsrc, setJsrc] = useState<JeypItem | null>(() => { const p = store.pendingJeyp; store.pendingJeyp = null; return p; }), [jtitle, setJtitle] = useState(''), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
+  const [text, setText] = useState(''), [atts, setAtts] = useState<Att[]>([]), [playing, setPlaying] = useState<number | null>(null), [pprof, setPprof] = useState(true), [slot, setSlot] = useState<{ open: boolean; reset_at: number; holder: string | null; photo?: { left: number } | null } | null>(null), [prep, setPrep] = useState(false), [aiC, setAiC] = useState(true), [aiV, setAiV] = useState(true), [inR, setInR] = useState(false), [lockOff, setLockOff] = useState<string[]>([]), [inH, setInH] = useState(false), [busy, setBusy] = useState(false), [toJeyp, setToJeyp] = useState(false), [jsrc, setJsrc] = useState<JeypItem | null>(() => { const p = store.pendingJeyp; store.pendingJeyp = null; return p; }), [jr, setJr] = useState<Range | undefined>(undefined), [jtitle, setJtitle] = useState(''), [media, setMedia] = useState<string[]>([]), [cq, setCq] = useState<string | null>(null);
   const [mediaOpen, setMediaOpen] = useState(false), [linkOpen, setLinkOpen] = useState(false), [more, setMore] = useState(false), [poll, setPoll] = useState<PollDraft | null>(null), [exp, setExp] = useState<ExpDraft>(newExp()), [sch, setSch] = useState<ExpDraft>(newExp()), [schOpen, setSchOpen] = useState(false), [expOpen, setExpOpen] = useState(false);
   useEffect(() => { try { const u = new URLSearchParams(location.search).get('quote'); if (u && quoteRef(u)) setCq(u); } catch {} }, []);
   const onText = (v: string) => { if (!cq) { const r = pullQuote(v); if (r.quote) { setCq(r.quote); setText(r.text); return; } } setText(v); };
@@ -260,7 +262,8 @@ export function ComposeScreen() {
   // urutan plan server: backsound dulu, lalu audio, lalu foto; backsound Jeyp tidak diunggah (slot 0 diisi server)
   const ordered = [...atts.filter((x) => x.k === 'bgm'), ...atts.filter((x) => x.k === 'audio'), ...atts.filter((x) => x.k === 'image')];
   const kinds = [...(jsrc ? ['bgm'] : []), ...ordered.map((x) => x.k)];
-  const upload = async (id: number) => { for (const x of ordered) await Api.send(`/posts/${id}/audio?secs=${x.secs}`, x.clip ? await clipBody(x.clip) : x.blob!, 'application/octet-stream'); };
+  const rq = (r?: Range) => (r ? `&from=${r[0]}&to=${r[1]}` : '');
+  const upload = async (id: number) => { for (const x of ordered) await Api.send(`/posts/${id}/audio?secs=${x.secs}${rq(x.range)}`, x.clip ? await clipBody(x.clip) : x.blob!, 'application/octet-stream'); };
   const submit = async () => {
     if (lock.current) return; const t = (text.trim() + (cq ? `${text.trim() ? '\n' : ''}${cq}` : '')).trim();
     if (!atts.length && !jsrc && !t && !media.length && !poll) { toast(s.t('e_empty'), { bad: true }); return; }
@@ -275,7 +278,7 @@ export function ComposeScreen() {
     if (!inR && !inH && !jOnly) { toast(s.t('e_need_where'), { bad: true }); return; }
     if (jOnly) {
       lock.current = true; setBusy(true);
-      try { await Api.send(`/jeyp?secs=${atts[0].secs}&title=${encodeURIComponent(jtitle.trim())}`, await clipBody(atts[0].clip!), 'application/octet-stream'); toast(s.t('jeyp_posted')); n.back(); }
+      try { await Api.send(`/jeyp?secs=${atts[0].secs}${rq(atts[0].range)}&title=${encodeURIComponent(jtitle.trim())}`, await clipBody(atts[0].clip!), 'application/octet-stream'); toast(s.t('jeyp_posted')); n.back(); }
       catch (e) { toast(s.err(e), { bad: true }); lock.current = false; setBusy(false); }
       return;
     }
@@ -294,7 +297,7 @@ export function ComposeScreen() {
     lock.current = true; setBusy(true); let id: number | null = null;
     try {
       const pl = poll ? { title: poll.title.trim(), options: poll.opts.map((x) => x.trim()).filter(Boolean), max: poll.max, show_first: poll.showFirst, allow_change: poll.allowChange, ...(expMs(poll.ends) ? { ends_in: expMs(poll.ends) } : {}) } : undefined;
-      const j = await Api.req('POST', '/posts', { text: t, ...(kinds.length ? { files: kinds, ...(jsrc ? { bgm_src: jsrc.id } : {}), ...(solo && toJeyp && audSplit(rand).join() === 'public' ? { in_jeyp: true, jeyp_title: jtitle.trim() } : {}), ...(atts.find((x) => x.blur)?.blur ? { blur: atts.find((x) => x.blur)!.blur } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
+      const j = await Api.req('POST', '/posts', { text: t, ...(kinds.length ? { files: kinds, ...(jsrc ? { bgm_src: jsrc.id, ...(jr ? { bgm_from: jr[0], bgm_to: jr[1] } : {}) } : {}), ...(solo && toJeyp && audSplit(rand).join() === 'public' ? { in_jeyp: true, jeyp_title: jtitle.trim() } : {}), ...(atts.find((x) => x.blur)?.blur ? { blur: atts.find((x) => x.blur)!.blur } : {}) } : {}), media, pprof, ai_comment: aiC && aiV, ai_view: aiV, rand: audSplit(rand), in_rand: inR, in_hups: inH, to: Object.keys(picked), ...(pl ? { poll: pl } : {}), ...(exp.custom && exp.at != null ? { expires_at: exp.at } : em ? { expires_in: em } : {}), ...(sm ? { unlock_at: sch.at, lock: lockSel } : {}) });
       id = Number(j.id);
       await upload(id);
       toast(s.t(sm ? 'sched_ok' : 'posted')); n.back();
@@ -312,8 +315,9 @@ export function ComposeScreen() {
       <button className="tap" aria-label={playing === t.id ? 'Jeda' : 'Putar'} onClick={() => play(t)} style={{ width: 44, height: 44, borderRadius: playing === t.id ? 13 : 22, background: playing === t.id ? 'var(--brand)' : 'var(--btn)', color: playing === t.id ? '#fff' : 'var(--cream)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n={playing === t.id ? 'pause_rounded' : 'play_arrow_rounded'} size={24} /></button>
       <div style={{ flex: 1, minWidth: 0 }}>{t.k === 'bgm' ? <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--sub)' }}>{s.t('cp_bgm')}</div> : null}<Wave seed={t.clip!.blob.size} height={34} /></div>
       <b style={{ fontSize: 13.5 }}>{mmss(t.secs)}</b><IconBtn n="close_rounded" color="var(--sub)" onClick={() => drop(t)} /></div>
+      <RangeRow src={t.clip!.blob} secs={t.secs} value={t.range} on={(r) => setAtts((l) => l.map((x) => (x.id === t.id ? { ...x, range: r } : x)))} />
       {solo && t.k === 'audio' && audSplit(rand).join() === 'public' ? <div className="cp-set" style={{ paddingBottom: 0 }}><div className="tt">{s.t('jeyp_toggle')}<small>{s.t('jeyp_toggle_d')}</small></div><Toggle v={toJeyp} on={setToJeyp} /></div> : null}{solo && t.k === 'audio' && toJeyp && audSplit(rand).join() === 'public' ? <div className="cp-att" style={{ padding: '8px 14px', margin: '4px 10px 8px' }}><div className="row2" style={{ gap: 8 }}><input value={jtitle} maxLength={50} onChange={(e) => setJtitle(e.target.value)} placeholder={s.t('jeyp_title_ph')} style={{ flex: 1, border: 0, background: 'none', outline: 'none', fontSize: 15, color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 }} /><small style={{ color: 'var(--sub)' }}>{jtitle.length}/50</small></div></div> : null}</div>)}
-    {jsrc ? <div className="cp-att row2" style={{ gap: 10 }}><HIcon k="jeyp" size={20} /><div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 14.5 }}>{jsrc.title}</b><div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{s.t('jeyp_by')} @{jsrc.owner} · #{jsrc.id}</div></div><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setJsrc(null)} /></div> : null}
+    {jsrc ? <div className="cp-att"><div className="row2" style={{ gap: 10 }}><HIcon k="jeyp" size={20} /><div style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: 14.5 }}>{jsrc.title}</b><div style={{ color: 'var(--sub)', fontSize: 12.5 }}>{s.t('jeyp_by')} @{jsrc.owner} · #{jsrc.id}</div></div><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setJsrc(null)} /></div><RangeRow src={`/jeyp/${jsrc.id}/file`} secs={jsrc.fullSecs ?? jsrc.secs} value={jr ?? (jsrc.to ? [jsrc.from!, jsrc.to] : undefined)} on={setJr} /></div> : null}
     {nImg ? <div className="cp-att" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>{atts.filter((x) => x.k === 'image').map((t) => <div key={t.id} style={{ position: 'relative', width: 104, height: 104, borderRadius: 16, overflow: 'hidden', background: 'rgba(0,0,0,.06)' }}>
       <img src={t.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
       <button className="tap" aria-label="Hapus" onClick={() => drop(t)} style={{ position: 'absolute', top: 6, right: 6, width: 28, height: 28, borderRadius: 14, background: 'rgba(0,0,0,.55)', color: '#fff', display: 'grid', placeItems: 'center' }}><Icon n="close_rounded" size={17} /></button></div>)}</div> : null}
@@ -339,7 +343,7 @@ export function ComposeScreen() {
       {tool('schedule_rounded', s.t('cp_expire'), expOpen || (exp.custom && !!expMs(exp)), () => setExpOpen((v) => !v))}
       {tool('lock_rounded', s.t('cp_sched'), schOpen || (sch.custom && !!expMs(sch)), () => setSchOpen((v) => !v))}
       {tool('link_rounded', s.t('cp_link'), linkOpen || media.length > 0, () => setLinkOpen((v) => !v))}
-      {tool('jeyp', s.t('jeyp'), !!jsrc, async () => { const a = await pickJeyp(); if (a) setJsrc(a); }, !!editId || bgmAtt)}
+      {tool('jeyp', s.t('jeyp'), !!jsrc, async () => { const a = await pickJeyp(); if (a) { setJsrc(a); setJr(undefined); } }, !!editId || bgmAtt)}
     </div>
     <div className="cp-sec">
       <Pick label={s.t('who_see')} value={rand} opts={withLabels(uploadAud)} on={async (v) => { setRand(v); if (audSplit(v).includes('accounts') && !Object.keys(picked).length) { const r = await sheet<Record<string, any>>((close) => <AccountPick init={picked} close={close as any} />); if (r) { setPicked(r); if (!Object.keys(r).length) { const l = audSplit(v).filter((x) => x !== 'accounts'); setRand(l.length ? l.join(',') : 'public'); } } } }} />

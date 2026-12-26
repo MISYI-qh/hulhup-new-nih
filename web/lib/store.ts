@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import S from '@/content/i18n.json';
 import { API } from './api';
+import { getClip, setClip, type Range } from './clip';
 
 const T = S as unknown as Record<string, [string, string]>;
 export class ApiErr extends Error { constructor(public code: string) { super(code); } }
@@ -52,6 +53,7 @@ export class A {
     this.unlockAt = Number(j.unlock_at ?? 0); this.hidden = Array.isArray(j.hidden) ? j.hidden.map(String) : []; this.lock = Array.isArray(j.lock) ? j.lock.map(String) : [];
     // tiap berkas membawa jenis & penanda backsound; data lama (tanpa kind/bgm) dilengkapi dari kind & bgm_idx post
     this.files = (Array.isArray(j.files) ? j.files : (j.url ?? '') === '' ? [] : [{ url: j.url, secs: j.secs ?? 0 }]).map((f: any, i: number) => ({ ...f, kind: f.kind ?? (this.kind === 'image' || this.kind === 'video' ? this.kind : 'audio'), bgm: f.bgm ?? (this.bgm && i === this.bgmIdx) }));
+    for (const f of this.files as any[]) setClip(f.url, f.from, f.to);
     if (this.kind === 'mixed') this.url = this.files.find((f) => f.kind !== 'image')?.url ?? ''; // pemutar (Acak, daftar) hanya untuk audio, bukan foto
   }
   toJson() {
@@ -405,24 +407,33 @@ export class Store {
 
   // ---------- pemutar ----------
   /** Waktu putar saat ini (ms), dibaca langsung dari elemen audio agar animasi tidak bergantung pada render React. */
-  get nowMs(): number { return this.p ? this.p.currentTime * 1000 : 0; }
+  private clip?: Range; private bgClip?: Range; private clipT: any = 0; private bgT: any = 0;
+  private rel(sec: number) { const c = this.clip; return c ? Math.max(0, Math.min(c[1] - c[0], sec * 1000 - c[0])) : sec * 1000; }
+  get nowMs(): number { return this.p ? this.rel(this.p.currentTime) : 0; }
   private sm = { ct: -1, ts: 0 };
   /** Waktu putar yang dihaluskan: currentTime di browser naik berundak (20–250 ms), jadi disisipkan per frame supaya gerak progres tidak patah. */
   get nowSmooth(): number {
     const p = this.p; if (!p) return 0;
     const ct = p.currentTime * 1000, now = performance.now();
-    if (p.paused || p.ended) { this.sm.ct = ct; this.sm.ts = now; return ct; }
-    if (ct !== this.sm.ct) { this.sm.ct = ct; this.sm.ts = now; return ct; }
-    return ct + Math.min(250, (now - this.sm.ts) * (p.playbackRate || 1));
+    if (p.paused || p.ended) { this.sm.ct = ct; this.sm.ts = now; return this.rel(ct / 1000); }
+    if (ct !== this.sm.ct) { this.sm.ct = ct; this.sm.ts = now; return this.rel(ct / 1000); }
+    return this.rel((ct + Math.min(250, (now - this.sm.ts) * (p.playbackRate || 1))) / 1000);
   }
   private audio(): HTMLAudioElement {
     if (!this.p) {
       const p = this.p = new Audio();
-      p.addEventListener('timeupdate', () => { this.pos = Math.floor(p.currentTime * 1000); });
-      p.addEventListener('loadedmetadata', () => { this.dur = Math.floor((p.duration || 0) * 1000); });
-      p.addEventListener('ended', () => { this.playing = null; this.scope = null; if (this.dur > 0) this.pos = this.dur; this.notify(); });
+      p.addEventListener('timeupdate', () => { this.pos = Math.floor(this.rel(p.currentTime)); });
+      p.addEventListener('loadedmetadata', () => { const c = this.clip; if (c) p.currentTime = c[0] / 1000; this.dur = c ? c[1] - c[0] : Math.floor((p.duration || 0) * 1000); });
+      p.addEventListener('ended', () => this.ended());
     }
     return this.p;
+  }
+  private ended() { clearInterval(this.clipT); this.playing = null; this.scope = null; if (this.dur > 0) this.pos = this.dur; this.notify(); }
+  /** Menjaga pemutar tetap di dalam potongan: lewat batas akhir kembali ke awal (atau selesai bila tidak berulang). */
+  private keep(p: HTMLAudioElement, c: Range, done: () => void) {
+    if (p.paused || p.readyState < 1 || p.seeking) return;
+    const ms = p.currentTime * 1000;
+    if (ms >= c[1]) { if (p.loop) p.currentTime = c[0] / 1000; else { p.pause(); done(); } } else if (ms < c[0] - 300) p.currentTime = c[0] / 1000;
   }
   private async src(url: string): Promise<string> {
     const b = await Api.bytes(url);
@@ -441,6 +452,8 @@ export class Store {
     const u = await this.src(url);
     if (this.playing !== key) return;
     if (this.objUrl) URL.revokeObjectURL(this.objUrl); this.objUrl = u.startsWith('blob:') ? u : '';
+    clearInterval(this.clipT); const c = this.clip = getClip(url);
+    if (c) this.clipT = setInterval(() => this.keep(p, c, () => this.ended()), 40);
     p.src = u; p.playbackRate = this.rate;
     try { await p.play(); } catch (e) { this.playing = null; this.notify(); throw e; }
   }
@@ -460,6 +473,8 @@ export class Store {
     try {
       this.bg.pause(); const u = await this.src(url); if (tok !== this.bgTok) return;
       if (this.bgUrl) URL.revokeObjectURL(this.bgUrl); this.bgUrl = u.startsWith('blob:') ? u : '';
+      clearInterval(this.bgT); const c = this.bgClip = getClip(url), b = this.bg;
+      if (c) { b.onloadedmetadata = () => { b.currentTime = c[0] / 1000; }; this.bgT = setInterval(() => this.keep(b, c, () => {}), 40); } else b.onloadedmetadata = null;
       this.bg.src = u; this.bg.volume = this.bgmMuted ? 0 : 1; await this.bg.play();
     } catch { if (tok === this.bgTok) { this.bgmKey = null; this.bgScope = null; this.notify(); } } // peramban memblokir putar otomatis: dicoba lagi nanti
   }
