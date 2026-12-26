@@ -35,6 +35,8 @@ class JeypItem(j: org.json.JSONObject) {
     val id = j.optInt("id"); val title = j.optString("title"); val secs = j.optInt("secs"); val created = j.optLong("created"); val owner = j.optString("owner"); val name = j.optString("name"); val mine = j.optBoolean("mine"); val album = j.optBoolean("album"); val cover = j.optBoolean("cover"); var saved by mutableStateOf(j.optBoolean("saved"))
     var liked by mutableStateOf(j.optBoolean("liked")); var likes by mutableIntStateOf(j.optInt("likes")); var comments by mutableIntStateOf(j.optInt("comments"))
     var uses by mutableIntStateOf(j.optInt("uses")); var plays by mutableIntStateOf(j.optInt("plays"))
+    val fullSecs = j.optInt("full_secs", secs); val from = j.optInt("from", 0); val to = j.optInt("to", 0)
+    init { Clips.set("/jeyp/$id/file", j) }
 }
 
 /** Salinan offline audio Jeyp: yang diputar (maks 40, tertua dibuang) dan yang disimpan (tidak dibuang). */
@@ -385,12 +387,13 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
     val s = Store; val sc = rememberCoroutineScope()
     var clip by remember { mutableStateOf<AudioClip?>(null) }; var cover by remember { mutableStateOf<MediaClip?>(null) }
     var title by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }
+    var range by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     val coverBmp = remember(cover) { cover?.bmp?.asImageBitmap() }
     suspend fun pickCover() {
         val u = Plat.pickGallery(false) ?: return
         try { val m = MediaPrep.image(Store.app, u); if (m == null) toast(s.t("media_fail"), true) else cover = m } catch (e: ApiErr) { toast(s.err(e), true) }
     }
-    suspend fun pickAudio() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c }
+    suspend fun pickAudio() { val c = sheet<AudioClip> { done -> RecordSheet { done(it) } } ?: return; Store.stop(); clip = c; range = null }
     suspend fun send() {
         val c = clip; val cv = cover
         if (c == null) { toast(s.t("jeyp_need_audio"), true); return }
@@ -398,7 +401,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
         if (title.isBlank()) { toast(s.t("jeyp_need_title"), true); return }
         busy = true
         try {
-            val r = Api.multi("/jeyp", c.paket(), mapOf("secs" to "${c.secs}", "title" to title.trim(), "album" to "1"))
+            val r = Api.multi("/jeyp", c.paket(), mapOf("secs" to "${c.secs}", "title" to title.trim(), "album" to "1") + rangeQuery(range))
             val id = r.optInt("id")
             if (id > 0) Api.multi("/jeyp/$id/cover", cv.bytes, emptyMap())
             toast(s.t("jeyp_posted")); Nav.back()
@@ -423,6 +426,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
                     HText(if (clip != null) "${s.t("jeyp_audio_ok")} · ${clip!!.secs}s" else s.t("jeyp_pick_audio"), 15f, FontWeight.SemiBold)
                 }
             }
+            clip?.let { c -> RangeRow({ c.bytes }, c.secs, range) { range = it } }
             Box(Modifier.padding(top = 10.dp).navigationBarsPadding()) { PBtn(s.t("jeyp_publish"), { sc.launch { send() } }, loading = busy) }
         }
     }

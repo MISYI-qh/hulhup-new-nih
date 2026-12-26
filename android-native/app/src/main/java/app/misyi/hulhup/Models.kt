@@ -41,6 +41,11 @@ class A(val j: JSONObject) {
     val hidden: List<String> = (j.optJSONArray("hidden") ?: JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) } }
     val lock: List<String> = (j.optJSONArray("lock") ?: JSONArray()).let { a -> (0 until a.length()).map { a.optString(it) } }
     val files: List<JSONObject> = j.optJSONArray("files")?.objects() ?: if (url.isEmpty()) emptyList() else listOf(JSONObject().put("url", url).put("secs", secs))
+    init {
+        for (f in files) Clips.set(f.optString("url"), f)
+        // salinan offline: berkas utama diganti "file:...", potongannya ikut
+        if (url.startsWith("file:")) files.firstOrNull()?.let { Clips.set(url, it) }
+    }
 
     /** Jenis berkas ke-i: audio | image | video. Respons tanpa jenis per berkas memakai jenis post. */
     fun fileKind(i: Int): String = files.getOrNull(i)?.optString("kind", "")?.ifEmpty { null } ?: (if (kind == "mixed") "audio" else kind)

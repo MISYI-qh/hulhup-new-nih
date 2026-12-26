@@ -425,8 +425,9 @@ object Store {
             if (b == null) { b = Api.bytes(url); if (b != null) { if (bgCache.size > 6) bgCache.remove(bgCache.keys.first()); bgCache[url] = b } }
             if (tok != bgTok) return
             bg.volume = if (bgmMuted) 0f else 1f
-            b ?: throw ApiErr("network")
-            bg.setMediaSource(source(b)); bg.prepare(); bg.play()
+            val cut = Clips.apply(url, b ?: throw ApiErr("network"))
+            if (tok != bgTok) return
+            bg.setMediaSource(source(cut)); bg.prepare(); bg.play()
         } catch (_: Exception) { if (tok == bgTok) { bgmKey = null; bgScope = null; poke() } }
     }
     fun stopBgm() { bgTok++; bgmKey = null; bgScope = null; try { bg.stop() } catch (_: Exception) {}; poke() }
@@ -449,7 +450,9 @@ object Store {
         if (playing != key) return
         b ?: throw ApiErr("network")
         if (jid != null) JeypOff.keep(jid, b)
-        p.setMediaSource(source(b)); p.prepare(); p.playbackParameters = PlaybackParameters(rate); p.play()
+        val cut = Clips.apply(url, b)
+        if (playing != key) return
+        p.setMediaSource(source(cut)); p.prepare(); p.playbackParameters = PlaybackParameters(rate); p.play()
         p.addListener(endListener)
     }
     private var onBytesEnd: (() -> Unit)? = null

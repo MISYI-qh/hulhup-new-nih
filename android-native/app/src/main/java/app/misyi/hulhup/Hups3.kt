@@ -280,7 +280,7 @@ fun flatThread(cmts: List<JSONObject>, openT: List<Int>, hl: Int?): List<Pair<JS
 
 // ---------- tulis post ----------
 /** Satu audio di penulis post: klip hasil rekam/pilih, dan apakah dipakai sebagai backsound. */
-class AudioDraft(val clip: AudioClip, bgm: Boolean = false) { var bgm by mutableStateOf(bgm) }
+class AudioDraft(val clip: AudioClip, bgm: Boolean = false) { var bgm by mutableStateOf(bgm); var range by mutableStateOf<Pair<Int, Int>?>(null) }
 private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, bytes) else packMeta(orig ?: ByteArray(0), bytes)
 
 @Composable fun ComposePage(quote0: String? = null, editId: Int? = null) {
@@ -291,6 +291,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
     var pprof by remember { mutableStateOf(true) }
     var busy by remember { mutableStateOf(false) }
     var toJeyp by remember { mutableStateOf(false) }; var jeypSrc by remember { mutableStateOf<JeypItem?>(Store.pendingJeyp.also { Store.pendingJeyp = null }) }; var jtitle by remember { mutableStateOf("") }
+    var jeypRange by remember { mutableStateOf<Pair<Int, Int>?>(null) } // null = ikut bawaan Jeyp
     var rand by remember { mutableStateOf("public") }
     var picked by remember { mutableStateOf<Map<String, JSONObject>>(emptyMap()) }
     val media = remember { mutableStateListOf<String>() }
@@ -353,17 +354,17 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
         if (jOnly) {
             busy = true
             val c = clips[0].clip
-            try { Api.multi("/jeyp", c.paket(), mapOf("secs" to "${c.secs}", "title" to jtitle.trim())); Nav.back(); toast(s.t("jeyp_posted")) } catch (e: Exception) { toast(s.err(e), true); busy = false }
+            try { Api.multi("/jeyp", c.paket(), mapOf("secs" to "${c.secs}", "title" to jtitle.trim()) + rangeQuery(clips[0].range)); Nav.back(); toast(s.t("jeyp_posted")) } catch (e: Exception) { toast(s.err(e), true); busy = false }
             return
         }
         if (audSplit(rand).contains("accounts") && picked.isEmpty()) { toast(s.t("e_need_accounts"), true); return }
         if (photos.size > photoLeft) { toast(s.t("e_photo_limit"), true); return }
         // Rencana berkas: backsound paling depan, lalu audio biasa, lalu foto; diunggah satu per satu persis berurutan.
-        val bgmClip = clips.firstOrNull { it.bgm }?.clip; val audios = clips.filter { !it.bgm }.map { it.clip }
+        val bgmDraft = clips.firstOrNull { it.bgm }; val audios = clips.filter { !it.bgm }
         val kinds = listOfNotNull(if (hasBgm) "bgm" else null) + List(audios.size) { "audio" } + List(photos.size) { "image" }
         suspend fun upload(pid: Int) {
-            bgmClip?.let { Api.multi("/posts/$pid/audio", it.paket(), mapOf("secs" to "${it.secs}")) } // backsound dari Jeyp sudah diisi server
-            audios.forEach { Api.multi("/posts/$pid/audio", it.paket(), mapOf("secs" to "${it.secs}")) }
+            bgmDraft?.let { Api.multi("/posts/$pid/audio", it.clip.paket(), mapOf("secs" to "${it.clip.secs}") + rangeQuery(it.range)) } // backsound dari Jeyp sudah diisi server
+            audios.forEach { Api.multi("/posts/$pid/audio", it.clip.paket(), mapOf("secs" to "${it.clip.secs}") + rangeQuery(it.range)) }
             photos.forEach { Api.multi("/posts/$pid/audio", it.paket(), mapOf("secs" to "${it.secs}")) }
         }
         fun blurOf(b: JSONObject) { photos.firstOrNull()?.bmp?.let { bm -> MediaPrep.blur(bm).takeIf { it.isNotEmpty() }?.let { b.put("blur", it) } } }
@@ -389,7 +390,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             val b = JSONObject().put("text", t).put("files", JSONArray(kinds))
             b.put("pprof", pprof).put("in_rand", inR).put("in_hups", inH).put("ai_view", aiV).put("ai_comment", aiC && aiV).put("rand", JSONArray(audSplit(rand))).put("to", JSONArray(picked.keys.toList()))
             val js = jeypSrc
-            if (js != null) b.put("bgm_src", js.id) else if (jeypOn) b.put("in_jeyp", true).put("jeyp_title", jtitle.trim())
+            if (js != null) { b.put("bgm_src", js.id); jeypRange?.let { b.put("bgm_from", it.first).put("bgm_to", it.second) } } else if (jeypOn) b.put("in_jeyp", true).put("jeyp_title", jtitle.trim())
             if (photos.isNotEmpty()) blurOf(b)
             if (media.isNotEmpty()) b.put("media", JSONArray(media.toList()))
             if (pd != null) b.put("poll", pd.json())
@@ -459,6 +460,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
                     Column {
                         AudioSlot(ac.clip, playingClip === ac.clip, { sc.launch { play(ac.clip) } }, if (busy) null else ({ sc.launch { add(i) } })) { if (playingClip === ac.clip) { Store.stop(); playingClip = null }; clips.remove(ac) }
                         if (ac.bgm) HText(s.t("cp_bgm"), 12.5f, FontWeight.Bold, sub(), modifier = Modifier.padding(10.dp, 6.dp, 6.dp, 2.dp))
+                        RangeRow({ ac.clip.bytes }, ac.clip.secs, ac.range) { ac.range = it }
                         if (jeypOk && audSplit(rand) == listOf("public")) Row(Modifier.padding(10.dp, 4.dp, 6.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) { HText(s.t("jeyp_toggle"), 15f, FontWeight.SemiBold); HText(s.t("jeyp_toggle_d"), 12f, color = sub()) }
                             Toggle(toJeyp) { toJeyp = it }
@@ -473,10 +475,12 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
                     }
                 }
             }
-            jeypSrc?.let { js -> Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            jeypSrc?.let { js -> Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) {
                 HIcon(HK.jeyp, size = 20.dp, color = ink()); Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) { HText(js.title, 14.5f, FontWeight.ExtraBold, maxLines = 1); HText("${s.t("jeyp_by")} @${js.owner} · #${js.id}", 12.5f, color = sub()) }
                 Tap(onTap = { jeypSrc = null }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+                }
+                RangeRow({ Api.bytes("/jeyp/${js.id}/file") }, js.fullSecs, jeypRange ?: if (js.to > 0) js.from to js.to else null) { jeypRange = it }
             } }
             trimReq?.let { (tu, td) ->
                 val maxStart = ((td - 20_000L).coerceAtLeast(0L)) / 1000f
@@ -519,7 +523,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
                 ToolBtn(s.t("cp_expire"), Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0), true, Modifier.weight(1f)) { expOpen = !expOpen }
                 ToolBtn(s.t("cp_sched"), Icons.Rounded.Lock, schOpen || (sch.custom && sch.ms() > 0), true, Modifier.weight(1f)) { schOpen = !schOpen }
                 ToolBtn(s.t("cp_link"), Icons.Rounded.Link, linkOpen || media.isNotEmpty(), true, Modifier.weight(1f)) { linkOpen = !linkOpen }
-                ToolBtn(s.t("jeyp"), null, jeypSrc != null, editId == null && clips.none { it.bgm }, Modifier.weight(1f)) { sc.launch { val a = pickJeyp(); if (a != null) jeypSrc = a } }
+                ToolBtn(s.t("jeyp"), null, jeypSrc != null, editId == null && clips.none { it.bgm }, Modifier.weight(1f)) { sc.launch { val a = pickJeyp(); if (a != null) jeypSrc = a; jeypRange = null } }
             }
             Section {
             Pick(s.t("who_see"), rand, withLabels(uploadAud)) { v -> rand = v; if (audSplit(v).contains("accounts") && picked.isEmpty()) sc.launch { pickAcc() } }
