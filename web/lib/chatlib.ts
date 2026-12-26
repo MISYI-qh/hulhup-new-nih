@@ -118,9 +118,9 @@ export const reactBody = (target: number, emoji: string): Body => ({ t: 'react',
 
 // ---------- media (terenkripsi) ----------
 const mediaCache = new Map<string, Promise<string>>();
-export async function uploadMedia(bytes: Uint8Array): Promise<{ id: string; key: string }> {
+export async function uploadMedia(to: string, bytes: Uint8Array): Promise<{ id: string; key: string }> {
   const { key, data } = await E.encryptMedia(bytes); if (data.length > 4 * 1024 * 1024) throw bad('too_big');
-  const j = await Api.send('/chats/media', data as any); H.putMedia(store.me!.username, `${j.id}`, new Uint8Array(data).buffer as ArrayBuffer).catch(() => {}); return { id: `${j.id}`, key };
+  const j = await Api.send(`/chats/media?to=${encodeURIComponent(to)}`, data as any); H.putMedia(store.me!.username, `${j.id}`, new Uint8Array(data).buffer as ArrayBuffer).catch(() => {}); return { id: `${j.id}`, key };
 }
 async function download(id: string): Promise<ArrayBuffer> {
   const r = await fetch(API + `/chats/media/${encodeURIComponent(id)}`, { headers: Api.headers() }); if (!r.ok) throw bad('not_found');

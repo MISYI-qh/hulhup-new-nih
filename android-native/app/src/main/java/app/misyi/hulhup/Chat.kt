@@ -176,10 +176,10 @@ object Chat {
     fun rememberOwn(id: Int, b: JSONObject) { knownOwn[id] = CBody(b) }
 
     // ── media terenkripsi ──
-    suspend fun uploadMedia(bytes: ByteArray): Pair<String, String> {
+    suspend fun uploadMedia(to: String, bytes: ByteArray): Pair<String, String> {
         val e = withContext(Dispatchers.Default) { E2e.encryptMedia(bytes) }
         if (e.data.size > 4 * 1024 * 1024) throw ApiErr("too_big")
-        val j = Api.raw("/chats/media", e.data, "application/octet-stream")
+        val j = Api.raw("/chats/media?to=${enc(to)}", e.data, "application/octet-stream")
         return Pair(j.str("id"), e.key)
     }
     suspend fun mediaBytes(id: String, key: String, cache: Boolean = true): ByteArray {

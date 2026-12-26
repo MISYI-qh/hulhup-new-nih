@@ -224,7 +224,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
                 try {
                     var body = meta; var mid: String? = null
                     if (bytes != null) {
-                        val u = up ?: Chat.uploadMedia(bytes).also { up = it }
+                        val u = up ?: Chat.uploadMedia(user, bytes).also { up = it }
                         mid = u.first; body = JSONObject(meta.toString()).put("media", u.first).put("key", u.second)
                     }
                     val j = Chat.send(user, kind, body, cid, o, mid)

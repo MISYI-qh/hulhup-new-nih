@@ -238,7 +238,7 @@ function Screen2({ user }: { user: string }) {
     if (!f) return; if (!can || byMe || noKey) return; const o = opts(true); if (!o) return;
     try {
       const { blob } = await prepImage(f); const bmp = await createImageBitmap(blob); const w = bmp.width, h = bmp.height; bmp.close?.(); const bytes = new Uint8Array(await blob.arrayBuffer());
-      enqueue('image', { t: 'image', media: '', key: '', mime: blob.type || 'image/jpeg', w, h, reply }, o, async () => { const u = await uploadMedia(bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+      enqueue('image', { t: 'image', media: '', key: '', mime: blob.type || 'image/jpeg', w, h, reply }, o, async () => { const u = await uploadMedia(user, bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
     } catch (e) { toast(t((e as any)?.message === 'too_big' ? 'chat_e_too_big' : 'chat_e_bad_file'), { bad: true }); }
   };
   const audLen = (f: Blob) => new Promise<number>((res) => { const u = URL.createObjectURL(f), a = new Audio(); a.preload = 'metadata'; const d = (v: number) => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => d(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => d(0); a.src = u; });
@@ -247,7 +247,7 @@ function Screen2({ user }: { user: string }) {
     const secs = await audLen(f); const kecil = secs <= 180 || f.size > 4 * 1024 * 1024 - 64 ? await prepAudio(f) : null; const isi: Blob = kecil?.blob ?? f;
     if (isi.size > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; }
     const bytes = new Uint8Array(await isi.arrayBuffer());
-    enqueue('audio', { t: 'audio', media: '', key: '', mime: isi.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, async () => { const u = await uploadMedia(bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+    enqueue('audio', { t: 'audio', media: '', key: '', mime: isi.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, async () => { const u = await uploadMedia(user, bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
   };
   const startRec = async () => {
     if (!can || byMe || noKey) return; const MR = (window as any).MediaRecorder; if (!MR || !navigator.mediaDevices?.getUserMedia) { toast(t('chat_e_no_mic'), { bad: true }); return; }
@@ -263,7 +263,7 @@ function Screen2({ user }: { user: string }) {
       const secs = Math.max(1, Math.round((Date.now() - t0) / 1000)), blob = new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] }), o = opts(true); if (!o) return;
       const wave = Array.from({ length: 40 }, (_, i) => { const a = Math.floor((i * amp.length) / 40), z = Math.max(a + 1, Math.floor(((i + 1) * amp.length) / 40)); let m = 0; for (let j = a; j < z && j < amp.length; j++) m = Math.max(m, amp[j]); return Math.min(31, Math.round(Math.sqrt(m) * 31)); });
       const bytes = new Uint8Array(await blob.arrayBuffer()); if (bytes.length > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; }
-      enqueue('voice', { t: 'voice', media: '', key: '', mime: blob.type, secs, wave, reply }, o, async () => { const u = await uploadMedia(bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+      enqueue('voice', { t: 'voice', media: '', key: '', mime: blob.type, secs, wave, reply }, o, async () => { const u = await uploadMedia(user, bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
     };
     recR.current = { stop: (send) => { go = send; if (mr.state !== 'inactive') mr.stop(); } }; mr.start(); setRec({ secs: 0 });
   };
