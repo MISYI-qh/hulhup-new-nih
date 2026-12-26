@@ -1156,3 +1156,44 @@ test('chat: server hanya menyimpan 5 pesan terakhir setelah kedua sisi menyimpan
   await saved(a, 'bkb', [lk, ...more]); await saved(b, 'bka', [lk, ...more]);
   assert.ok((await list(a, 'bkb')).some((x) => x.id === lk && x.env));
 });
+
+test('potongan durasi: post, backsound Jeyp, dan Jeyp memutar hanya bagian yang dipilih', async () => {
+  const t = await reg('klip');
+  const ip = '9.9.9.77';
+  const go = (method, path, o = {}) => call(method, path, { token: t, ip, ...o });
+  const post = async (body) => { const r = await go('POST', '/posts', { body: { in_rand: true, in_hups: true, text: 'klip', ...body } }); assert.ok(r.id, JSON.stringify(r)); return r.id; };
+  const up = (id, q) => go('POST', `/posts/${id}/audio?${q}`, { raw: mp3() });
+  const read = async (id) => (await go('GET', `/posts/${id}`)).post;
+
+  const a = await post({ audios: 1 });
+  assert.equal((await up(a, 'secs=60&from=10000&to=22000')).ok, true);
+  let p = await read(a);
+  assert.deepEqual([p.files[0].from, p.files[0].to, p.files[0].secs, p.secs], [10000, 22000, 12, 12]);
+
+  const full = await post({ audios: 1 }); // tanpa pilihan: utuh
+  await up(full, 'secs=60&from=0&to=60000');
+  p = await read(full);
+  assert.deepEqual([p.files[0].from, p.files[0].secs], [undefined, 60]);
+
+  const bad = await post({ audios: 1 });
+  assert.equal((await up(bad, 'secs=60&from=30000&to=30200')).error, 'bad_clip');
+
+  const two = await post({ files: ['audio', 'audio'] });
+  await up(two, 'secs=30'); await up(two, 'secs=40&from=5000&to=8000');
+  p = await read(two);
+  assert.deepEqual([p.files[0].secs, p.files[0].from, p.files[1].secs, p.files[1].from, p.files[1].to], [30, undefined, 3, 5000, 8000]);
+
+  // Jeyp: bagian bawaan; backsound boleh memilih bagian lain dari berkas utuh
+  const j = await go('POST', '/jeyp?title=lagu&secs=90&from=20000&to=35000', { raw: mp3() });
+  assert.ok(j.id, JSON.stringify(j));
+  const it = (await go('GET', '/jeyp')).items.find((x) => x.id === j.id);
+  assert.deepEqual([it.secs, it.full_secs, it.from, it.to], [15, 90, 20000, 35000]);
+  const inherit = await post({ files: ['bgm'], bgm_src: j.id });
+  p = await read(inherit);
+  assert.deepEqual([p.files[0].from, p.files[0].to, p.files[0].secs], [20000, 35000, 15]);
+  const own = await post({ files: ['bgm'], bgm_src: j.id, bgm_from: 40000, bgm_to: 85000 });
+  p = await read(own);
+  assert.deepEqual([p.files[0].from, p.files[0].to, p.files[0].secs], [40000, 85000, 45]);
+  const whole = await post({ files: ['bgm'], bgm_src: j.id, bgm_from: 0, bgm_to: 90000 });
+  assert.equal((await read(whole)).files[0].from, undefined);
+});

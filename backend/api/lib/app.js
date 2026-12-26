@@ -21,6 +21,14 @@ const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 4 * 
 // Batas badan permintaan Vercel 4,5 MB: berkas dikompres di perangkat, yang disimpan maks 4 MB (±15 menit audio 32 kbps). Durasi bebas.
 const MAX_IMG = 4 * 1024 * 1024, MAX_AUDIO = 4 * 1024 * 1024, MAX_SECS = 6 * 3600;
 const secsOf = (v) => Math.min(MAX_SECS, Math.max(1, parseInt(v, 10) || 1));
+/** Potongan yang diputar (ms) dari berkas berdurasi `secs`; berkas aslinya tidak diubah. null = utuh. */
+function okClip(from, to, secs) {
+  if (from === undefined && to === undefined) return null;
+  const end = secs * 1000, f = Number(from), t = Math.min(Number(to), end);
+  if (!Number.isInteger(f) || !Number.isInteger(t) || f < 0 || t - f < 1000) throw new ApiErr('bad_clip');
+  return f === 0 && t >= end ? null : [f, t];
+}
+const clipSecs = (c) => Math.max(1, Math.round((c[1] - c[0]) / 1000));
 const MAX_PACK = 4 * 1024 * 1024 + 400 * 1024; // paket foto profil + berkas asli untuk Deks (batas badan Vercel 4,5 MB)
 
 /** Paket foto profil dari klien: 'DKS1' + jenis(1) + panjang(4) + berkas asli/sidecar untuk Deks + foto yang disimpan. Tanpa 'DKS1' = foto biasa. */
@@ -148,7 +156,7 @@ function planOf(a) {
 }
 const kindOfPlan = (pl) => { const im = pl.filter((x) => x === 'image').length; return im && im === pl.length ? 'image' : im ? 'mixed' : 'audio'; };
 
-const AUD_SQL = `select a.plan, a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by, (select tj.title from jeyp tj where tj.id=a.bgm_src) bgm_title,
+const AUD_SQL = `select a.plan, a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, a.clips, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by, (select tj.title from jeyp tj where tj.id=a.bgm_src) bgm_title,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
@@ -158,12 +166,13 @@ function avx(a, reveal) {
   const lk = reveal ? [] : lockedOf(a);
   const hideText = lk.includes('text'), hideMedia = lk.includes('media');
   const gone = a.file_gone === true, bgmGone = a.bgm_gone === true;
+  const cl = a.clips || {};
   const hideK = (k) => lk.includes(k === 'image' || k === 'video' ? 'media' : 'audio');
-  const files = gone ? [] : Array.from({ length: na }, (_, i) => ({ k: plan[i] || 'audio', i }))  .filter((x) => !hideK(x.k) && !(bgmGone && x.k === 'bgm')).map(({ k, i }) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: i === 0 ? a.secs : 0, kind: k === 'image' || k === 'video' ? k : 'audio', bgm: k === 'bgm' }));
+  const files = gone ? [] : Array.from({ length: na }, (_, i) => ({ k: plan[i] || 'audio', i }))  .filter((x) => !hideK(x.k) && !(bgmGone && x.k === 'bgm')).map(({ k, i }) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: cl[i] ? clipSecs(cl[i]) : i === 0 ? a.secs : 0, ...(cl[i] ? { from: cl[i][0], to: cl[i][1] } : {}), kind: k === 'image' || k === 'video' ? k : 'audio', bgm: k === 'bgm' }));
   const hideFiles = !files.length && na > 0;
   return {
     unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
-    id: Number(a.id), gone, kind: a.plan ? kindOfPlan(plan) : (a.kind || 'audio'), ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
+    id: Number(a.id), gone, kind: a.plan ? kindOfPlan(plan) : (a.kind || 'audio'), ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: cl[0] ? clipSecs(cl[0]) : a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
     created: Number(a.created), edited: a.edited_at ? Number(a.edited_at) : 0, likes: a.likes, plays: a.plays || 0, views: a.views || 0, liked: a.liked, owner: a.ou, owner_name: a.oname,
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
     long: !hideText && Number(a.body_len || 0) > String(a.descr || '').length, in_rand: a.in_rand !== false, in_hups: a.in_hups === true,
@@ -721,7 +730,7 @@ route('PATCH', /^\/audios\/(\d+)$/, async (c, m) => {
       if (to) { await tq.query('delete from audio_to where audio_id=$1', [a.id]); for (const x of to) await tq.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [a.id, x]); }
       if (file !== 'keep') {
         await tq.query('delete from post_audios where post_id=$1', [a.id]);
-        await tq.query(`update audios set bgm_gone=false, store=null, blob_key=null, mime=null, secs=0, kind=$2, n_audio=$3, pending=$4, bgm=$5, bgm_idx=0, plan=$6, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, !!rp && rp[0] === 'bgm', rp && rp.length ? rp.join(',') : null]);
+        await tq.query(`update audios set bgm_gone=false, store=null, blob_key=null, mime=null, secs=0, clips=null, kind=$2, n_audio=$3, pending=$4, bgm=$5, bgm_idx=0, plan=$6, ai=false, ai_kind=null, deks=null where id=$1`, [a.id, mk, nAudio, nAudio > 0, !!rp && rp[0] === 'bgm', rp && rp.length ? rp.join(',') : null]);
         if (charge) for (let i = 0; i < rpImg; i++) await PL.recordUse(tq, Number(a.id), u.id);
         await tq.query('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [a.id]);
       }
@@ -753,7 +762,7 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
 
 // Pemilik audio Jeyp tetap memegang kendali: begitu audionya keluar dari Jeyp atau dihapus, backsound di post yang memanggilnya ikut hilang.
 async function lepasBgm() {
-  const r = await many(`update audios d set store=null, blob_key=null, n_audio=case when d.plan is not null and d.n_audio>1 then d.n_audio else 0 end, bgm=false, bgm_src=null, bgm_gone=true
+  const r = await many(`update audios d set store=null, blob_key=null, n_audio=case when d.plan is not null and d.n_audio>1 then d.n_audio else 0 end, bgm=false, bgm_src=null, bgm_gone=true, clips=d.clips - '0'
     from (select id, store, blob_key from audios where bgm_src is not null) o
     where d.id=o.id and not exists (select 1 from jeyp s where s.id=d.bgm_src)
     returning o.store ostore, o.blob_key okey`);
@@ -1275,11 +1284,12 @@ route('POST', /^\/posts$/, async (c) => {
   }
   const { body, key } = await putText(text, perluKunci(rnd, unlockAt));
   // Backsound dari Jeyp: memakai berkas yang sama (tanpa salinan); berkas baru dihapus hanya bila tak ada yang memakainya lagi.
-  let src = null;
+  let src = null, srcClip = null;
   if (b.bgm_src !== undefined) {
-    const o = await one(`select store, blob_key, mime, secs from jeyp where id=$1`, [b.bgm_src]);
+    const o = await one(`select store, blob_key, mime, secs, clip_from, clip_to from jeyp where id=$1`, [b.bgm_src]);
     if (!o) throw new ApiErr('not_found', 404);
     src = { store: o.store, key: o.blob_key, mime: o.mime, secs: o.secs };
+    srcClip = b.bgm_from === undefined && b.bgm_to === undefined ? (o.clip_to ? [o.clip_from, o.clip_to] : null) : okClip(b.bgm_from, b.bgm_to, o.secs);
   }
   const topic = ''; // label/topik saat membuat post dinonaktifkan (topik lama tetap tampil)
   const jtitle = String(b.jeyp_title ?? '').replace(/\s+/g, ' ').trim();
@@ -1293,6 +1303,7 @@ route('POST', /^\/posts$/, async (c) => {
       for (const x of to) { await t.query('insert into audio_to(audio_id, user_id) values ($1,$2)', [r.rows[0].id, x]); if (!(n > 0)) await notify(t, Number(x), 'sent', u.id, Number(r.rows[0].id)); }
       const pid = Number(r.rows[0].id);
       if (src) await t.query('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, pending=$7, bgm=true, bgm_src=$6 where id=$1', [pid, src.store, src.key, src.mime, src.secs, Number(b.bgm_src), n > 1]);
+      if (srcClip) await t.query('update audios set clips=$2::jsonb where id=$1', [pid, JSON.stringify({ 0: srcClip })]);
       if (topic) await t.query('update audios set topic=$2 where id=$1', [pid, topic]);
       if (nImg && /^[A-Za-z0-9+/=]{20,1600}$/.test(String(b.blur ?? ''))) await t.query('update audios set blur=$2 where id=$1', [pid, b.blur]);
     if (inJeyp) await t.query('update audios set in_jeyp=true, jeyp_at=$2, jeyp_title=$3 where id=$1', [pid, now(), jtitle]);
@@ -1331,12 +1342,14 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
   const secs = kind === 'video' ? Math.min(PL.MAX_VIDEO_SECS, Math.max(1, parseInt(c.query.secs, 10) || 10)) : secsOf(c.query.secs);
+  const clip = kind ? null : okClip(c.query.from, c.query.to, secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime, perluKunci(a.rand, a.unlock_at));
   const dk = have === 0 ? (kind === 'image' ? deksImage(meta || body, meta ? body : null) : kind === 'video' ? deksVideo(body, meta) : deksAudio(meta?.length ? meta : body)) : null; if (dk) logDeks(`u${u.id} post-audio`, dk);
   try {
     if (have === 0) await q('update audios set store=$2, blob_key=$3, mime=$4, secs=$5, ai=$6, ai_kind=$7, deks=$8 where id=$1', [a.id, store, key, mime, secs, dk?.ai ?? false, dk?.kind ?? null, dk ? brief(dk) : null]);
     else await q('insert into post_audios(post_id, idx, store, blob_key, mime, secs) values ($1,$2,$3,$4,$5,$6)', [a.id, have, store, key, mime, secs]);
-    if (have === 0 && a.in_jeyp && a.jeyp_title && !kind) await q('insert into jeyp(owner, title, store, blob_key, mime, secs, created) values ($1,$2,$3,$4,$5,$6,$7)', [u.id, a.jeyp_title, store, key, mime, secs, now()]);
+    if (clip) await q(`update audios set clips = coalesce(clips, '{}'::jsonb) || $2::jsonb where id=$1`, [a.id, JSON.stringify({ [have]: clip })]);
+    if (have === 0 && a.in_jeyp && a.jeyp_title && !kind) await q('insert into jeyp(owner, title, store, blob_key, mime, secs, created, clip_from, clip_to) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)', [u.id, a.jeyp_title, store, key, mime, secs, now(), clip?.[0] ?? null, clip?.[1] ?? null]);
     if (have + 1 >= a.n_audio && !a.sched_at) await q('update audios set pending=false where id=$1', [a.id]);
   } catch (e) { await delAudio(store, key); throw e; }
   if (kind === 'video') await pruneVideos().catch((e) => console.error('prune_fail', e.message));
@@ -1351,7 +1364,7 @@ route('GET', /^\/posts\/(\d+)$/, async (c, m) => {
   const full = await one('select body, body_key from audios where id=$1', [m[1]]);
   const p = (await addTo([av(row)], c.me))[0];
   const ex = await many('select idx, secs from post_audios where post_id=$1 order by idx', [m[1]]);
-  for (const e of ex) if (p.files[e.idx]) p.files[e.idx].secs = e.secs;
+  for (const e of ex) if (p.files[e.idx] && p.files[e.idx].from === undefined) p.files[e.idx].secs = e.secs;
   return { post: p, text: lockedOf(row).includes('text') ? '' : await readText(full.body, full.body_key) };
 });
 
@@ -1437,10 +1450,10 @@ route('POST', /^\/jeyp$/, async (c) => {
   if (!body.length || body.length > MAX_AUDIO) throw new ApiErr('too_big', 413);
   const mime = audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
-  const secs = secsOf(c.query.secs);
+  const secs = secsOf(c.query.secs), clip = okClip(c.query.from, c.query.to, secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime);
   try {
-    const r = await one('insert into jeyp(owner, title, store, blob_key, mime, secs, created, album) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id', [u.id, title, store, key, mime, secs, now(), c.query.album === '1']);
+    const r = await one('insert into jeyp(owner, title, store, blob_key, mime, secs, created, album, clip_from, clip_to) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id', [u.id, title, store, key, mime, secs, now(), c.query.album === '1', clip?.[0] ?? null, clip?.[1] ?? null]);
     return { ok: true, id: Number(r.id) };
   } catch (e) { await delAudio(store, key); throw e; }
 });
@@ -1596,9 +1609,9 @@ route('GET', /^\/jeyp$/, async (c) => {
     if (w) { ps.push(w.from, w.to); cond.push(`(j.created >= $${ps.length - 1} and j.created < $${ps.length})`); }
     ex += ` and (${cond.join(' or ')})`;
   }
-  const rows = await many(`select j.id, j.title, j.secs, j.created, j.album, (j.cover_mime is not null) has_cover, exists(select 1 from jeyp_saves sx where sx.jeyp_id=j.id and sx.user_id=${meId}) saved, exists(select 1 from jeyp_likes lk where lk.jeyp_id=j.id and lk.user_id=${meId}) liked, (select count(*)::int from jeyp_likes lc where lc.jeyp_id=j.id) likes, (select count(*)::int from jeyp_comments cc where cc.jeyp_id=j.id) comments, (select count(*)::int from audios ua where ua.bgm_src=j.id and not ua.hidden) uses, j.plays, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
+  const rows = await many(`select j.id, j.title, j.secs, j.clip_from, j.clip_to, j.created, j.album, (j.cover_mime is not null) has_cover, exists(select 1 from jeyp_saves sx where sx.jeyp_id=j.id and sx.user_id=${meId}) saved, exists(select 1 from jeyp_likes lk where lk.jeyp_id=j.id and lk.user_id=${meId}) liked, (select count(*)::int from jeyp_likes lc where lc.jeyp_id=j.id) likes, (select count(*)::int from jeyp_comments cc where cc.jeyp_id=j.id) comments, (select count(*)::int from audios ua where ua.bgm_src=j.id and not ua.hidden) uses, j.plays, j.owner, u.username, u.name, u.av_ver, u.verified from jeyp j join users u on u.id=j.owner where u.status='active'${ex} order by j.created desc, j.id desc offset ${off} limit ${lim + 1}`, ps);
   const vid = c.me ? Number(c.me.id) : 0;
-  const items = rows.slice(0, lim).map((r) => ({ liked: r.liked === true, likes: Number(r.likes || 0), comments: Number(r.comments || 0), uses: Number(r.uses || 0), plays: Number(r.plays || 0), album: r.album === true, saved: r.saved === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: Number(r.secs), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
+  const items = rows.slice(0, lim).map((r) => ({ liked: r.liked === true, likes: Number(r.likes || 0), comments: Number(r.comments || 0), uses: Number(r.uses || 0), plays: Number(r.plays || 0), album: r.album === true, saved: r.saved === true, cover: r.has_cover === true, id: Number(r.id), title: r.title, secs: r.clip_to ? clipSecs([r.clip_from, r.clip_to]) : Number(r.secs), full_secs: Number(r.secs), ...(r.clip_to ? { from: r.clip_from, to: r.clip_to } : {}), created: Number(r.created), owner: r.username, name: r.name, av_ver: Number(r.av_ver || 0), verified: r.verified === true, mine: vid > 0 && Number(r.owner) === vid }));
   return { items, next: rows.length > lim ? off + lim : 0 };
 });
 
