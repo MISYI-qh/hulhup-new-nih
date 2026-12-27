@@ -72,7 +72,7 @@ suspend fun pickWhen(title: String, note: String): Long? = sheet<Long> { done ->
         }
         DateTimePick(at) { at = it }
         HText(whenFull(at) + if (ok) "" else " · " + s.t("chat_w_bad"), 12.5f, FontWeight.Bold, if (ok) sub() else Heart, modifier = Modifier.padding(top = 10.dp, bottom = 12.dp))
-        PBtn(s.t("chat_w_set"), if (ok) ({ done(at) }) else null, icon = Icons.Rounded.Check)
+        PBtn(s.t("chat_w_set"), if (ok) ({ done(at) }) else null, icon = Wi.check_rounded)
     }
 }
 
@@ -84,13 +84,13 @@ suspend fun pickWhen(title: String, note: String): Long? = sheet<Long> { done ->
         }
     }
     Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .75f).dp).verticalScroll(rememberScrollState())) {
-        item(Icons.Outlined.CameraAlt, "chat_m_cam", "cam")
-        item(Icons.Outlined.Image, "chat_m_gal", "gal")
-        item(Icons.Outlined.MusicNote, "chat_m_aud", "aud")
-        item(Icons.Outlined.Timer, "chat_m_ttl", "ttl")
-        item(Icons.Outlined.Lock, "chat_m_lock", "lock")
-        item(Icons.Outlined.Event, "chat_m_sched", "sched")
-        item(Icons.Outlined.Visibility, "chat_m_once", "once")
+        item(Wi.photo_camera_outlined, "chat_m_cam", "cam")
+        item(Wi.photo_library_outlined, "chat_m_gal", "gal")
+        item(Wi.audio_file_outlined, "chat_m_aud", "aud")
+        item(Wi.ttl_line, "chat_m_ttl", "ttl")
+        item(Wi.lock_line, "chat_m_lock", "lock")
+        item(Wi.event_rounded, "chat_m_sched", "sched")
+        item(Wi.once_line, "chat_m_once", "once")
     }
 }
 
@@ -217,45 +217,45 @@ private fun mimeForAudio(bytes: ByteArray, ext: String): String = mimeOf(bytes) 
     @Composable fun chip(i: ImageVector, label: String, onX: () -> Unit) {
         Row(Modifier.padding(end = 8.dp).background(soft(), RoundedCornerShape(16.dp)).padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(i, null, Modifier.size(14.dp), tint = ink()); Spacer(Modifier.width(5.dp)); HText(label, 12f, FontWeight.Bold, maxLines = 1)
-            Tap(onTap = onX) { Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(14.dp), tint = sub()) } }
+            Tap(onTap = onX) { Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { Icon(Wi.close_rounded, null, Modifier.size(14.dp), tint = sub()) } }
         }
     }
 
     Column(Modifier.fillMaxWidth()) {
         if (reply != null) Row(Modifier.padding(12.dp, 4.dp, 12.dp, 0.dp).fillMaxWidth().background(soft(), RoundedCornerShape(16.dp)).padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Reply, null, Modifier.size(18.dp), tint = Brand); Spacer(Modifier.width(8.dp))
+            Icon(Wi.reply_line, null, Modifier.size(18.dp), tint = Brand); Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 HText(s.t(if (reply.mine) "chat_you" else "chat_them"), 11.5f, FontWeight.ExtraBold, Brand)
                 HText(Chat.snippet(reply.body), 13f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconBtn(Icons.Rounded.Close, color = sub()) { onClearReply() }
+            IconBtn(Wi.close_rounded, color = sub()) { onClearReply() }
         }
         if (opts.any()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp, 6.dp, 4.dp, 0.dp)) {
-            if (opts.ttlAt > 0) chip(Icons.Rounded.Timer, s.t("chat_chip_ttl").replace("{w}", whenText(opts.ttlAt))) { opts.ttlAt = 0L }
-            if (opts.lockAt > 0) chip(Icons.Rounded.Lock, s.t("chat_chip_lock").replace("{w}", whenText(opts.lockAt))) { opts.lockAt = 0L }
-            if (opts.schedAt > 0) chip(Icons.Rounded.Event, s.t("chat_chip_sched").replace("{w}", whenText(opts.schedAt))) { opts.schedAt = 0L }
-            if (opts.once) chip(Icons.Rounded.Visibility, s.t("chat_chip_once")) { opts.once = false }
+            if (opts.ttlAt > 0) chip(Wi.ttl_line, s.t("chat_chip_ttl").replace("{w}", whenText(opts.ttlAt))) { opts.ttlAt = 0L }
+            if (opts.lockAt > 0) chip(Wi.lock_rounded, s.t("chat_chip_lock").replace("{w}", whenText(opts.lockAt))) { opts.lockAt = 0L }
+            if (opts.schedAt > 0) chip(Wi.event_rounded, s.t("chat_chip_sched").replace("{w}", whenText(opts.schedAt))) { opts.schedAt = 0L }
+            if (opts.once) chip(Wi.visibility_rounded, s.t("chat_chip_once")) { opts.once = false }
         }
         if (rec != null) Row(Modifier.padding(12.dp, 8.dp).fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Tap(onTap = { stopRec(false) }) { Box(Modifier.size(48.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Delete, null, Modifier.size(22.dp), tint = Heart) } }
+            Tap(onTap = { stopRec(false) }) { Box(Modifier.size(48.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.trash_line, null, Modifier.size(22.dp), tint = Heart) } }
             Row(Modifier.weight(1f).padding(horizontal = 12.dp).height(48.dp).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Heart, CircleShape)); Spacer(Modifier.width(10.dp))
                 HText(mmss(recMs / 1000), 16f, FontWeight.ExtraBold)
                 Spacer(Modifier.width(10.dp)); HText(s.t("chat_recording"), 13f, color = sub())
             }
-            Tap(onTap = { stopRec(true) }) { Box(Modifier.size(48.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Send, null, Modifier.size(22.dp), tint = Color.White) } }
+            Tap(onTap = { stopRec(true) }) { Box(Modifier.size(48.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.send_rounded, null, Modifier.size(22.dp), tint = Color.White) } }
         } else Row(Modifier.padding(12.dp, 8.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Tap(onTap = if (prep) null else ({ sc.launch { menu() } })) {
                 Box(Modifier.size(48.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) {
-                    if (prep) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp) else Icon(Icons.Rounded.Add, null, Modifier.size(26.dp), tint = ink())
+                    if (prep) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp) else Icon(Wi.add_rounded, null, Modifier.size(26.dp), tint = ink())
                 }
             }
             Box(Modifier.weight(1f).padding(horizontal = 10.dp).heightIn(min = 48.dp).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) HText(s.t("chat_hint"), 15.5f, color = sub())
+                if (text.isEmpty()) HText(s.t("chat_hint"), 15.5f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(text, { text = it.take(4000) }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), maxLines = 5)
             }
-            if (text.isBlank()) Tap(onTap = { sc.launch { startRec() } }) { Box(Modifier.size(48.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, null, Modifier.size(24.dp), tint = ink()) } }
-            else Tap(onTap = { val t = text.trim(); text = ""; onText(t) }) { Box(Modifier.size(48.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Send, null, Modifier.size(22.dp), tint = Color.White) } }
+            if (text.isBlank()) Tap(onTap = { sc.launch { startRec() } }) { Box(Modifier.size(48.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.mic_rounded, null, Modifier.size(24.dp), tint = ink()) } }
+            else Tap(onTap = { val t = text.trim(); text = ""; onText(t) }) { Box(Modifier.size(48.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.send_rounded, null, Modifier.size(22.dp), tint = Color.White) } }
         }
     }
 }

@@ -69,10 +69,10 @@ object CallNotif {
         Person.Builder().setName(name.ifEmpty { user }.ifEmpty { "Hulhup" }).setImportant(true).build()
 
     /** Panggilan masuk: ongoing + tanpa tombol geser (FLAG_NO_CLEAR), bunyi berulang, full-screen intent di layar kunci. */
-    fun showIncoming(c: Context, id: String, video: Boolean, name: String, user: String) {
-        try {
+    fun showIncoming(c: Context, id: String, name: String, user: String): Boolean {
+        return try {
             val nm = NotificationManagerCompat.from(c)
-            if (!nm.areNotificationsEnabled()) return
+            if (!nm.areNotificationsEnabled()) return false
             ensure(c)
             val open = activityPi(c, 11, ACT_OPEN, id)
             val answer = activityPi(c, 12, ACT_ANSWER, id)
@@ -80,7 +80,7 @@ object CallNotif {
             val who = person(name, user)
             val b = NotificationCompat.Builder(c, CH_IN)
                 .setSmallIcon(R.drawable.ic_stat_hulhup).setColor(0xFF5B47F5.toInt())
-                .setContentTitle(who.name).setContentText(tr(c, if (video) "call_in_vc" else "call_in_voice"))
+                .setContentTitle(who.name).setContentText(tr(c, "call_in_voice"))
                 .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setOngoing(true).setAutoCancel(false).setOnlyAlertOnce(false)
@@ -93,7 +93,8 @@ object CallNotif {
             val n = b.build()
             n.flags = n.flags or Notification.FLAG_INSISTENT or Notification.FLAG_NO_CLEAR
             nm.notify(ID_IN, n)
-        } catch (_: SecurityException) {} catch (_: Exception) {}
+            true
+        } catch (_: SecurityException) { false } catch (_: Exception) { false }
     }
 
     fun cancelIncoming(c: Context) { try { NotificationManagerCompat.from(c).cancel(ID_IN) } catch (_: Exception) {} }
@@ -111,8 +112,8 @@ object CallNotif {
             .setContentIntent(activityPi(c, 21, ACT_OPEN, id))
         if (s == null) return b.setContentTitle("Hulhup").setContentText(tr(c, "call_ongoing")).build()
         val txt = when (s.phase) {
-            "calling" -> tr(c, "call_calling")
-            "ringing" -> tr(c, if (s.video) "call_in_vc" else "call_in_voice")
+            "calling" -> tr(c, if (s.rang) "call_ringing" else "call_calling")
+            "ringing" -> tr(c, "call_in_voice")
             "connecting" -> tr(c, "call_connecting")
             else -> tr(c, "call_ongoing")
         }
@@ -134,7 +135,7 @@ class CallActionReceiver : BroadcastReceiver() {
     }
 }
 
-/** Foreground service (mikrofon + kamera) yang menjaga proses tetap hidup selama panggilan. */
+/** Foreground service (mikrofon) yang menjaga proses tetap hidup selama panggilan. */
 class CallService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -147,9 +148,7 @@ class CallService : Service() {
         val n = CallNotif.live(this, if (live) s else null)
         try {
             if (Build.VERSION.SDK_INT >= 30) {
-                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-                if (s != null && s.video) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-                ServiceCompat.startForeground(this, CallNotif.ID_LIVE, n, type)
+                ServiceCompat.startForeground(this, CallNotif.ID_LIVE, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             } else startForeground(CallNotif.ID_LIVE, n)
         } catch (_: Exception) { stopSelf(); return START_NOT_STICKY }
         if (!live) { try { stopForeground(true) } catch (_: Exception) {}; stopSelf() }

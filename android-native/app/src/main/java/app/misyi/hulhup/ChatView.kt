@@ -38,7 +38,7 @@ import org.json.JSONObject
 @Composable fun ChatPhotoViewer(bmp: Bitmap) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().zoomable(), contentScale = ContentScale.Fit)
-        Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) { IconBtn(Icons.Rounded.Close, color = Color.White) { Nav.back() } }
+        Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) { IconBtn(Wi.close_rounded, color = Color.White) { Nav.back() } }
     }
 }
 
@@ -79,13 +79,13 @@ import org.json.JSONObject
             vb != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val on = s.playing == pk
                 Tap(onTap = { if (on) s.stop() else s.playBytes(pk, vb, false) { } }) {
-                    Box(Modifier.size(96.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(52.dp), tint = Color.White) }
+                    Box(Modifier.size(96.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(52.dp), tint = Color.White) }
                 }
                 Spacer(Modifier.height(14.dp))
                 HText(mmss(if (on && s.dur > 0) s.posMs / 1000 else secs), 18f, FontWeight.Bold, Color.White)
             }
         }
-        Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) { IconBtn(Icons.Rounded.Close, color = Color.White) { Nav.back() } }
+        Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) { IconBtn(Wi.close_rounded, color = Color.White) { Nav.back() } }
         HText(s.t("chat_once_note"), 12f, FontWeight.SemiBold, Color.White.copy(alpha = .6f), align = TextAlign.Center, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 }

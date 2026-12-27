@@ -69,7 +69,7 @@ fun daysIn(y: Int, m: Int) = Calendar.getInstance().apply { clear(); set(y, m - 
                     }
                 }
                 if (p != null) HText("${ageOf(value)} ${Store.t("years")}", 13f, FontWeight.SemiBold, sub(), Modifier.padding(end = 8.dp))
-                Icon(Icons.Rounded.UnfoldMore, null, tint = sub())
+                Icon(Wi.unfold_more_rounded, null, tint = sub())
             }
         }
     }
@@ -139,14 +139,14 @@ fun withLabels(base: List<String>): List<String> {
 }
 
 fun audIcon(v: String, filter: Boolean = false): ImageVector = when {
-    lblRe.matches(v) -> Icons.Outlined.Label
-    filter && v == "me" -> Icons.Outlined.MoveToInbox
+    lblRe.matches(v) -> Wi.label_outline_rounded
+    filter && v == "me" -> Wi.move_to_inbox_outlined
     else -> when (v) {
-        "public" -> Icons.Rounded.Public; "followers" -> Icons.Outlined.Group; "following" -> Icons.Outlined.PersonAdd; "both" -> Icons.Outlined.People
-        "friend" -> Icons.Rounded.SentimentSatisfiedAlt; "best" -> Icons.Outlined.StarOutline; "partner" -> Icons.Outlined.FavoriteBorder; "family" -> Icons.Outlined.Home
-        "relations" -> Icons.Rounded.Diversity3; "accounts" -> Icons.Outlined.PersonSearch; "me" -> Icons.Outlined.Lock
-        "custom" -> Icons.Outlined.Label; "newlabel" -> Icons.Outlined.AddCircleOutline; "nolabel" -> Icons.Outlined.LabelOff
-        else -> Icons.Rounded.Public
+        "public" -> Wi.public_rounded; "followers" -> Wi.group_outlined; "following" -> Wi.person_add_alt_1_outlined; "both" -> Wi.people_alt_outlined
+        "friend" -> Wi.sentiment_satisfied_alt_rounded; "best" -> Wi.star_outline_rounded; "partner" -> Wi.favorite_border_rounded; "family" -> Wi.home_outlined
+        "relations" -> Wi.diversity_3_rounded; "accounts" -> Wi.person_search_outlined; "me" -> Wi.lock_rounded
+        "custom" -> Wi.label_outline_rounded; "newlabel" -> Wi.add_circle_outline_rounded; "nolabel" -> Wi.label_off_outlined
+        else -> Wi.public_rounded
     }
 }
 fun audLabel(v: String, filter: Boolean = false): String {
@@ -169,7 +169,7 @@ suspend fun askLabel(initial: String = ""): String? = sheet<String> { done ->
         HText(Store.t("lbl_note"), 13f, color = sub(), modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
         Field(Store.t("lbl_ph"), c, { c = it }, max = 100)
         Spacer(Modifier.height(8.dp))
-        PBtn(Store.t("lbl_save"), if (c.trim().isEmpty()) null else ({ done(c.trim()) }), icon = Icons.Rounded.Check)
+        PBtn(Store.t("lbl_save"), if (c.trim().isEmpty()) null else ({ done(c.trim()) }), icon = Wi.check_rounded)
     }
 }
 
@@ -199,12 +199,12 @@ suspend fun multiSheet(title: String, opts: List<String>, value: String, filter:
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(if (on) ink().copy(alpha = .14f) else soft(), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(audIcon(v, filter), null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                     HText(audLabel(v, filter), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, Modifier.size(22.dp), tint = if (on) ink() else sub())
+                    Icon(if (on) Wi.check_circle_rounded else Wi.radio_button_unchecked_rounded, null, Modifier.size(22.dp), tint = if (on) ink() else sub())
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
-        PBtn(Store.t("multi_done"), { done(sel.joinToString(",")) }, icon = Icons.Rounded.Check)
+        PBtn(Store.t("multi_done"), { done(sel.joinToString(",")) }, icon = Wi.check_rounded)
     }
 }
 
@@ -217,7 +217,7 @@ suspend fun chooseSheet(title: String, opts: List<String>, value: String?, filte
                 Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(if (v == value) ink().copy(alpha = .14f) else soft(), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(audIcon(v, filter), null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                     HText(audLabel(v, filter), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (v == value) Icon(Icons.Rounded.Check, null, tint = ink())
+                    if (v == value) Icon(Wi.check_rounded, null, tint = ink())
                 }
             }
         }
@@ -233,7 +233,7 @@ suspend fun chooseSheet(title: String, opts: List<String>, value: String?, filte
             Row(Modifier.fillMaxWidth().height(56.dp).background(soft(), RoundedCornerShape(28.dp)).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(audIcon(audSplit(value).firstOrNull() ?: "public"), null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(12.dp))
                 HText(audText(value), 16f, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
-                Icon(Icons.Rounded.UnfoldMore, null, tint = sub())
+                Icon(Wi.unfold_more_rounded, null, tint = sub())
             }
         }
     }
@@ -246,7 +246,7 @@ suspend fun reportSheet(audio: Int? = null, user: String? = null, comment: Int? 
             HText(Store.t("report_title"), 20f, FontWeight.ExtraBold)
             Spacer(Modifier.height(8.dp))
             for (x in listOf("abuse", "sexual", "violence", "spam", "impersonate", "other"))
-                Tap(onTap = { done(x) }) { Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { HText(Store.t("r_$x"), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Rounded.ChevronRight, null, tint = sub()) } }
+                Tap(onTap = { done(x) }) { Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) { HText(Store.t("r_$x"), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Wi.chevron_right_rounded, null, tint = sub()) } }
         }
     } ?: return
     try {

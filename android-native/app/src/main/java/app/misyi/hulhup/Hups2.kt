@@ -119,12 +119,12 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HText(a.owner, 15.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                    if (a.ownerVerified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(a.owner))
+                    if (a.ownerVerified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(a.owner))
                 }
                 HText(s.`when`(a.created) + (if (a.edited > 0) " · " + s.t("edited") else ""), 12.5f, color = sub(), maxLines = 1)
             }
         }
-        if (more != null) IconBtn(Icons.Rounded.MoreHoriz, color = sub()) { if (s.me == null) go("/login") else more() }
+        if (more != null) IconBtn(Wi.more_horiz_rounded, color = sub()) { if (s.me == null) go("/login") else more() }
     }
 }
 
@@ -164,12 +164,12 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
                 }
                 Spacer(Modifier.height(10.dp))
             }
-            if (mine && System.currentTimeMillis() - a.created <= 600000L) { PBtn(s.t("edit_post"), { done("edit") }, ghost = true, icon = Icons.Rounded.Edit); Spacer(Modifier.height(10.dp)) }
+            if (mine && System.currentTimeMillis() - a.created <= 600000L) { PBtn(s.t("edit_post"), { done("edit") }, ghost = true, icon = Wi.edit_outlined); Spacer(Modifier.height(10.dp)) }
             PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share)
             Spacer(Modifier.height(10.dp))
-            if (s.me != null) { PBtn(s.t("quote"), { done("quote") }, ghost = true, icon = Icons.Rounded.FormatQuote); Spacer(Modifier.height(10.dp)) }
-            if (mine) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Icons.Rounded.DeleteOutline, fgc = Heart)
-            else if (s.me != null) PBtn(s.t("report"), { done("report") }, ghost = true, icon = Icons.Outlined.Flag)
+            if (s.me != null) { PBtn(s.t("quote"), { done("quote") }, ghost = true, icon = Wi.format_quote_rounded); Spacer(Modifier.height(10.dp)) }
+            if (mine) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Wi.delete_outline_rounded, fgc = Heart)
+            else if (s.me != null) PBtn(s.t("report"), { done("report") }, ghost = true, icon = Wi.flag_outlined)
         }
     }
     when (r) {
@@ -206,7 +206,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             LockedParts(a); GuestCover(a, text)
             PollView(a)
             if (a.files.isNotEmpty()) Box(Modifier.padding(end = 8.dp)) { PostFiles(a, scope) }
-            else if (a.bgmGone) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.MusicOff, null, Modifier.size(15.dp), tint = sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp)); HText(s.t("bgm_gone"), 14f, FontWeight.Medium, sub()) }
+            else if (a.bgmGone) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.volume_off_rounded, null, Modifier.size(15.dp), tint = sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp)); HText(s.t("bgm_gone"), 14f, FontWeight.Medium, sub()) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
             PostActions(a)
         }
@@ -300,9 +300,9 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     }
 
     if (loading) { Loader(); return }
-    if (error != null) { Empty(Icons.Rounded.CloudOff, error!!, action = { PBtn(s.t("retry"), { loading = true; sc.launch { load() } }, modifier = Modifier.width(160.dp)) }); return }
+    if (error != null) { Empty(Wi.cloud_off_rounded, error!!, action = { PBtn(s.t("retry"), { loading = true; sc.launch { load() } }, modifier = Modifier.width(160.dp)) }); return }
     LogoRefresh({ load(); ls.scrollToItem(0) }) {
-        if (items.isEmpty()) LazyColumn(Modifier.fillMaxSize()) { item { Spacer(Modifier.height(80.dp)); Empty(Icons.Outlined.Forum, s.t("no_hups"), custom = { HIcon(HK.hups, size = 32.dp, color = sub()) }) } }
+        if (items.isEmpty()) LazyColumn(Modifier.fillMaxSize()) { item { Spacer(Modifier.height(80.dp)); Empty(Wi.forum_outlined, s.t("no_hups"), custom = { HIcon(HK.hups, size = 32.dp, color = sub()) }) } }
         else Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(16.dp, if (pins.isEmpty()) 6.dp else 50.dp, 16.dp, 110.dp)) {
                 itemsIndexed(items, key = { _, a -> a.id }) { i, a ->
@@ -335,7 +335,7 @@ object HupsCache {
 @Composable fun TopicChip(t: String) {
     if (t.isEmpty()) return
     Row(Modifier.padding(top = 6.dp, end = 8.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Label, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp))
+        Icon(Wi.label_outline_rounded, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp))
         HText(t, 12.5f, FontWeight.Bold, sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

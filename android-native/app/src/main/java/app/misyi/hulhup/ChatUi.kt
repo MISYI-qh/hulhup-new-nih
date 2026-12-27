@@ -55,7 +55,7 @@ fun Modifier.tapLong(onTap: () -> Unit, onLong: () -> Unit): Modifier = composed
 
 /** 1 = ✓ abu (terkirim), 2 = ✓✓ abu (sampai), 3 = ✓✓ hitam (dibaca). */
 @Composable fun CTick(n: Int, size: Dp = 15.dp, tint: Color? = null) {
-    Icon(if (n <= 1) Icons.Rounded.Done else Icons.Rounded.DoneAll, null, Modifier.size(size), tint = tint ?: if (n >= 3) ink() else sub())
+    Icon(if (n <= 1) Wi.tick1_line else Wi.tick2_line, null, Modifier.size(size), tint = tint ?: if (n >= 3) ink() else sub())
 }
 
 /** Gerbang kunci Pesan: aktivasi (pertama kali), buka kunci (perangkat baru), atau isi bila sudah siap. */
@@ -67,7 +67,7 @@ fun Modifier.tapLong(onTap: () -> Unit, onLong: () -> Unit): Modifier = composed
         "ready" -> content()
         "none" -> ActivateForm(false, null)
         "locked" -> UnlockForm()
-        "error" -> Empty(Icons.Rounded.CloudOff, Chat.err, action = { PBtn(s.t("retry"), { sc.launch { Chat.loadKey(true) } }, modifier = Modifier.width(160.dp)) })
+        "error" -> Empty(Wi.cloud_off_rounded, Chat.err, action = { PBtn(s.t("retry"), { sc.launch { Chat.loadKey(true) } }, modifier = Modifier.width(160.dp)) })
         else -> Loader("users")
     }
 }
@@ -93,11 +93,11 @@ fun Modifier.tapLong(onTap: () -> Unit, onLong: () -> Unit): Modifier = composed
         Field(s.t("chat_pass2"), p2, { p2 = it }, secret = true)
         HText(s.t("chat_pass_note"), 12.5f, color = sub(), lh = 1.4f, modifier = Modifier.padding(6.dp, 10.dp, 6.dp, 0.dp))
         Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(Heart.copy(alpha = .1f), RoundedCornerShape(18.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.WarningAmber, null, Modifier.size(20.dp), tint = Heart); Spacer(Modifier.width(10.dp))
+            Icon(Wi.info_outline_rounded, null, Modifier.size(20.dp), tint = Heart); Spacer(Modifier.width(10.dp))
             HText(s.t("chat_forget_warn"), 13f, FontWeight.SemiBold, Heart, lh = 1.35f)
         }
         Spacer(Modifier.height(20.dp))
-        PBtn(s.t(if (reset) "chat_reset_btn" else "chat_act_btn"), { submit() }, loading = busy, icon = Icons.Rounded.Lock)
+        PBtn(s.t(if (reset) "chat_reset_btn" else "chat_act_btn"), { submit() }, loading = busy, icon = Wi.lock_rounded)
         if (busy) HText(s.t("chat_busy_key"), 13f, color = sub(), align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
         if (onCancel != null && !busy) Tap(Modifier.fillMaxWidth().padding(top = 8.dp), onTap = onCancel) { HText(s.t("cancel"), 14.5f, FontWeight.Bold, sub(), align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(12.dp)) }
     }
@@ -113,7 +113,7 @@ fun Modifier.tapLong(onTap: () -> Unit, onLong: () -> Unit): Modifier = composed
         sc.launch { try { Chat.unlock(pass) } catch (e: Exception) { toast(Chat.cerr(e), true) }; busy = false }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(24.dp, 12.dp, 24.dp, 32.dp)) {
-        Box(Modifier.align(Alignment.CenterHorizontally).size(76.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(34.dp), tint = ink()) }
+        Box(Modifier.align(Alignment.CenterHorizontally).size(76.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.lock_rounded, null, Modifier.size(34.dp), tint = ink()) }
         Spacer(Modifier.height(16.dp))
         HText(s.t("chat_unlock_title"), 22f, FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
@@ -121,7 +121,7 @@ fun Modifier.tapLong(onTap: () -> Unit, onLong: () -> Unit): Modifier = composed
         Spacer(Modifier.height(22.dp))
         Field(s.t("chat_pass"), pass, { pass = it }, secret = true)
         Spacer(Modifier.height(20.dp))
-        PBtn(s.t("chat_unlock_btn"), { submit() }, loading = busy, icon = Icons.Rounded.LockOpen)
+        PBtn(s.t("chat_unlock_btn"), { submit() }, loading = busy, icon = Wi.lock_open_rounded)
         if (busy) HText(s.t("chat_busy_key"), 13f, color = sub(), align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
         if (!busy) Tap(Modifier.fillMaxWidth().padding(top = 8.dp), onTap = {
             sc.launch { if (confirm(s.t("chat_forgot_q"), s.t("chat_forgot_d"), s.t("chat_forgot_yes"), danger = true)) reset = true }
@@ -185,21 +185,25 @@ private suspend fun buildRows(): List<CRow> {
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             if (selMode) Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(Icons.Rounded.Close) { selMode = false; sel = emptySet() }
+                IconBtn(Wi.close_rounded) { selMode = false; sel = emptySet() }
                 HText(s.t("chat_n_sel").replace("{n}", "${sel.size}"), 17f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                IconBtn(Icons.Rounded.Delete, color = Heart) { if (sel.isNotEmpty()) delSel() }
-            } else Row(Modifier.padding(20.dp, 0.dp, 20.dp, 8.dp).fillMaxWidth().height(48.dp).background(soft(), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp))
+                IconBtn(Wi.trash_line, color = Heart) { if (sel.isNotEmpty()) delSel() }
+            } else Row(Modifier.padding(20.dp, 0.dp, 20.dp, 8.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).height(48.dp).background(soft(), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Wi.search_rounded, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (q.isEmpty()) HText(s.t("chat_search"), 15f, color = sub())
                     BasicTextField(q, { q = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
                 }
-                if (q.isNotEmpty()) Tap(onTap = { q = "" }) { Icon(Icons.Rounded.Close, null, Modifier.size(18.dp), tint = sub()) }
+                if (q.isNotEmpty()) Tap(onTap = { q = "" }) { Icon(Wi.close_rounded, null, Modifier.size(18.dp), tint = sub()) }
+            }
+                Spacer(Modifier.width(10.dp))
+                Tap(onTap = { go("/calls") }) { Box(Modifier.size(46.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.history_rounded, s.t("call_history"), Modifier.size(22.dp), tint = ink()) } }
             }
             val r = rows
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (r == null) {
-                    if (err != null) Empty(Icons.Rounded.CloudOff, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { load() } }, modifier = Modifier.width(160.dp)) })
+                    if (err != null) Empty(Wi.cloud_off_rounded, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { load() } }, modifier = Modifier.width(160.dp)) })
                     else Loader("users")
                 } else {
                     val shown = if (q.isBlank()) r else r.filter { it.peer.name.contains(q.trim(), true) || it.peer.username.contains(q.trim(), true) || it.preview.contains(q.trim(), true) }
@@ -220,7 +224,7 @@ private suspend fun buildRows(): List<CRow> {
         }
         if (!selMode) Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 14.dp)) {
             Tap(onTap = { sc.launch { val u = pickChatUser(); if (u != null) go("/chat/$u") } }) {
-                Box(Modifier.size(56.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Edit, null, Modifier.size(24.dp), tint = Color.White) }
+                Box(Modifier.size(56.dp).background(btnBg(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.edit_outlined, null, Modifier.size(24.dp), tint = Cream) }
             }
         }
     }
@@ -231,7 +235,7 @@ private suspend fun buildRows(): List<CRow> {
     Row(Modifier.fillMaxWidth().background(if (r.unread > 0) Brand.copy(alpha = .08f) else Color.Transparent).tapLong(onTap, onLong).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selMode) {
             Box(Modifier.padding(end = 12.dp).size(24.dp).background(if (selected) Brand else Color.Transparent, CircleShape).border(2.dp, if (selected) Brand else sub(), CircleShape), contentAlignment = Alignment.Center) {
-                if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Color.White)
+                if (selected) Icon(Wi.check_rounded, null, Modifier.size(16.dp), tint = Color.White)
             }
         }
         PeerAvatar(r.peer, 52.dp)
@@ -239,9 +243,9 @@ private suspend fun buildRows(): List<CRow> {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HText(r.peer.name, 16f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                if (r.peer.verified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(r.peer.username))
+                if (r.peer.verified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(r.peer.username))
                 Spacer(Modifier.weight(1f))
-                HText(chatShort(r.time), 12f, if (r.unread > 0) FontWeight.ExtraBold else FontWeight.Medium, if (r.unread > 0) Brand else sub())
+                HText(s.`when`(r.time), 12f, if (r.unread > 0) FontWeight.ExtraBold else FontWeight.Medium, if (r.unread > 0) Brand else sub())
             }
             Spacer(Modifier.height(2.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +274,7 @@ suspend fun pickChatUser(): String? = sheet<String> { done -> NewChatBody(done) 
     Column {
         HText(s.t("chat_new"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
         Row(Modifier.fillMaxWidth().height(50.dp).background(soft(), RoundedCornerShape(25.dp)).padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp))
+            Icon(Wi.search_rounded, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
                 if (q.isEmpty()) HText(s.t("search_hint"), 15f, color = sub())
                 BasicTextField(q, { q = it }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), singleLine = true)
@@ -283,7 +287,7 @@ suspend fun pickChatUser(): String? = sheet<String> { done -> NewChatBody(done) 
                 Row(Modifier.padding(vertical = 6.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(u.strN("avatar"), u.str("name"), 44.dp); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) { HText(u.str("name"), 15.5f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); HText(u.str("username"), 13f, color = sub()) }
-                    Icon(Icons.Rounded.ChevronRight, null, tint = sub())
+                    Icon(Wi.chevron_right_rounded, null, tint = sub())
                 }
             }
             if (res.isEmpty() && q.isNotBlank() && !busy) HText(s.t("empty_search"), 14f, color = sub(), align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(20.dp))

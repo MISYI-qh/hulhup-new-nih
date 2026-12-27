@@ -122,7 +122,7 @@ val LocalDark = compositionLocalOf { false }
                 textStyle = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()),
                 visualTransformation = if (secret && hide) PasswordVisualTransformation() else VisualTransformation.None,
                 singleLine = lines == 1, minLines = lines, maxLines = if (secret) 1 else lines, keyboardOptions = KeyboardOptions(keyboardType = if (secret) KeyboardType.Password else kb))
-            if (secret) IconBtn(if (hide) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility) { hide = !hide }
+            if (secret) IconBtn(if (hide) Wi.visibility_off_rounded else Wi.visibility_rounded) { hide = !hide }
         }
         if (max != null) Box(Modifier.fillMaxWidth().padding(end = 8.dp, top = 4.dp), contentAlignment = Alignment.CenterEnd) { HText("${value.length}/$max", 12f, color = sub()) }
     }
@@ -232,7 +232,7 @@ fun toast(m: String, bad: Boolean = false) { Overlay.toasts.add(ToastMsg(System.
     val a by animateFloatAsState(if (show) 1f else 0f, tween(380), label = "toast")
     Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 14.dp, start = 20.dp, end = 20.dp).graphicsLayer { alpha = a }, contentAlignment = Alignment.TopCenter) {
         Row(Modifier.graphicsLayer { translationY = (a - 1) * 60.dp.toPx() }.background(if (t.bad) Color(0xFF7A2A25) else Color(0xFF1F1F1F), RoundedCornerShape(26.dp)).padding(horizontal = 18.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (t.bad) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircleOutline, null, Modifier.size(20.dp), tint = Cream)
+            Icon(if (t.bad) Wi.error_outline_rounded else Wi.check_circle_outline_rounded, null, Modifier.size(20.dp), tint = Cream)
             Spacer(Modifier.width(10.dp))
             HText(t.m, 14f, FontWeight.SemiBold, Cream)
         }
@@ -377,7 +377,7 @@ class AnimMarkCtl { var play: ((Int?) -> Unit)? = null }
             AnimMark(40.dp, auto = true, slow = true, tapPlay = true)
             Spacer(Modifier.width(10.dp))
             HText("Hulhup", 21f, FontWeight.ExtraBold, ink(), ls = -.4f)
-            if (onTap != null) Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(22.dp), tint = sub())
+            if (onTap != null) Icon(Wi.keyboard_arrow_down_rounded, null, Modifier.size(22.dp), tint = sub())
         }
     }
     if (onTap == null) w() else Tap(scale = .96f, onTap = onTap) { Box(Modifier.padding(vertical = 8.dp, horizontal = 6.dp)) { w() } }
@@ -386,7 +386,7 @@ class AnimMarkCtl { var play: ((Int?) -> Unit)? = null }
 @Composable fun TopBar(lead: (@Composable () -> Unit)? = null, center: (@Composable () -> Unit)? = null, title: String? = null, back: Boolean = false, actions: @Composable RowScope.() -> Unit = {}, nActions: Int = 1, leadDp: Int? = null, actDp: Int? = null) {
     val w = (48 * max(1, nActions)).dp; val wl = leadDp?.dp ?: w; val wa = actDp?.dp ?: w
     Row(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(wl), contentAlignment = Alignment.CenterStart) { if (back) IconBtn(Icons.Rounded.ArrowBackIosNew) { Nav.back() } else lead?.invoke() }
+        Box(Modifier.width(wl), contentAlignment = Alignment.CenterStart) { if (back) IconBtn(Wi.arrow_back_ios_new_rounded) { Nav.back() } else lead?.invoke() }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { if (center != null) center() else HText(title ?: "", 18f, FontWeight.ExtraBold) }
         Row(Modifier.width(wa), horizontalArrangement = Arrangement.End, content = actions)
     }

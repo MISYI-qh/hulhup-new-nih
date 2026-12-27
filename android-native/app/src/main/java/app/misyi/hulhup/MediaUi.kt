@@ -30,13 +30,13 @@ import org.json.JSONObject
     val s = Store
     Row(Modifier.fillMaxWidth().border(1.4.dp, ink().copy(alpha = .5f), RoundedCornerShape(20.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (mclip.bmp != null) Image(mclip.bmp.asImageBitmap(), null, Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)), contentScale = ContentScale.Crop)
-        else Box(Modifier.size(64.dp).background(soft(), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Videocam, null, Modifier.size(28.dp), tint = ink()) }
+        else Box(Modifier.size(64.dp).background(soft(), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Wi.videocam_rounded, null, Modifier.size(28.dp), tint = ink()) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             HText(s.t(if (mclip.kind == "image") "media_photo" else "media_video"), 15f, FontWeight.ExtraBold)
             HText((if (mclip.kind == "video") (if (mclip.src > mclip.secs) "${mclip.secs} dtk (dipotong dari ${mclip.src}) · " else "${mclip.secs} dtk · ") else "") + "${mclip.bytes.size / 1024} KB", 12.5f, color = sub())
         }
-        IconBtn(Icons.Rounded.Close, color = sub()) { onClear() }
+        IconBtn(Wi.close_rounded, color = sub()) { onClear() }
     }
 }
 
@@ -47,13 +47,13 @@ import org.json.JSONObject
     Column(Modifier.fillMaxWidth()) {
         Tap(Modifier.fillMaxWidth(), .97f, onTap = if (pOpen) ({ onPick("image") }) else null) {
             Row(Modifier.fillMaxWidth().alpha(if (pOpen) 1f else .45f).border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                if (prep) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp) else Icon(Icons.Rounded.Image, null, Modifier.size(22.dp), tint = ink())
+                if (prep) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp) else Icon(Wi.image_rounded, null, Modifier.size(22.dp), tint = ink())
                 Spacer(Modifier.width(8.dp)); HText(s.t("media_photo"), 14.5f, FontWeight.ExtraBold)
             }
         }
         Tap(Modifier.fillMaxWidth().padding(top = 10.dp), .97f, onTap = if (pOpen) ({ onPick("cam_image") }) else null) {
             Row(Modifier.fillMaxWidth().alpha(if (pOpen) 1f else .45f).border(1.4.dp, ink().copy(alpha = .25f), RoundedCornerShape(20.dp)).padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.CameraAlt, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(8.dp)); HText(s.t("media_cam_photo"), 14f, FontWeight.ExtraBold)
+                Icon(Wi.photo_camera_rounded, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(8.dp)); HText(s.t("media_cam_photo"), 14f, FontWeight.ExtraBold)
             }
         }
         if (slot != null) {
@@ -86,7 +86,7 @@ import org.json.JSONObject
     Column { when {
         f != null -> if (kind == "image") PostImage(f, if (i == a.photoIdx.firstOrNull()) a.blur else "") else PostVideo(f)
         else -> Box(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().aspectRatio(4f / 3f).clip(shape).background(soft()), contentAlignment = Alignment.Center) {
-            if (failed) Icon(Icons.Rounded.BrokenImage, null, Modifier.size(30.dp), tint = sub()) else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = ink(), strokeWidth = 2.dp)
+            if (failed) Icon(Wi.broken_image_outlined, null, Modifier.size(30.dp), tint = sub()) else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = ink(), strokeWidth = 2.dp)
         }
     }
     if (tag && a.ai && (kind == "image" || kind == "video")) AiTag(Store.t(if (kind == "video") (if (a.aiKind == "edited") "ai_video_edit" else "ai_video") else if (a.aiKind == "edited") "ai_photo_edit" else "ai_photo")) }
@@ -97,7 +97,7 @@ import org.json.JSONObject
     val (f, failed) = rememberPostFile(a, i, a.files[i].optString("url"))
     if (f != null) PhotoTile(f, if (i == a.photoIdx.firstOrNull()) a.blur else "", modifier)
     else Box(modifier.clip(RoundedCornerShape(14.dp)).background(soft()), contentAlignment = Alignment.Center) {
-        if (failed) Icon(Icons.Rounded.BrokenImage, null, Modifier.size(26.dp), tint = sub()) else androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = ink(), strokeWidth = 2.dp)
+        if (failed) Icon(Wi.broken_image_outlined, null, Modifier.size(26.dp), tint = sub()) else androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp), color = ink(), strokeWidth = 2.dp)
     }
 }
 

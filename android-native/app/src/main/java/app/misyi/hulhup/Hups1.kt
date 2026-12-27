@@ -125,18 +125,18 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         Spacer(Modifier.height(18.dp))
         val sz by animateDpAsState(if (recording) 84.dp else 112.dp, tween(300), label = "rs")
         val rad by animateDpAsState(if (recording) 26.dp else 56.dp, tween(300), label = "rr")
-        Tap(onTap = { sc.launch { start() } }) { Box(Modifier.size(sz).background(if (recording) Heart else btnBg(), RoundedCornerShape(rad)), contentAlignment = Alignment.Center) { Icon(if (recording) Icons.Rounded.Stop else Icons.Rounded.Mic, null, Modifier.size(40.dp), tint = Cream) } }
+        Tap(onTap = { sc.launch { start() } }) { Box(Modifier.size(sz).background(if (recording) Heart else btnBg(), RoundedCornerShape(rad)), contentAlignment = Alignment.Center) { Icon(if (recording) Wi.stop_rounded else Wi.mic_rounded, null, Modifier.size(40.dp), tint = Cream) } }
         Spacer(Modifier.height(14.dp))
         HText(mmss(ms / 1000), 18f, FontWeight.ExtraBold)
         Spacer(Modifier.height(6.dp))
         HText(s.t("rec_hint"), 13f, color = sub(), align = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PBtn(s.t("pick"), if (recording) null else ({ sc.launch { pick() } }), ghost = true, icon = Icons.Outlined.AudioFile, modifier = Modifier.weight(1f))
-            if (bytes != null && !recording) PBtn(s.t("preview"), { sc.launch { preview() } }, ghost = true, icon = if (previewing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, modifier = Modifier.weight(1f))
+            PBtn(s.t("pick"), if (recording) null else ({ sc.launch { pick() } }), ghost = true, icon = Wi.audio_file_outlined, modifier = Modifier.weight(1f))
+            if (bytes != null && !recording) PBtn(s.t("preview"), { sc.launch { preview() } }, ghost = true, icon = if (previewing) Wi.pause_rounded else Wi.play_arrow_rounded, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        PBtn(s.t("use_audio"), if (bytes == null || recording) null else ({ val b = bytes!!; if (b.size > 4 * 1024 * 1024) toast(s.t("rec_over"), true) else done(AudioClip(b, ext, ms, asli)) }), icon = Icons.Rounded.Check)
+        PBtn(s.t("use_audio"), if (bytes == null || recording) null else ({ val b = bytes!!; if (b.size > 4 * 1024 * 1024) toast(s.t("rec_over"), true) else done(AudioClip(b, ext, ms, asli)) }), icon = Wi.check_rounded)
     }
 }
 
@@ -214,7 +214,7 @@ fun Modifier.visTrack(on: (Boolean) -> Unit): Modifier = composed {
     Row(Modifier.visTrack { v -> if (!v && !needLogin && Store.playing == keyId) Store.stop() }.padding(top = 10.dp).fillMaxWidth().border(if (on) 1.4.dp else 1.dp, ink().copy(alpha = if (on) .5f else .12f), RoundedCornerShape(16.dp)).padding(8.dp, 8.dp, 12.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Tap(onTap = { if (needLogin && s.me == null) { go("/login"); return@Tap }; if (!on) onStart?.invoke(); sc.launch { try { s.playUrl(keyId, url, scope = scope) } catch (_: Exception) { toast(s.t("e_server"), true) } } }) {
             val r by animateDpAsState(if (on) 12.dp else 20.dp, tween(220), label = "fb")
-            Box(Modifier.size(40.dp).background(if (on) Brand else btnBg(), RoundedCornerShape(r)), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(22.dp), tint = if (on) Color.White else Cream) }
+            Box(Modifier.size(40.dp).background(if (on) Brand else btnBg(), RoundedCornerShape(r)), contentAlignment = Alignment.Center) { Icon(if (on) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(22.dp), tint = if (on) Color.White else Cream) }
         }
         Spacer(Modifier.width(12.dp))
         Wave(keyId, rememberPlayFrac(on) { if (Store.dur > 0) Store.dur else total }, ink(), ink().copy(alpha = .2f), Brand, Modifier.weight(1f).height(32.dp))
@@ -231,7 +231,7 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
     val pink = Color(0xFFD6336C)
     Row(Modifier.padding(top = 8.dp)) {
         Row(Modifier.background(pink.copy(alpha = .12f), RoundedCornerShape(10.dp)).padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(13.dp), tint = pink); Spacer(Modifier.width(5.dp)); HText(label, 12f, FontWeight.Bold, pink)
+            Icon(Wi.auto_awesome_rounded, null, Modifier.size(13.dp), tint = pink); Spacer(Modifier.width(5.dp)); HText(label, 12f, FontWeight.Bold, pink)
         }
     }
 }
@@ -239,12 +239,12 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
 /** Satu audio pada form post: gelombang + putar + ganti/hapus. */
 @Composable fun AudioSlot(clip: AudioClip, playing: Boolean, onPlay: () -> Unit, onPick: (() -> Unit)?, onClear: () -> Unit) {
     Row(Modifier.fillMaxWidth().border(1.4.dp, ink().copy(alpha = .5f), RoundedCornerShape(20.dp)).padding(10.dp, 10.dp, 6.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tap(onTap = onPlay) { Box(Modifier.size(44.dp).background(if (playing) Brand else btnBg(), RoundedCornerShape(if (playing) 13.dp else 22.dp)), contentAlignment = Alignment.Center) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(24.dp), tint = if (playing) Color.White else Cream) } }
+        Tap(onTap = onPlay) { Box(Modifier.size(44.dp).background(if (playing) Brand else btnBg(), RoundedCornerShape(if (playing) 13.dp else 22.dp)), contentAlignment = Alignment.Center) { Icon(if (playing) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(24.dp), tint = if (playing) Color.White else Cream) } }
         Spacer(Modifier.width(12.dp))
         Wave(clip.bytes.size, { 0f }, ink(), ink().copy(alpha = .35f), Brand, Modifier.weight(1f).height(34.dp))
         Spacer(Modifier.width(10.dp)); HText(mmss(clip.secs), 13.5f, FontWeight.ExtraBold)
-        IconBtn(Icons.Rounded.Refresh, color = sub()) { onPick?.invoke() }
-        IconBtn(Icons.Rounded.Close, color = sub()) { onClear() }
+        IconBtn(Wi.refresh_rounded, color = sub()) { onPick?.invoke() }
+        IconBtn(Wi.close_rounded, color = sub()) { onClear() }
     }
 }
 
@@ -255,10 +255,10 @@ fun rateText(r: Float): String = if (r == Math.round(r).toFloat()) "${r.toInt()}
     val live = s.bgmKey == a.id && !s.bgmMuted
     DisposableEffect(a.id) { onDispose { if (Store.bgmKey == a.id) Store.stopBgm() } }
     Row(Modifier.visTrack { v -> if (!v && Store.bgmKey == a.id) Store.stopBgm() }.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.MusicNote, null, Modifier.size(15.dp), tint = if (live) ink() else sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp))
+        Icon(Wi.music_note_rounded, null, Modifier.size(15.dp), tint = if (live) ink() else sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp))
         HText(if (a.bgmSrc > 0) (a.bgmTitle.ifEmpty { s.t("jeyp_from") }) + " · @" + a.bgmBy + " · #" + a.bgmSrc else s.t("bgm_tag"), 14f, if (live) FontWeight.Bold else FontWeight.Medium, if (live) ink() else sub(), Modifier.weight(1f), maxLines = 1)
         Tap(onTap = { s.setBgmMuted(!s.bgmMuted); if (s.bgmKey != a.id && !s.bgmMuted && a.files.isNotEmpty()) sc.launch { s.playBgm(a.id, bgmUrl(a), scope = scope) } }) {
-            Icon(if (s.bgmMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(6.dp).size(20.dp), tint = if (s.bgmMuted) sub() else ink())
+            Icon(if (s.bgmMuted) Wi.volume_off_rounded else Wi.volume_up_rounded, null, Modifier.padding(6.dp).size(20.dp), tint = if (s.bgmMuted) sub() else ink())
         }
     }
 }

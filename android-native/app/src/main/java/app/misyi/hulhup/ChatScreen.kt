@@ -69,8 +69,22 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
                 Box(Modifier.size(46.dp).background(if (e == mineReact) Brand.copy(alpha = .22f) else soft(), CircleShape), contentAlignment = Alignment.Center) { HText(e, 24f) }
             }
         }
-        item(Icons.Rounded.Reply, "chat_reply", "reply")
-        if (m.body?.t == "text") item(Icons.Rounded.ContentCopy, "chat_copy", "copy")
+        item(Wi.reply_line, "chat_reply", "reply")
+        if (m.body?.t == "text") item(Wi.content_copy_rounded, "chat_copy", "copy")
+    }
+}
+
+@Composable private fun ChatMenu(username: String, done: (String?) -> Unit) {
+    @Composable fun item(i: androidx.compose.ui.graphics.vector.ImageVector, t: String, id: String) = Tap(Modifier.fillMaxWidth(), .98f, onTap = { done(id) }) {
+        Row(Modifier.padding(bottom = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(18.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(i, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp)); HText(t, 15.5f, FontWeight.SemiBold)
+        }
+    }
+    Column {
+        HText("@$username", 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
+        item(Wi.history_rounded, Store.t("call_history"), "log")
+        item(Wi.tune_rounded, Store.t("chat_m_settings"), "set")
+        item(Wi.trash_line, Store.t("delete"), "del")
     }
 }
 
@@ -78,8 +92,8 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     val s = Store
     Column {
         HText(s.t("chat_del_title"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, bottom = 12.dp))
-        PBtn(s.t("chat_del_me"), { done("me") }, icon = Icons.Rounded.Delete, color = Heart)
-        if (canAll) { Spacer(Modifier.height(10.dp)); PBtn(s.t("chat_del_all"), { done("all") }, icon = Icons.Rounded.DeleteForever, color = Heart) }
+        PBtn(s.t("chat_del_me"), { done("me") }, icon = Wi.trash_line, color = Heart)
+        if (canAll) { Spacer(Modifier.height(10.dp)); PBtn(s.t("chat_del_all"), { done("all") }, icon = Wi.trash_line, color = Heart) }
         Spacer(Modifier.height(10.dp))
         PBtn(s.t("cancel"), { done(null) }, ghost = true)
     }
@@ -108,7 +122,6 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     var reply by remember { mutableStateOf<Msg?>(null) }
     var selMode by remember { mutableStateOf(false) }
     var sel by remember { mutableStateOf<Set<Int>>(emptySet()) }
-    var menu by remember { mutableStateOf(false) }
     var readMark by remember { mutableLongStateOf(0L) }
     val seq = remember { intArrayOf(0) }
     val opts = remember { ChatOpts() }
@@ -337,43 +350,42 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     Column(Modifier.fillMaxSize().imePadding()) {
         // header
         if (selMode) Row(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Icons.Rounded.Close) { selMode = false; sel = emptySet() }
+            IconBtn(Wi.close_rounded) { selMode = false; sel = emptySet() }
             HText(s.t("chat_n_sel").replace("{n}", "${sel.size}"), 17f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-            IconBtn(Icons.Rounded.Delete, color = Heart) { if (sel.isNotEmpty()) delSel() }
+            IconBtn(Wi.trash_line, color = Heart) { if (sel.isNotEmpty()) delSel() }
         } else Row(Modifier.fillMaxWidth().statusBarsPadding().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Icons.Rounded.ArrowBackIosNew) { Nav.back() }
+            IconBtn(Wi.arrow_back_ios_new_rounded) { Nav.back() }
             Tap(Modifier.weight(1f), .98f, onTap = { go("/@$user") }) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     PeerAvatar(peer, 40.dp, dot = false); Spacer(Modifier.width(10.dp))
                     Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             HText(peer.name, 17f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                            if (peer.verified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(peer.username))
+                            if (peer.verified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(peer.username))
                         }
                         if (peer.online) HText(s.t("chat_online"), 12.5f, FontWeight.SemiBold, Color(0xFF2FB36A))
                     }
                 }
             }
             if (CALLS_ENABLED) {
-                Tap(onTap = { Calls.dial(user, peer.name, peer.avatar, false) }) {
-                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Call, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_call"), 10f, color = sub()) }
-                }
-                Tap(onTap = { Calls.dial(user, peer.name, peer.avatar, true) }) {
-                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Videocam, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_vc"), 10f, color = sub()) }
+                Tap(onTap = { Calls.dial(user, peer.name, peer.avatar) }) {
+                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Wi.phone_line, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_call"), 10f, color = sub()) }
                 }
             }
-            Box {
-                IconBtn(Icons.Rounded.MoreVert) { menu = true }
-                DropdownMenu(menu, { menu = false }) {
-                    DropdownMenuItem({ HText(s.t("chat_m_settings"), 15f, FontWeight.SemiBold) }, { menu = false; go("/chat/$user/settings") })
-                    DropdownMenuItem({ HText(s.t("delete"), 15f, FontWeight.SemiBold, Heart) }, { menu = false; selMode = true; sel = emptySet() })
+            IconBtn(Wi.more_vert_rounded) {
+                sc.launch {
+                    when (sheet<String> { done -> ChatMenu(peer.username, done) }) {
+                        "log" -> go("/calls/${peer.username}")
+                        "set" -> go("/chat/$user/settings")
+                        "del" -> { selMode = true; sel = emptySet() }
+                    }
                 }
             }
         }
         if (pending.isNotEmpty()) Column(Modifier.fillMaxWidth().background(soft()).heightIn(max = 190.dp).verticalScroll(rememberScrollState()).padding(16.dp, 8.dp)) {
             HText(s.t("chat_scheduled"), 12.5f, FontWeight.ExtraBold, sub())
             for (p in pending) Row(Modifier.padding(top = 6.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Schedule, null, Modifier.size(18.dp), tint = ink()); Spacer(Modifier.width(8.dp))
+                Icon(Wi.schedule_rounded, null, Modifier.size(18.dp), tint = ink()); Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     HText(Chat.snippet(p.body).ifEmpty { "…" }, 14f, FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     HText(s.t("chat_sched_at").replace("{w}", whenFull(p.vis)), 12f, color = sub())
@@ -386,13 +398,13 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         // isi
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (!loaded) {
-                if (err != null) Empty(Icons.Rounded.CloudOff, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { loadFirst() } }, modifier = Modifier.width(160.dp)) })
+                if (err != null) Empty(Wi.cloud_off_rounded, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { loadFirst() } }, modifier = Modifier.width(160.dp)) })
                 else Loader("users")
             } else if (visible.isEmpty()) Empty(null, s.t("chat_start"), custom = { HIcon(HK.chat, size = 30.dp, color = sub()) })
             else LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(rev, key = { it.key }) { ci ->
                     val m = ci.m
-                    if (m == null) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { HText(chatDaySep(ci.sep), 12f, FontWeight.SemiBold, sub()) }
+                    if (m == null) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { HText(chatDaySep(ci.sep), 12f, FontWeight.Bold, sub(), Modifier.background(soft(), RoundedCornerShape(14.dp)).padding(12.dp, 5.dp)) }
                     else MsgRow(m, (reacts[m.id]?.values?.toList() ?: emptyList()).filter { it.isNotEmpty() }.distinct(), selMode, m.id in sel,
                         if (m.mine) Chat.tickOf(m.vis, peerDel, peerRead) else 1, now,
                         onTap = { tapMsg(m) }, onLong = { longMsg(m) }, onImage = { openImage(it) }, onOnce = { openOnce(it) })

@@ -63,7 +63,7 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
     }
     if (!hasVisible(a)) {
         Column(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(16.dp, 26.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(64.dp).clip(CircleShape).background(ink()), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(32.dp), tint = bgOf()) }
+            Box(Modifier.size(64.dp).clip(CircleShape).background(ink()), contentAlignment = Alignment.Center) { Icon(Wi.lock_rounded, null, Modifier.size(32.dp), tint = bgOf()) }
             HText(if (a.hidden.size > 1) s.t("lock_all") else s.t("lock_${a.hidden[0]}"), 15f, FontWeight.Bold)
             foot()
         }
@@ -72,9 +72,9 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
     a.hidden.forEachIndexed { i, k ->
         val last = i == a.hidden.size - 1
         if (k == "media") Column(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().height(150.dp).background(soft(), RoundedCornerShape(20.dp)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(Icons.Rounded.Lock, null, Modifier.size(28.dp), tint = ink()); HText(s.t("lock_media"), 13.5f, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)); if (last) foot()
+            Icon(Wi.lock_rounded, null, Modifier.size(28.dp), tint = ink()); HText(s.t("lock_media"), 13.5f, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)); if (last) foot()
         } else Row(Modifier.padding(top = 10.dp, end = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(16.dp)).padding(14.dp, 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.Lock, null, Modifier.size(20.dp), tint = ink())
+            Icon(Wi.lock_rounded, null, Modifier.size(20.dp), tint = ink())
             Column { HText(s.t("lock_$k"), 14f, FontWeight.Bold); if (last) foot() }
         }
     }
@@ -85,7 +85,7 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
     val open = a.unlockAt <= System.currentTimeMillis() && a.hidden.isEmpty()
     if (!open && a.hidden.isNotEmpty() && !hasVisible(a)) return
     Row(Modifier.padding(top = 8.dp, end = 8.dp).background(soft(), RoundedCornerShape(12.dp)).padding(9.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (open) Icons.Rounded.LockOpen else Icons.Rounded.Lock, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp))
+        Icon(if (open) Wi.lock_open_rounded else Wi.lock_rounded, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp))
         HText(Store.t(if (open) "unlocked_at" else "unlock_at").replace("{w}", whenFull(a.unlockAt)), 12f, FontWeight.Bold, sub())
     }
 }
@@ -133,7 +133,7 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
         Box {
             Tap(onTap = { open = true }) {
                 Row(Modifier.fillMaxWidth().height(46.dp).background(bgOf(), RoundedCornerShape(14.dp)).border(1.6.dp, ink(), RoundedCornerShape(14.dp)).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    HText(value, 14.5f, FontWeight.Bold, maxLines = 1); Spacer(Modifier.width(4.dp)); Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = ink())
+                    HText(value, 14.5f, FontWeight.Bold, maxLines = 1); Spacer(Modifier.width(4.dp)); Icon(Wi.keyboard_arrow_down_rounded, null, Modifier.size(18.dp), tint = ink())
                 }
             }
             DropdownMenu(open, { open = false }, Modifier.heightIn(max = 280.dp)) {
@@ -152,7 +152,7 @@ private fun hasVisible(a: A) = (a.desc.isNotBlank() || !(a.text ?: "").isBlank()
         for (k in parts) { val on = k !in off
             Tap(onTap = { if (on) off.add(k) else off.remove(k) }) {
                 Row(Modifier.background(if (on) ink() else bgOf(), RoundedCornerShape(17.dp)).padding(11.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (on) Icons.Rounded.Lock else Icons.Rounded.LockOpen, null, Modifier.size(15.dp), tint = if (on) bgOf() else sub()); Spacer(Modifier.width(5.dp)); HText(s.t("lock_p_$k"), 13f, FontWeight.Bold, if (on) bgOf() else sub())
+                    Icon(if (on) Wi.lock_rounded else Wi.lock_open_rounded, null, Modifier.size(15.dp), tint = if (on) bgOf() else sub()); Spacer(Modifier.width(5.dp)); HText(s.t("lock_p_$k"), 13f, FontWeight.Bold, if (on) bgOf() else sub())
                 }
             }
         }

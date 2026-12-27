@@ -113,7 +113,7 @@ private fun clock(s: Int) = "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
     val part = value != null && !(value.first == 0 && value.second >= secs * 1000)
     Tap(onTap = { sc.launch { sheet<Pair<Int, Int>> { done -> RangeSheet(load, secs, value) { done(it) } }?.let(onPick) } }) {
         Row(Modifier.fillMaxWidth().padding(10.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp), tint = if (part) ink() else sub()); Spacer(Modifier.width(8.dp))
+            Icon(Wi.tune_rounded, null, Modifier.size(18.dp), tint = if (part) ink() else sub()); Spacer(Modifier.width(8.dp))
             HText(s.t("rg_row"), 13.5f, FontWeight.Bold, if (part) ink() else sub(), Modifier.weight(1f))
             HText(if (part) "${clock(value!!.first / 1000)} – ${clock((value.second + 999) / 1000)}" else s.t("rg_all"), 13.5f, FontWeight.Bold, if (part) ink() else sub())
         }

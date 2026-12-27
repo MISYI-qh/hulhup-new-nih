@@ -45,6 +45,7 @@ fun pageFor(name: String): Screen? {
     }
     return when (seg[0]) {
         "hups" -> Screen("/hups") { HomePage(1) }
+        "calls" -> if (seg.size > 2) null else Screen(if (seg.size == 2) "/calls/${seg[1]}" else "/calls") { CallHistoryPage(seg.getOrNull(1)) }
         "chat" -> when {
             seg.size == 1 -> Screen("/chat") { HomePage(4) }
             seg.size == 2 -> Screen("/chat/${seg[1]}") { ChatPage(seg[1]) }
@@ -99,7 +100,7 @@ fun commentLink(post: Int, c: Int) = "https://hulhup.my.id/p/${PostCode.enc(post
 @androidx.compose.runtime.Composable
 fun NotFoundPage() = androidx.compose.foundation.layout.Column {
     TopBar(back = true, title = "Hulhup")
-    Empty(Icons.Rounded.Search, Store.t("not_found"))
+    Empty(Wi.search_rounded, Store.t("not_found"))
 }
 
 /** Tumpukan halaman dengan transisi pudar + geser halus 220 ms (padanan route() di ui.dart). */

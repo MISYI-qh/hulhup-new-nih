@@ -36,11 +36,11 @@ val DdouqGrad = Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFF8B5CF6)
     val a by tr.animateFloat(.45f, 1f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pha")
     Row(Modifier.alpha(a), verticalAlignment = Alignment.CenterVertically) {
         when (k) {
-            "web" -> Icon(Icons.Rounded.Language, null, Modifier.size(16.dp), tint = sub())
-            "page" -> Icon(Icons.Rounded.Link, null, Modifier.size(16.dp), tint = sub())
-            "audio", "media" -> Icon(Icons.Rounded.Headphones, null, Modifier.size(16.dp), tint = sub())
-            "image" -> Icon(Icons.Rounded.Image, null, Modifier.size(16.dp), tint = sub())
-            "video" -> Icon(Icons.Rounded.Videocam, null, Modifier.size(16.dp), tint = sub())
+            "web" -> Icon(Wi.language_rounded, null, Modifier.size(16.dp), tint = sub())
+            "page" -> Icon(Wi.link_rounded, null, Modifier.size(16.dp), tint = sub())
+            "audio", "media" -> Icon(Wi.headphones_rounded, null, Modifier.size(16.dp), tint = sub())
+            "image" -> Icon(Wi.image_rounded, null, Modifier.size(16.dp), tint = sub())
+            "video" -> Icon(Wi.videocam_rounded, null, Modifier.size(16.dp), tint = sub())
             else -> DdouqLogo(16.dp)
         }
         Spacer(Modifier.width(8.dp))
@@ -70,7 +70,7 @@ fun withQuote(t: String, q: String?): String = if (q == null) t else if (t.isBla
     Box(Modifier.fillMaxWidth()) {
         QuoteCard(r.id)
         Tap(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 14.dp), onTap = onClear) {
-            Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(16.dp), tint = Color.White) }
+            Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.close_rounded, null, Modifier.size(16.dp), tint = Color.White) }
         }
     }
 }

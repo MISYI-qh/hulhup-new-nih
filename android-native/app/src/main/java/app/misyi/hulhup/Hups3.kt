@@ -141,10 +141,10 @@ import org.json.JSONObject
 
     val p = a
     Column(Modifier.fillMaxSize()) {
-        TopBar(back = true, title = s.t("hups"), actions = { if (p != null) IconBtn(Icons.Rounded.MoreHoriz) { sc.launch { postMenu(p) { Nav.back() } } } })
+        TopBar(back = true, title = s.t("hups"), actions = { if (p != null) IconBtn(Wi.more_horiz_rounded) { sc.launch { postMenu(p) { Nav.back() } } } })
         Box(Modifier.weight(1f)) {
             if (loading && p == null) Loader("postpage")
-            else if (error != null && p == null) Empty(Icons.Outlined.Lock, error!!)
+            else if (error != null && p == null) Empty(Wi.lock_rounded, error!!)
             else if (p != null) {
                 tick; s.rev
                 LazyColumn(Modifier.fillMaxSize(), state = ls, contentPadding = PaddingValues(18.dp, 4.dp, 18.dp, 24.dp)) {
@@ -179,7 +179,7 @@ import org.json.JSONObject
             }
         }
         // penulis komentar
-        if (s.me == null) Box(Modifier.padding(16.dp, 8.dp, 16.dp, 14.dp).navigationBarsPadding()) { PBtn(s.t("login_comment"), { go("/login") }, icon = Icons.Rounded.Login) }
+        if (s.me == null) Box(Modifier.padding(16.dp, 8.dp, 16.dp, 14.dp).navigationBarsPadding()) { PBtn(s.t("login_comment"), { go("/login") }, icon = Wi.login_rounded) }
         else Column(Modifier.fillMaxWidth().background(cardC()).imePadding().navigationBarsPadding().padding(12.dp, 8.dp, 12.dp, 10.dp)) {
             MentionBar(input.text) { input = TextFieldValue(it, TextRange(it.length)) }
             if (replyTo != null) Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +188,7 @@ import org.json.JSONObject
                     val snip = replyTo!!.optString("text").ifBlank { replyTo!!.optString("body") }.replace(Regex("\\s+"), " ").trim().take(120)
                     if (snip.isNotEmpty()) HText(snip, 12.5f, color = sub(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
-                Tap(onTap = { val cur = input.text; if (cur.startsWith(autoTag)) input = TextFieldValue(cur.substring(autoTag.length)); autoTag = ""; replyTo = null }) { Icon(Icons.Rounded.Close, null, Modifier.padding(11.dp).size(26.dp), tint = sub()) }
+                Tap(onTap = { val cur = input.text; if (cur.startsWith(autoTag)) input = TextFieldValue(cur.substring(autoTag.length)); autoTag = ""; replyTo = null }) { Icon(Wi.close_rounded, null, Modifier.padding(11.dp).size(26.dp), tint = sub()) }
             }
             cq?.let { QuoteSlot(it) { cq = null } }
             Row(verticalAlignment = Alignment.Bottom) {
@@ -199,7 +199,7 @@ import org.json.JSONObject
                 Spacer(Modifier.width(8.dp))
                 Tap(onTap = if (sending) null else ({ sc.launch { send() } })) {
                     Box(Modifier.size(46.dp).background(btnBg(), CircleShape), contentAlignment = Alignment.Center) {
-                        if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Cream, strokeWidth = 2.2.dp) else Icon(Icons.Rounded.ArrowUpward, null, Modifier.size(22.dp), tint = Cream)
+                        if (sending) CircularProgressIndicator(Modifier.size(20.dp), color = Cream, strokeWidth = 2.2.dp) else Icon(Wi.arrow_upward_rounded, null, Modifier.size(22.dp), tint = Cream)
                     }
                 }
             }
@@ -238,9 +238,9 @@ fun flatThread(cmts: List<JSONObject>, openT: List<Int>, hl: Int?): List<Pair<JS
         val r = sheet<String> { done ->
             Column {
                 if (!jeyp) { PBtn(s.t("share"), { done("share") }, ghost = true, hk = HK.share); Spacer(Modifier.height(10.dp)) }
-                if (iAmOwner && c.optInt("parent") == 0) { PBtn(s.t(if (c.optBoolean("pinned")) "unpin" else "pin"), { done("pin") }, ghost = true, icon = Icons.Outlined.PushPin); Spacer(Modifier.height(10.dp)) }
-                if (c.optBoolean("mine") || iAmOwner) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Icons.Rounded.DeleteOutline, fgc = Heart)
-                if (!jeyp && !c.optBoolean("mine") && s.me != null) { if (iAmOwner) Spacer(Modifier.height(10.dp)); PBtn(s.t("report_cmt"), { done("report") }, ghost = true, icon = Icons.Outlined.Flag) }
+                if (iAmOwner && c.optInt("parent") == 0) { PBtn(s.t(if (c.optBoolean("pinned")) "unpin" else "pin"), { done("pin") }, ghost = true, icon = Wi.push_pin_outlined); Spacer(Modifier.height(10.dp)) }
+                if (c.optBoolean("mine") || iAmOwner) PBtn(s.t("delete"), { done("delete") }, ghost = true, icon = Wi.delete_outline_rounded, fgc = Heart)
+                if (!jeyp && !c.optBoolean("mine") && s.me != null) { if (iAmOwner) Spacer(Modifier.height(10.dp)); PBtn(s.t("report_cmt"), { done("report") }, ghost = true, icon = Wi.flag_outlined) }
             }
         }
         when (r) { "share" -> shareUrl(commentLink(postId, c.optInt("id"))); "pin" -> onPin(); "delete" -> onDelete(); "report" -> reportSheet(comment = c.optInt("id")) }
@@ -252,12 +252,12 @@ fun flatThread(cmts: List<JSONObject>, openT: List<Int>, hl: Int?): List<Pair<JS
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 HText(c.optString("username"), 14.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                if (c.optBoolean("verified")) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 3.dp).size(14.dp), tint = badgeTint(c.optString("username")))
+                if (c.optBoolean("verified")) Icon(Wi.verified_rounded, null, Modifier.padding(start = 3.dp).size(14.dp), tint = badgeTint(c.optString("username")))
                 if (isAuthor) Box(Modifier.padding(start = 6.dp).background(ink(), RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 2.dp)) { HText(s.t("author"), 10.5f, FontWeight.ExtraBold, bgOf()) }
                 Spacer(Modifier.width(6.dp))
                 HText(s.`when`(c.optLong("created")), 12f, color = sub(), maxLines = 1)
             }
-            if (c.optBoolean("pinned")) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.PushPin, null, Modifier.size(12.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("pinned"), 11.5f, FontWeight.Bold, sub()) }
+            if (c.optBoolean("pinned")) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.push_pin_rounded, null, Modifier.size(12.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("pinned"), 11.5f, FontWeight.Bold, sub()) }
             val ph = c.optString("ph"); val isPh = c.optString("username") == "ddouq"
             if (ph.startsWith("run:") && shown.isEmpty()) Box(Modifier.padding(top = 5.dp, bottom = 3.dp)) { DdouqRunFromPh(ph) }
             else {
@@ -272,7 +272,7 @@ fun flatThread(cmts: List<JSONObject>, openT: List<Int>, hl: Int?): List<Pair<JS
                 ActBtn(HK.sorot, liked, c.optInt("likes")) { onLike() }
                 Tap(onTap = if (s.me == null) ({ toast(s.t("need_login")) }) else onReply) { HText(s.t("reply"), 13f, FontWeight.Bold, sub(), Modifier.padding(8.dp)) }
                 Spacer(Modifier.weight(1f))
-                if (!jeyp || c.optBoolean("mine") || s.me?.username == postOwner) Tap(onTap = { sc.launch { menu() } }) { Icon(Icons.Rounded.MoreHoriz, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+                if (!jeyp || c.optBoolean("mine") || s.me?.username == postOwner) Tap(onTap = { sc.launch { menu() } }) { Icon(Wi.more_horiz_rounded, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
             }
         }
     }
@@ -434,7 +434,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
         Tap(modifier, .95f, onTap = if (enabled && !busy) click else null) {
             Column(Modifier.fillMaxWidth().height(68.dp).alpha(if (enabled) 1f else .35f).background(if (on) ink() else soft(), RoundedCornerShape(18.dp)).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = fg) else HIcon(HK.jeyp, size = 22.dp, color = fg)
-                Spacer(Modifier.height(5.dp)); HText(label, 11.5f, FontWeight.Bold, fg, maxLines = 2, align = TextAlign.Center)
+                Spacer(Modifier.height(5.dp)); HText(label, 11.5f, FontWeight.Bold, fg, maxLines = 2, align = TextAlign.Center, lh = 1.2f)
             }
         }
     }
@@ -452,8 +452,8 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             val o0 = old
             if (editId != null && o0 != null && (o0.files.isNotEmpty() || o0.kind == "image" || o0.kind == "video") && !fileRemoved && clips.isEmpty() && photos.isEmpty())
                 Row(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AttachFile, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("edit_keep"), 14f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                    Tap(onTap = { fileRemoved = true }) { Icon(Icons.Rounded.Close, null, Modifier.size(22.dp), tint = sub()) }
+                    Icon(Wi.attach_file_rounded, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("edit_keep"), 14f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                    Tap(onTap = { fileRemoved = true }) { Icon(Wi.close_rounded, null, Modifier.size(22.dp), tint = sub()) }
                 }
             clips.forEachIndexed { i, ac ->
                 Box(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(6.dp)) {
@@ -478,7 +478,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             jeypSrc?.let { js -> Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp, 10.dp, 8.dp, 6.dp)) { Row(verticalAlignment = Alignment.CenterVertically) {
                 HIcon(HK.jeyp, size = 20.dp, color = ink()); Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) { HText(js.title, 14.5f, FontWeight.ExtraBold, maxLines = 1); HText("${s.t("jeyp_by")} @${js.owner} · #${js.id}", 12.5f, color = sub()) }
-                Tap(onTap = { jeypSrc = null }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+                Tap(onTap = { jeypSrc = null }) { Icon(Wi.close_rounded, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
                 }
                 RangeRow({ Api.bytes("/jeyp/${js.id}/file") }, js.fullSecs, jeypRange ?: if (js.to > 0) js.from to js.to else null) { jeypRange = it }
             } }
@@ -507,22 +507,22 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             }
             poll?.let { PollEditor(it) { poll = null } }
             if (schOpen) ExpiryEditor(sch, { schOpen = false }, sched = true, max = if (exp.custom && exp.at > 0) exp.at - 60000 else Long.MAX_VALUE) { LockPicker(buildList { if (text.isNotBlank()) add("text"); if (clips.isNotEmpty() || jeypSrc != null) add("audio"); if (photos.isNotEmpty() || media.isNotEmpty()) add("media"); if (poll != null) add("poll") }, lockOff) }
-            else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Event, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenFull(sch.at)), 12f, FontWeight.Bold, sub()) } }
+            else if (sch.custom && sch.ms() > 0) Tap(onTap = { schOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.event_rounded, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("sched_at").replace("{w}", whenFull(sch.at)), 12f, FontWeight.Bold, sub()) } }
             if (expOpen) ExpiryEditor(exp, { expOpen = false }, min = if (sch.custom && sch.at > 0) sch.at + 60000 else 0L)
-            else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Schedule, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
+            else if (exp.custom && exp.ms() > 0) Tap(onTap = { expOpen = true }) { Row(Modifier.padding(top = 12.dp).background(soft(), RoundedCornerShape(12.dp)).padding(10.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.schedule_rounded, null, Modifier.size(14.dp), tint = sub()); Spacer(Modifier.width(5.dp)); HText(s.t("exp_set").replace("{t}", leftText(exp.ms())), 12f, FontWeight.Bold, sub()) } }
             if (linkOpen || media.isNotEmpty()) MediaEditor(media, !busy)
             HText(s.t("cp_add"), 14f, FontWeight.ExtraBold, sub(), modifier = Modifier.padding(start = 2.dp, top = 16.dp, bottom = 8.dp))
             val gap = Arrangement.spacedBy(8.dp)
             Row(horizontalArrangement = gap) {
-                ToolBtn(s.t("cp_voice"), Icons.Rounded.Mic, clips.any { !it.bgm }, audioN < 5, Modifier.weight(1f)) { sc.launch { add() } }
-                ToolBtn(s.t("cp_bgm"), Icons.Rounded.MusicNote, hasBgm, !hasBgm, Modifier.weight(1f)) { sc.launch { add(bgm = true) } }
-                ToolBtn(s.t("cp_photo"), Icons.Rounded.Image, mediaOpen || photos.isNotEmpty(), true, Modifier.weight(1f)) { mediaOpen = !mediaOpen }
-                ToolBtn(s.t("poll"), Icons.Rounded.Poll, poll != null, true, Modifier.weight(1f)) { poll = if (poll == null) PollDraft() else null }
+                ToolBtn(s.t("cp_voice"), Wi.mic_rounded, clips.any { !it.bgm }, audioN < 5, Modifier.weight(1f)) { sc.launch { add() } }
+                ToolBtn(s.t("cp_bgm"), Wi.music_note_rounded, hasBgm, !hasBgm, Modifier.weight(1f)) { sc.launch { add(bgm = true) } }
+                ToolBtn(s.t("cp_photo"), Wi.image_outlined, mediaOpen || photos.isNotEmpty(), true, Modifier.weight(1f)) { mediaOpen = !mediaOpen }
+                ToolBtn(s.t("poll"), Wi.poll_rounded, poll != null, true, Modifier.weight(1f)) { poll = if (poll == null) PollDraft() else null }
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = gap) {
-                ToolBtn(s.t("cp_expire"), Icons.Rounded.Schedule, expOpen || (exp.custom && exp.ms() > 0), true, Modifier.weight(1f)) { expOpen = !expOpen }
-                ToolBtn(s.t("cp_sched"), Icons.Rounded.Lock, schOpen || (sch.custom && sch.ms() > 0), true, Modifier.weight(1f)) { schOpen = !schOpen }
-                ToolBtn(s.t("cp_link"), Icons.Rounded.Link, linkOpen || media.isNotEmpty(), true, Modifier.weight(1f)) { linkOpen = !linkOpen }
+                ToolBtn(s.t("cp_expire"), Wi.schedule_rounded, expOpen || (exp.custom && exp.ms() > 0), true, Modifier.weight(1f)) { expOpen = !expOpen }
+                ToolBtn(s.t("cp_sched"), Wi.lock_rounded, schOpen || (sch.custom && sch.ms() > 0), true, Modifier.weight(1f)) { schOpen = !schOpen }
+                ToolBtn(s.t("cp_link"), Wi.link_rounded, linkOpen || media.isNotEmpty(), true, Modifier.weight(1f)) { linkOpen = !linkOpen }
                 ToolBtn(s.t("jeyp"), null, jeypSrc != null, editId == null && clips.none { it.bgm }, Modifier.weight(1f)) { sc.launch { val a = pickJeyp(); if (a != null) jeypSrc = a; jeypRange = null } }
             }
             Section {
@@ -530,8 +530,8 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             if (hasAcc) Box(Modifier.padding(top = 10.dp)) {
                 Tap(scale = .98f, onTap = { sc.launch { pickAcc() } }) {
                     Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.PersonSearch, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(12.dp))
-                        HText(s.t("pick_acc_n").replace("{n}", "${picked.size}"), 15f, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp), tint = sub())
+                        Icon(Wi.person_search_outlined, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(12.dp))
+                        HText(s.t("pick_acc_n").replace("{n}", "${picked.size}"), 15f, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Wi.edit_outlined, null, Modifier.size(18.dp), tint = sub())
                     }
                 }
             }
@@ -542,8 +542,8 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             Section {
                 Tap(Modifier.fillMaxWidth(), .99f, onTap = { more = !more }) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Tune, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("cp_more"), 15f, FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Icon(if (more) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, Modifier.size(22.dp), tint = ink())
+                        Icon(Wi.tune_rounded, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(10.dp)); HText(s.t("cp_more"), 15f, FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Icon(if (more) Icons.Rounded.ExpandLess else Wi.expand_more_rounded, null, Modifier.size(22.dp), tint = ink())
                     }
                 }
                 if (more) {
@@ -554,7 +554,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
             }
         }
         Box(Modifier.fillMaxWidth().background(bgOf()).navigationBarsPadding().padding(16.dp, 10.dp)) {
-            PBtn(s.t(if (editId != null) "edit_save" else "upload"), { sc.launch { send() } }, loading = busy, icon = if (editId != null) Icons.Rounded.Check else Icons.Rounded.ArrowUpward)
+            PBtn(s.t(if (editId != null) "edit_save" else "upload"), { sc.launch { send() } }, loading = busy, icon = if (editId != null) Wi.check_rounded else Wi.arrow_upward_rounded)
         }
     }
 }

@@ -32,11 +32,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.webrtc.AudioSource
 import org.webrtc.AudioTrack
-import org.webrtc.Camera2Enumerator
-import org.webrtc.CameraVideoCapturer
-import org.webrtc.DefaultVideoDecoderFactory
-import org.webrtc.DefaultVideoEncoderFactory
-import org.webrtc.EglBase
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
@@ -46,9 +41,6 @@ import org.webrtc.RtpReceiver
 import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
-import org.webrtc.SurfaceTextureHelper
-import org.webrtc.VideoSource
-import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -58,10 +50,10 @@ import kotlin.coroutines.resumeWithException
  * reason (saat ended): rejected | busy | missed | ended | network | self_ended | self_rejected.
  */
 data class CallSt(
-    val id: String, val user: String, val name: String, val avatar: String?, val video: Boolean, val mine: Boolean,
-    val phase: String, val reason: String = "", val muted: Boolean = false, val camOff: Boolean = false, val front: Boolean = true,
-    val speaker: Boolean = false, val swapped: Boolean = false, val focus: Boolean = false, val since: Long = 0L,
-    val local: VideoTrack? = null, val remote: VideoTrack? = null,
+    val id: String, val user: String, val name: String, val avatar: String?, val mine: Boolean,
+    val phase: String, val reason: String = "", val muted: Boolean = false, val speaker: Boolean = false, val since: Long = 0L,
+    /** Perangkat lawan sudah berdering (panggilan keluar). */
+    val rang: Boolean = false,
 ) {
     /** Masih berjalan (bukan layar "berakhir"). */
     val live get() = phase != "ended"
@@ -108,7 +100,7 @@ object Ringer {
 }
 
 /**
- * Mesin panggilan suara/VC (docs/calls.md). Media WebRTC peer-to-peer; SDP/ICE dienkripsi dengan envelope Pesan (E2e.seal) ke kunci akun
+ * Mesin panggilan suara (docs/calls.md). Media WebRTC peer-to-peer; SDP/ICE dienkripsi dengan envelope Pesan (E2e.seal) ke kunci akun
  * lawan dan dikirim lewat API dengan polling. Padanan web/lib/call.ts. Semua perubahan keadaan terjadi di thread utama.
  */
 object Calls {
@@ -140,30 +132,18 @@ object Calls {
     private var fails = 0
 
     // media
-    private var egl: EglBase? = null
     private var factory: PeerConnectionFactory? = null
     private var asrc: AudioSource? = null
     private var laudio: AudioTrack? = null
-    private var vsrc: VideoSource? = null
-    private var lvideo: VideoTrack? = null
-    private var capturer: CameraVideoCapturer? = null
-    private var helper: SurfaceTextureHelper? = null
     private var focusReq: AudioFocusRequest? = null
     private var prevMode = AudioManager.MODE_NORMAL
-
-    fun eglBase(): EglBase { egl?.let { return it }; val e = EglBase.create(); egl = e; return e }
 
     private fun factory(c: Context): PeerConnectionFactory {
         factory?.let { return it }
         val app = c.applicationContext
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
         val adm = JavaAudioDeviceModule.builder(app).createAudioDeviceModule()
-        val ctx = eglBase().eglBaseContext
-        val f = PeerConnectionFactory.builder()
-            .setAudioDeviceModule(adm)
-            .setVideoEncoderFactory(DefaultVideoEncoderFactory(ctx, true, true))
-            .setVideoDecoderFactory(DefaultVideoDecoderFactory(ctx))
-            .createPeerConnectionFactory()
+        val f = PeerConnectionFactory.builder().setAudioDeviceModule(adm).createPeerConnectionFactory()
         factory = f
         return f
     }
@@ -180,7 +160,7 @@ object Calls {
             if (s != null && s.phase == "ringing") { CallNotif.cancelIncoming(Store.app); Ringer.start(Store.app) }
         } else if (s != null && s.live) {
             // Ke latar: panggilan masuk jadi notifikasi (Terima/Tolak); panggilan berjalan jadi jendela melayang bila diizinkan.
-            if (s.phase == "ringing") { Ringer.stop(); if (!s.mine) CallNotif.showIncoming(Store.app, s.id, s.video, s.name, s.user) }
+            if (s.phase == "ringing") { Ringer.stop(); if (!s.mine) CallNotif.showIncoming(Store.app, s.id, s.name, s.user) }
             else CallFloat.show(Store.app)
         }
     }
@@ -200,7 +180,7 @@ object Calls {
         pendingId = null; pendingAnswer = false
         val cur = st
         if (cur != null && cur.id == id) { if (ans && cur.phase == "ringing") answer(); return }
-        if (cur != null) return
+        if (cur?.live == true) return
         try {
             val l = fetchIncoming()
             val it = l.firstOrNull { x -> x.optString("id") == id } ?: return
@@ -218,20 +198,21 @@ object Calls {
 
     /** Polling cadangan / dipicu push saat aplikasi tampil. */
     suspend fun checkIncoming() {
-        if (st != null) return
+        if (st?.live == true) return
         try { fetchIncoming().firstOrNull()?.let { ringIncoming(it) } } catch (_: Exception) {}
     }
 
     /** Push data type "call" (PushService; mungkin tanpa Store/Activity). */
-    fun onPush(c: Context, id: String, video: Boolean, name: String, user: String) {
+    fun onPush(c: Context, id: String, name: String, user: String) {
         if (id.isEmpty()) return
         if (ready && fg) { scope.launch { checkIncoming() }; return }
-        CallNotif.showIncoming(c, id, video, name, user)
+        // Beri tahu penelepon bahwa HP ini sudah berdering (hanya bila notifikasinya benar-benar tampil).
+        if (CallNotif.showIncoming(c, id, name, user)) Thread { postDirect(c, id, "ringing", JSONObject()) }.start()
     }
 
     // ── audio ──
     @Suppress("DEPRECATION")
-    private fun audioOn(video: Boolean) {
+    private fun audioOn() {
         try {
             val am = Store.app.getSystemService(AudioManager::class.java)
             prevMode = am.mode
@@ -241,8 +222,7 @@ object Calls {
                 val r = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(attrs).build()
                 focusReq = r; am.requestAudioFocus(r)
             } else am.requestAudioFocus(null, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
-            am.isSpeakerphoneOn = video
-            upd { it.copy(speaker = video) }
+            am.isSpeakerphoneOn = false
         } catch (_: Exception) {}
     }
 
@@ -278,7 +258,7 @@ object Calls {
         return out
     }
 
-    private fun makePc(servers: List<PeerConnection.IceServer>, video: Boolean, g: Int) {
+    private fun makePc(servers: List<PeerConnection.IceServer>, g: Int) {
         val c = Store.app
         val f = factory(c)
         val cfg = PeerConnection.RTCConfiguration(servers)
@@ -305,10 +285,7 @@ object Calls {
             override fun onDataChannel(d: org.webrtc.DataChannel?) {}
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(r: RtpReceiver?, s: Array<out MediaStream>?) {}
-            override fun onTrack(t: RtpTransceiver?) {
-                val tr = t?.receiver?.track() ?: return
-                if (tr is VideoTrack) scope.launch { if (g == gen) upd { it.copy(remote = tr) } }
-            }
+            override fun onTrack(t: RtpTransceiver?) {}
         }
         val p = f.createPeerConnection(cfg, obs) ?: throw ApiErr("call_media")
         pc = p
@@ -316,20 +293,6 @@ object Calls {
         val at = f.createAudioTrack("a0", a)
         asrc = a; laudio = at
         p.addTrack(at, listOf("hh"))
-        if (video) {
-            val en = Camera2Enumerator(c)
-            val names = en.deviceNames
-            val nm = names.firstOrNull { en.isFrontFacing(it) } ?: names.firstOrNull() ?: throw ApiErr("call_media")
-            val cap = en.createCapturer(nm, null) ?: throw ApiErr("call_media")
-            val h = SurfaceTextureHelper.create("hh-cap", eglBase().eglBaseContext)
-            val vs = f.createVideoSource(cap.isScreencast)
-            cap.initialize(h, c, vs.capturerObserver)
-            cap.startCapture(1280, 720, 30)
-            val vt = f.createVideoTrack("v0", vs)
-            capturer = cap; helper = h; vsrc = vs; lvideo = vt
-            p.addTrack(vt, listOf("hh"))
-            upd { it.copy(local = vt, front = en.isFrontFacing(nm)) }
-        }
     }
 
     /** Hubungan tersambung / putus (padanan chk() di web). */
@@ -444,6 +407,7 @@ object Calls {
                 if (g != gen) return
             }
             val call = j.optJSONObject("call")
+            if (call != null && call.optBoolean("rang") && st?.rang == false) { upd { it.copy(rang = true) }; CallService.refresh(Store.app) }
             if (call != null && call.optString("state") == "ended") finish(call.optString("reason").ifEmpty { "ended" })
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
@@ -462,21 +426,16 @@ object Calls {
 
     // ── membersihkan ──
     private fun releaseMedia() {
-        val p = pc; val ca = capturer; val th = helper; val vs = vsrc; val vt = lvideo; val a = asrc; val at = laudio
-        pc = null; capturer = null; helper = null; vsrc = null; lvideo = null; asrc = null; laudio = null
+        val p = pc; val a = asrc; val at = laudio
+        pc = null; asrc = null; laudio = null
         try { p?.close() } catch (_: Exception) {}
-        // Pelepasan native ditunda sebentar supaya tampilan sempat melepas sink dari trek, dan jalan di thread latar (hindari ANR).
+        // Pelepasan native ditunda sebentar dan jalan di thread latar (hindari ANR).
         scope.launch {
             delay(700)
             withContext(Dispatchers.IO) {
-                try { ca?.stopCapture() } catch (_: Exception) {}
-                try { ca?.dispose() } catch (_: Exception) {}
                 try { p?.dispose() } catch (_: Exception) {}
-                try { vt?.dispose() } catch (_: Exception) {}
-                try { vs?.dispose() } catch (_: Exception) {}
                 try { at?.dispose() } catch (_: Exception) {}
                 try { a?.dispose() } catch (_: Exception) {}
-                try { th?.dispose() } catch (_: Exception) {}
             }
         }
     }
@@ -492,38 +451,43 @@ object Calls {
     private fun clear() { endJob?.cancel(); gen++; stopAll(); st = null }
 
     /** Tutup di sisi ini; layar "berakhir" tampil sebentar lalu hilang. */
-    private fun finish(reason: String, hold: Long = 1600) {
+    private fun finish(reason: String, hold: Long = 2200) {
         val s = st ?: return
         if (!s.live) return
         if (s.id.isNotEmpty()) done.add(s.id)
         gen++; stopAll()
-        st = s.copy(phase = "ended", reason = reason, local = null, remote = null)
+        st = s.copy(phase = "ended", reason = reason)
         endJob?.cancel()
+        // Panggilan keluar yang tidak tersambung: layar tetap tampil agar bisa "Telepon lagi".
+        if (s.mine && reason in RETRY) return
         val id = s.id
         endJob = scope.launch { delay(hold); val c = st; if (c != null && c.id == id && !c.live) st = null }
     }
 
     // ── aksi ──
-    fun dial(user: String, name: String, avatar: String?, video: Boolean) {
+    val RETRY = listOf("rejected", "missed", "busy", "network")
+
+    fun dial(user: String, name: String, avatar: String?) {
         scope.launch {
-            try { startCall(user, name, avatar, video) }
+            try { startCall(user, name, avatar) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { toast(Chat.cerr(e), true) }
         }
     }
+    fun redial() { val s = st ?: return; if (s.live) return; clear(); dial(s.user, s.name, s.avatar) }
 
-    private suspend fun startCall(user: String, name: String, avatar: String?, video: Boolean) {
-        if (st != null) throw ApiErr("busy")
+    private suspend fun startCall(user: String, name: String, avatar: String?) {
+        if (st?.live == true) throw ApiErr("busy")
         val c = Store.app
         Chat.loadKey()
         if (Chat.priv == null) throw ApiErr("call_nokey")
-        if (!Plat.callPermissions(video)) throw ApiErr("call_perm")
-        if (st != null) throw ApiErr("busy")
+        if (!Plat.callPermissions()) throw ApiErr("call_perm")
+        if (st?.live == true) throw ApiErr("busy")
         endJob?.cancel()
         val g = ++gen
-        st = CallSt("", user, name, avatar, video, true, "calling")
+        st = CallSt("", user, name, avatar, true, "calling")
         CallService.start(c)
-        audioOn(video)
+        audioOn()
         var id = ""
         try {
             var ice: JSONObject? = null; var pk: Pair<ByteArray, Int>? = null
@@ -535,17 +499,20 @@ object Calls {
             val pub = pk!!.first
             peerPub = pub
             if (g != gen) return
-            makePc(parseIce(ice!!), video, g)
+            makePc(parseIce(ice!!), g)
             val offer = makeSdp(true)
             val blob = withContext(Dispatchers.Default) { E2e.seal(JSONObject().put("t", "offer").put("sdp", offer.description).toString(), pub) }
-            val j = Api.req("POST", "/calls/${Chat.enc(user)}", JSONObject().put("video", video).put("blob", blob))
+            val j = Api.req("POST", "/calls/${Chat.enc(user)}", JSONObject().put("blob", blob))
             id = j.str("id")
             if (g != gen) { endDirect(c, id, "ended"); return }
             upd { it.copy(id = id) }
             flushIce(); startPoll()
             CallService.refresh(c)
         } catch (e: Exception) {
-            if (g == gen) clear()
+            if (g != gen) return
+            // Lawan sedang dalam panggilan lain: tampilkan di layar panggilan.
+            if (e is ApiErr && e.code == "busy") { stopAll(); st = st?.copy(phase = "ended", reason = "busy"); return }
+            clear()
             if (e is ApiErr || e is CancellationException) throw e
             throw ApiErr("call_media")
         }
@@ -555,14 +522,14 @@ object Calls {
     fun ringIncoming(it: JSONObject) {
         val id = it.optString("id")
         val offer = it.optString("offer")
-        if (st != null || id.isEmpty() || id in done || offer.isEmpty() || it.isNull("offer")) return
+        if (st?.live == true || id.isEmpty() || id in done || offer.isEmpty() || it.isNull("offer")) return
         val f = it.optJSONObject("from")
         val user = f?.optString("username") ?: ""
         val name = f?.optString("name")?.ifEmpty { user } ?: user
         endJob?.cancel()
         gen++
         offerBlob = offer; since = 0
-        st = CallSt(id, user, name, f?.strN("avatar"), it.optBoolean("video"), false, "ringing")
+        st = CallSt(id, user, name, f?.strN("avatar"), false, "ringing", rang = true)
         startPoll()
         try { CallNotif.cancelIncoming(Store.app) } catch (_: Exception) {}
         if (fg) Ringer.start(Store.app)
@@ -582,12 +549,12 @@ object Calls {
         val c = Store.app
         val g = gen
         Ringer.stop(); CallNotif.cancelIncoming(c)
-        if (!Plat.callPermissions(s.video)) { hangup("rejected"); throw ApiErr("call_perm") }
+        if (!Plat.callPermissions()) { hangup("rejected"); throw ApiErr("call_perm") }
         val cur = st
         if (g != gen || cur == null || cur.id != s.id || cur.phase != "ringing") return
         upd { it.copy(phase = "connecting") }
         CallService.start(c)
-        audioOn(s.video)
+        audioOn()
         try {
             Chat.loadKey()
             val priv = Chat.priv ?: throw ApiErr("call_nokey")
@@ -604,7 +571,7 @@ object Calls {
             val sdp = o.optString("sdp")
             if (o.optString("t") != "offer" || sdp.isEmpty()) throw ApiErr("call_media")
             if (g != gen) return
-            makePc(parseIce(ice!!), s.video, g)
+            makePc(parseIce(ice!!), g)
             setRemote(SessionDescription.Type.OFFER, sdp)
             drainIce()
             val ans = makeSdp(false)
@@ -626,32 +593,19 @@ object Calls {
         if (!s.live) return
         if (s.id.isNotEmpty()) { val id = s.id; scope.launch { try { Api.req("POST", "/calls/$id/end", JSONObject().put("reason", reason)) } catch (_: Exception) {} } }
         if (s.id.isEmpty()) { clear(); return }
-        finish(if (reason == "rejected") "self_rejected" else "self_ended", if (s.phase == "active") 700 else 100)
+        finish(if (reason == "rejected") "self_rejected" else "self_ended", if (s.phase == "active") 1200 else 400)
     }
 
     /** Tutup layar "berakhir" lebih cepat (ketuk / kembali). */
     fun closeEnded() { val s = st; if (s != null && !s.live) { endJob?.cancel(); st = null } }
 
     fun toggleMute() { val s = st ?: return; val m = !s.muted; laudio?.setEnabled(!m); st = s.copy(muted = m); CallService.refresh(Store.app) }
-    fun toggleCam() { val s = st ?: return; if (!s.video) return; val off = !s.camOff; lvideo?.setEnabled(!off); st = s.copy(camOff = off) }
     @Suppress("DEPRECATION")
     fun toggleSpeaker() {
         val s = st ?: return; val on = !s.speaker
         try { Store.app.getSystemService(AudioManager::class.java).isSpeakerphoneOn = on } catch (_: Exception) {}
         st = s.copy(speaker = on)
     }
-    fun toggleSwap() { st = st?.let { it.copy(swapped = !it.swapped) } }
-    fun toggleFocus() { st = st?.let { it.copy(focus = !it.focus) } }
-    fun flip() {
-        val s = st ?: return
-        if (!s.video) return
-        val cap = capturer ?: return
-        cap.switchCamera(object : CameraVideoCapturer.CameraSwitchHandler {
-            override fun onCameraSwitchDone(front: Boolean) { scope.launch { upd { it.copy(front = front) } } }
-            override fun onCameraSwitchError(e: String?) { scope.launch { toast(t("chat_e_call_media"), true) } }
-        })
-    }
-
     // ── dari notifikasi (tanpa layar) ──
     /** Tolak dari notifikasi. Bila proses sempat mati, panggil server langsung dengan token tersimpan. */
     fun declineExternal(c: Context, id: String) {
@@ -664,12 +618,14 @@ object Calls {
     fun hangupExternal() { scope.launch { hangup("ended") } }
 
     /** Mengakhiri lewat HTTP biasa (tanpa Store/Api; aman dari receiver/service). */
-    fun endDirect(c: Context, id: String, reason: String) {
+    fun endDirect(c: Context, id: String, reason: String) = postDirect(c, id, "end", JSONObject().put("reason", reason))
+
+    private fun postDirect(c: Context, id: String, action: String, body: JSONObject) {
         if (id.isEmpty()) return
         try {
             val tok = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE).getString("token", null) ?: return
-            val rq = okhttp3.Request.Builder().url(BuildConfig.API_URL + "/calls/" + id + "/end").header("Authorization", "Bearer $tok")
-                .post(JSONObject().put("reason", reason).toString().toRequestBody("application/json".toMediaType())).build()
+            val rq = okhttp3.Request.Builder().url(BuildConfig.API_URL + "/calls/" + id + "/" + action).header("Authorization", "Bearer $tok")
+                .post(body.toString().toRequestBody("application/json".toMediaType())).build()
             okhttp3.OkHttpClient().newCall(rq).execute().close()
         } catch (_: Exception) {}
     }

@@ -103,7 +103,7 @@ object CallFloat {
         title?.text = s.name.ifEmpty { s.user }
         sub?.text = when (s.phase) {
             "active" -> mmss(Math.max(0L, (System.currentTimeMillis() - s.since) / 1000L).toInt())
-            "calling" -> CallNotif.tr(c, "call_calling")
+            "calling" -> CallNotif.tr(c, if (s.rang) "call_ringing" else "call_calling")
             else -> CallNotif.tr(c, "call_connecting")
         }
         mic?.setImageResource(if (s.muted) R.drawable.fc_mic_off else R.drawable.fc_mic)

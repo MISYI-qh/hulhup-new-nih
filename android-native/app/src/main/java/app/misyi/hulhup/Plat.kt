@@ -105,11 +105,10 @@ object Plat {
     }
 
     /** Izin panggilan: mikrofon (+ kamera untuk VC). true bila semua diberikan. */
-    suspend fun callPermissions(video: Boolean): Boolean {
+    suspend fun callPermissions(): Boolean {
         val a = act ?: return false
         val need = ArrayList<String>()
         if (ContextCompat.checkSelfPermission(a, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO)
-        if (video && ContextCompat.checkSelfPermission(a, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.CAMERA)
         if (need.isEmpty()) return true
         val d = CompletableDeferred<Map<String, Boolean>>(); perms = d; permsL?.launch(need.toTypedArray())
         val r = d.await()

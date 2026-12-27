@@ -104,7 +104,7 @@ suspend fun likeJeyp(a: JeypItem) {
 }
 
 /** Sheet komentar sebuah Jeyp: tampilan dan fitur sama dengan komentar post (balas berutas, sorot, sematkan oleh pemilik Jeyp, hapus, ddouq). Tamu boleh membaca, menulis perlu login. */
-@Composable fun JeypComments(a: JeypItem, header: (@Composable () -> Unit)? = null) {
+@Composable fun JeypComments(a: JeypItem, header: (@Composable () -> Unit)? = null, footer: (@Composable () -> Unit)? = null) {
     val s = Store; val sc = rememberCoroutineScope()
     val list = remember { mutableStateListOf<org.json.JSONObject>() }
     val openT = remember { mutableStateListOf<Int>() }
@@ -165,9 +165,9 @@ suspend fun likeJeyp(a: JeypItem) {
         if (s.me == null) { toast(s.t("need_login")); return }
         try { val j = Api.req("POST", "/jeyp/comments/${c.optInt("id")}/like"); c.put("liked", j.opt("liked")); c.put("likes", j.opt("likes")); tick++ } catch (e: Exception) { toast(s.err(e), true) }
     }
-    Column((if (header != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = 420.dp, max = 640.dp)).imePadding().padding(20.dp, 8.dp, 20.dp, 16.dp)) {
+    Column((if (header != null) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(max = 560.dp)).imePadding().padding(20.dp, 8.dp, 20.dp, 16.dp)) {
         if (header == null) HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 10.dp))
-        LazyColumn(Modifier.weight(1f)) {
+        LazyColumn(Modifier.weight(1f, fill = header != null)) {
             if (header != null) item(key = "card") { Column(Modifier.padding(bottom = 10.dp)) { header(); HText(s.t("jeyp_cmt"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(top = 18.dp)) } }
             if (!loading && list.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(vertical = 30.dp), contentAlignment = Alignment.Center) { HText(s.t("jeyp_cmt_empty"), 14.5f, color = sub()) } }
             itemsIndexed(flatThread(list, openT, null), key = { _, e -> e.first.optInt("id") }) { _, e ->
@@ -176,27 +176,27 @@ suspend fun likeJeyp(a: JeypItem) {
                 CommentTile(c, minOf(e.second, 3), 0, a.owner, null, onReply = { reply(c) }, onLike = { sc.launch { like(c) } }, onDelete = { sc.launch { del(c) } }, onPin = { sc.launch { pin(c) } }, rev = tick, jeyp = true)
             }
         }
-        if (s.me == null) Box(Modifier.padding(top = 10.dp)) { PBtn(s.t("login_comment"), { go("/login") }, icon = Icons.Rounded.Login) }
+        if (s.me == null) Box(Modifier.padding(top = 10.dp)) { PBtn(s.t("login_comment"), { go("/login") }, icon = Wi.login_rounded) }
         else Column(Modifier.padding(top = 10.dp)) {
             MentionBar(text) { text = it }
             val r = replyTo
             if (r != null) Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 HText(s.t("replying").replace("{n}", r.optString("name")), 13f, FontWeight.Bold, acc(), Modifier.weight(1f), maxLines = 1)
-                Tap(onTap = { if (text.startsWith(autoTag)) text = text.substring(autoTag.length); autoTag = ""; replyTo = null }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(22.dp), tint = sub()) }
+                Tap(onTap = { if (text.startsWith(autoTag)) text = text.substring(autoTag.length); autoTag = ""; replyTo = null }) { Icon(Wi.close_rounded, null, Modifier.padding(8.dp).size(22.dp), tint = sub()) }
             }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Box(Modifier.weight(1f).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     if (text.isEmpty()) HText(s.t("jeyp_cmt_ph"), 15.5f, color = sub())
                     androidx.compose.foundation.text.BasicTextField(text, { if (it.length <= 500) text = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), minLines = 1, maxLines = 5)
                 }
-                Spacer(Modifier.width(8.dp))
                 Tap(onTap = if (busy) null else ({ sc.launch { send() } })) {
-                    Box(Modifier.size(46.dp).background(btnBg(), androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = Cream, strokeWidth = 2.2.dp) else Icon(Icons.Rounded.ArrowUpward, null, Modifier.size(22.dp), tint = Cream)
+                    Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        if (busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.2.dp) else Icon(Wi.send_rounded, null, Modifier.size(22.dp), tint = ink())
                     }
                 }
             }
         }
+        footer?.invoke()
     }
 }
 
@@ -221,13 +221,12 @@ suspend fun loadJeypOne(id: Int): JeypItem? = (Api.req("GET", "/jeyp?id=$id").op
         TopBar(back = true, title = s.t("jeyp"))
         val a = item
         if (a != null) Box(Modifier.weight(1f)) {
-            JeypComments(a) {
-                Column {
-                    JeypRow(a, null, detail = true)
-                    Box(Modifier.padding(top = 14.dp)) { PBtn(s.t("jeyp_open_all"), { Nav.go(Screen("/") { HomePage(2) }) }, ghost = true) }
+            JeypComments(a, footer = {
+                Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+                    Tap(onTap = { Nav.go(Screen("/") { HomePage(2) }) }) { Box(Modifier.background(soft(), RoundedCornerShape(50)).padding(18.dp, 10.dp)) { HText(s.t("jeyp_open_all"), 14f, FontWeight.ExtraBold) } }
                 }
-            }
-        } else Box(Modifier.fillMaxWidth().padding(20.dp, 6.dp)) { if (gone) Empty(Icons.Rounded.Search, s.t("not_found")) else Loader("postpage") }
+            }, header = { JeypRow(a, null, detail = true) })
+        } else Box(Modifier.fillMaxWidth().padding(20.dp, 6.dp)) { if (gone) Empty(Wi.search_rounded, s.t("not_found")) else Loader("postpage") }
     }
 }
 
@@ -261,12 +260,12 @@ fun useJeyp(it: JeypItem) { Store.pendingJeyp = it; Nav.go(Screen("/new") { Comp
             }
             item {
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).background(soft(), RoundedCornerShape(24.dp)).padding(14.dp, 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Search, null, Modifier.size(19.dp), tint = sub()); Spacer(Modifier.width(8.dp))
+                    Icon(Wi.search_rounded, null, Modifier.size(19.dp), tint = sub()); Spacer(Modifier.width(8.dp))
                     Box(Modifier.weight(1f)) {
                         if (query.isEmpty()) HText(s.t("jeyp_search"), 15f, color = ink().copy(alpha = .35f), maxLines = 1)
                         androidx.compose.foundation.text.BasicTextField(query, { if (it.length <= 60) query = it }, Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), singleLine = true)
                     }
-                    if (query.isNotEmpty()) Tap(onTap = { query = "" }) { Icon(Icons.Rounded.Close, null, Modifier.size(18.dp), tint = sub()) }
+                    if (query.isNotEmpty()) Tap(onTap = { query = "" }) { Icon(Wi.close_rounded, null, Modifier.size(18.dp), tint = sub()) }
                 }
             }
             if (!loading && items.isEmpty()) item { Box(Modifier.fillMaxWidth().padding(top = 50.dp), contentAlignment = Alignment.Center) { HText(s.t(if (failed) "e_server" else "jeyp_empty"), 15f, color = sub()) } }
@@ -297,15 +296,16 @@ suspend fun deleteJeyp(a: JeypItem, done: () -> Unit) {
                 HText("${s.t("jeyp_by")} @${a.owner} · #${a.id}", 12.5f, color = sub(), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
                 HText("${s.t("jeyp_in")} ${jeypDate(a.created)}", 12f, color = sub(), maxLines = 1)
             }
-            if (onDelete != null && a.mine) Tap(onTap = { onDelete() }) { Icon(Icons.Rounded.Close, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
+            if (onDelete != null && a.mine) Tap(onTap = { onDelete() }) { Icon(Wi.close_rounded, null, Modifier.padding(8.dp).size(20.dp), tint = sub()) }
         }
         FileBar(-a.id, "/jeyp/${a.id}/file", a.secs, needLogin = true, onStart = { JeypCount.hit(a, a.id) })
-        HText(s.t("jeyp_uses").replace("{n}", s.fmt(a.uses)) + " · " + s.t("jeyp_plays").replace("{n}", s.fmt(a.plays)), 12f, color = sub(), modifier = Modifier.padding(top = 8.dp, start = 2.dp))
-        Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             ActBtn(HK.sorot, a.liked, a.likes) { sc.launch { likeJeyp(a) } }
-            ActBtn(HK.comment, false, a.comments) { if (!detail) sc.launch { sheet<Boolean>(full = true) { _ -> JeypComments(a) } } }
+            ActBtn(HK.comment, false, a.comments) { if (!detail) sc.launch { sheet<Boolean> { _ -> JeypComments(a) } } }
+            Spacer(Modifier.weight(1f))
             ActBtn(HK.share) { sc.launch { shareJeyp(a) } }
         }
+        HText(s.t("jeyp_uses").replace("{n}", s.fmt(a.uses)) + " · " + s.t("jeyp_plays").replace("{n}", s.fmt(a.plays)), 12f, color = sub(), modifier = Modifier.padding(top = 2.dp, start = 2.dp))
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tap(onTap = { if (onPick != null) onPick(a) else if (s.me == null) go("/login") else useJeyp(a) }) { Box(Modifier.background(ink(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (onPick != null) "jeyp_use" else "jeyp_use2"), 13.5f, FontWeight.ExtraBold, color = bgOf()) } }
             Tap(onTap = { if (s.me == null) { go("/login"); return@Tap }; sc.launch { val on = !a.saved; try { Api.req(if (on) "POST" else "DELETE", "/jeyp/${a.id}/save"); a.saved = on; JeypOff.pin(a.id, on) } catch (e: Exception) { toast(s.err(e), true) } } }) { Box(Modifier.background(if (a.saved) ink().copy(alpha = .12f) else soft(), RoundedCornerShape(50)).padding(16.dp, 8.dp)) { HText(s.t(if (a.saved) "jeyp_saved" else "jeyp_save"), 13.5f, FontWeight.ExtraBold) } }
@@ -364,7 +364,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
     val sc = rememberCoroutineScope()
     Tap(onTap = { if (JeypShuffle.running) JeypShuffle.stop() else if (Store.me == null) go("/login") else sc.launch { pickShuffle(sc, by) } }) {
         Row(Modifier.background(if (JeypShuffle.running) ink() else soft(), RoundedCornerShape(50)).padding(14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(if (JeypShuffle.running) Icons.Rounded.Stop else Icons.Rounded.Shuffle, null, Modifier.size(18.dp), tint = if (JeypShuffle.running) bgOf() else ink())
+            Icon(if (JeypShuffle.running) Wi.stop_rounded else Wi.shuffle_rounded, null, Modifier.size(18.dp), tint = if (JeypShuffle.running) bgOf() else ink())
             Spacer(Modifier.width(8.dp))
             HText(Store.t(if (JeypShuffle.running) "jeyp_stop" else "jeyp_shuffle"), 13.5f, FontWeight.ExtraBold, color = if (JeypShuffle.running) bgOf() else ink())
         }
@@ -377,8 +377,8 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
     Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).background(soft(), RoundedCornerShape(20.dp)).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (c.cover) { coil.compose.AsyncImage(model = Api.base + "/jeyp/${c.id}/cover", contentDescription = null, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop); Spacer(Modifier.width(10.dp)) }
         Column(Modifier.weight(1f)) { HText(c.title, 14.5f, FontWeight.ExtraBold, maxLines = 1); HText("@${c.owner} · #${c.id}", 12f, color = sub(), maxLines = 1) }
-        Tap(onTap = { JeypShuffle.next() }) { Icon(Icons.Rounded.SkipNext, null, Modifier.padding(8.dp).size(24.dp), tint = ink()) }
-        Tap(onTap = { JeypShuffle.stop() }) { Icon(Icons.Rounded.Stop, null, Modifier.padding(8.dp).size(24.dp), tint = ink()) }
+        Tap(onTap = { JeypShuffle.next() }) { Icon(Wi.skip_next_rounded, null, Modifier.padding(8.dp).size(24.dp), tint = ink()) }
+        Tap(onTap = { JeypShuffle.stop() }) { Icon(Wi.stop_rounded, null, Modifier.padding(8.dp).size(24.dp), tint = ink()) }
     }
 }
 
@@ -413,7 +413,7 @@ suspend fun pickShuffle(sc: kotlinx.coroutines.CoroutineScope, by: String?) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Tap(onTap = { sc.launch { pickCover() } }, scale = .98f) {
                 Box(Modifier.widthIn(max = 360.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp)).background(soft()), contentAlignment = Alignment.Center) {
                     if (coverBmp != null) androidx.compose.foundation.Image(coverBmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    else Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Rounded.Image, null, Modifier.size(40.dp), tint = sub()); HText(s.t("jeyp_cover"), 14.5f, FontWeight.SemiBold, color = sub(), modifier = Modifier.padding(top = 8.dp)) }
+                    else Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Wi.image_rounded, null, Modifier.size(40.dp), tint = sub()); HText(s.t("jeyp_cover"), 14.5f, FontWeight.SemiBold, color = sub(), modifier = Modifier.padding(top = 8.dp)) }
                 }
             } }
             Box(Modifier.padding(top = 14.dp).fillMaxWidth().background(soft(), RoundedCornerShape(18.dp)).padding(16.dp, 13.dp)) {

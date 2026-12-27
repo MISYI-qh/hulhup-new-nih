@@ -57,7 +57,7 @@ fun emojiOnly(t: String): Boolean {
     val s = Store
     Row(Modifier.fillMaxWidth().tapLong(onTap, onLong).padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selMode) Box(Modifier.padding(end = 10.dp).size(24.dp).background(if (selected) Brand else Color.Transparent, CircleShape).border(2.dp, if (selected) Brand else sub(), CircleShape), contentAlignment = Alignment.Center) {
-            if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = Color.White)
+            if (selected) Icon(Wi.check_rounded, null, Modifier.size(16.dp), tint = Color.White)
         }
         Box(Modifier.weight(1f), contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart) {
             Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
@@ -84,8 +84,8 @@ fun emojiOnly(t: String): Boolean {
                     if (m.mine) {
                         Spacer(Modifier.width(4.dp))
                         when (m.st) {
-                            "sending" -> Icon(Icons.Rounded.Schedule, null, Modifier.size(13.dp), tint = sub())
-                            "failed" -> Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(14.dp), tint = Heart)
+                            "sending" -> Icon(Wi.schedule_rounded, null, Modifier.size(13.dp), tint = sub())
+                            "failed" -> Icon(Wi.error_outline_rounded, null, Modifier.size(14.dp), tint = Heart)
                             else -> if (!m.gone) CTick(tick, 14.dp)
                         }
                     }
@@ -93,9 +93,9 @@ fun emojiOnly(t: String): Boolean {
                 if (m.st == "failed") Tap(onTap = m.retry) { HText(s.t("chat_failed_retry"), 11.5f, FontWeight.Bold, Heart) }
                 if (!m.gone && m.expires > 0) {
                     val left = m.expires - now
-                    ChatChip(Icons.Rounded.Schedule, s.t("chat_expires_in").replace("{t}", leftText(left.coerceAtLeast(1000L))))
+                    ChatChip(Wi.schedule_rounded, s.t("chat_expires_in").replace("{t}", leftText(left.coerceAtLeast(1000L))))
                 }
-                if (locked) ChatChip(Icons.Rounded.Lock, s.t("chat_locked_until").replace("{w}", lockText(m.lockUntil)))
+                if (locked) ChatChip(Wi.lock_rounded, s.t("chat_locked_until").replace("{w}", lockText(m.lockUntil)))
             }
         }
     }
@@ -134,7 +134,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
 
 @Composable private fun DeletedBubble(m: Msg) {
     Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(m.mine)).background(soft()).padding(12.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
+        Icon(Wi.trash_line, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
         Column {
             androidx.compose.material3.Text(Store.t("chat_deleted"), color = sub(), fontSize = 14.sp, fontStyle = FontStyle.Italic, fontFamily = Outfit)
             if (m.goneAt > 0) HText(Store.t("chat_deleted_at").replace("{w}", chatHm(m.goneAt)), 11.5f, color = sub())
@@ -144,7 +144,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
 
 @Composable private fun LockedBubble(m: Msg) {
     Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(false)).background(soft()).padding(10.dp, 9.dp, 14.dp, 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(34.dp).background(ink().copy(alpha = .12f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Lock, null, Modifier.size(18.dp), tint = ink()) }
+        Box(Modifier.size(34.dp).background(ink().copy(alpha = .12f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.lock_rounded, null, Modifier.size(18.dp), tint = ink()) }
         Spacer(Modifier.width(10.dp))
         HText(Store.t("chat_locked"), 14.5f, FontWeight.SemiBold)
     }
@@ -157,7 +157,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     val on = !m.mine && !m.opened
     Tap(onTap = if (on) ({ onOnce(m) }) else null) {
         Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(m.mine)).background(if (m.mine) bubbleBg(true) else soft()).padding(12.dp, 10.dp, 14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Visibility else Icons.Rounded.CheckCircle, null, Modifier.size(18.dp), tint = Color.White) }
+            Icon(Wi.once_line, null, Modifier.size(24.dp), tint = if (m.mine) bgOf() else ink())
             Spacer(Modifier.width(10.dp))
             Column {
                 HText(label, 14f, FontWeight.Bold, if (m.mine) bgOf() else ink())
@@ -178,7 +178,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     Tap(onTap = if (cur != null) ({ onImage(m) }) else null, scale = .98f) {
         Box(Modifier.width(230.dp).aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (cur != null) Image(cur.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else if (failed) Icon(Icons.Rounded.BrokenImage, null, Modifier.size(30.dp), tint = sub())
+            else if (failed) Icon(Wi.broken_image_outlined, null, Modifier.size(30.dp), tint = sub())
             else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = ink(), strokeWidth = 2.dp)
             if (m.st == "sending") Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) }
         }
@@ -207,7 +207,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
         }) {
             Box(Modifier.size(40.dp).background(fg, CircleShape), contentAlignment = Alignment.Center) {
                 if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp)
-                else Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(26.dp), tint = ink())
+                else Icon(if (on) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(26.dp), tint = ink())
             }
         }
         Spacer(Modifier.width(10.dp))

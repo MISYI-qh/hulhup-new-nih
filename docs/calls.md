@@ -1,4 +1,8 @@
-# Telepon & VC (Tahap 2) — spesifikasi
+# Telepon suara (spesifikasi)
+
+> Perubahan 2026-12-27: VC (video) dihapus, telepon hanya suara. Bagian video di bawah tidak berlaku lagi.
+> Tambahan: `POST /calls/:id/ringing` (hanya penerima; layar penelepon berubah "Memanggil" → "Berdering"),
+> `GET /calls/history?user=&before=` (50 panggilan selesai terbaru, disimpan 90 hari), kolom `calls.rang`.
 
 UI/UX/ikon: ikuti docs/chat-design.md (bagian panggilan). Jangan ubah desain.
 

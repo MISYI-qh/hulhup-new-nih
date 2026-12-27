@@ -56,9 +56,9 @@ fun leftText(ms: Long, secs: Boolean = false): String {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(a.expiresAt) { while (true) { delay(if (a.expiresAt - System.currentTimeMillis() < 86400000) 1000 else 30000); now = System.currentTimeMillis() } }
     val left = a.expiresAt - now
-    Chip(Icons.Rounded.Schedule, if (left <= 0) "…" else Store.t("exp_chip").replace("{t}", leftText(left, true)), if (left < 3600000) Color(0xFFE0524A) else sub())
+    Chip(Wi.schedule_rounded, if (left <= 0) "…" else Store.t("exp_chip").replace("{t}", leftText(left, true)), if (left < 3600000) Color(0xFFE0524A) else sub())
 }
-@Composable fun PinTag() = Chip(Icons.Rounded.PushPin, Store.t("pinned_tag"))
+@Composable fun PinTag() = Chip(Wi.push_pin_rounded, Store.t("pinned_tag"))
 
 @Composable fun SegRow(items: List<Pair<String, String>>, value: String, h: Int = 44, on: (String) -> Unit) {
     Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(3.dp)) {
@@ -116,7 +116,7 @@ fun leftText(ms: Long, secs: Boolean = false): String {
                         Box(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(15.dp)).background(bgOf()).border(1.4.dp, if (isMine) ink() else ink().copy(alpha = .07f), RoundedCornerShape(15.dp))) {
                             Box(Modifier.matchParentSize()) { Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).fillMaxHeight().background(ink().copy(alpha = if (lead) .17f else .1f))) }
                             Row(Modifier.fillMaxWidth().padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (isMine) { Icon(Icons.Rounded.CheckCircle, null, Modifier.size(17.dp), tint = ink()); Spacer(Modifier.width(7.dp)) }
+                                if (isMine) { Icon(Wi.check_circle_rounded, null, Modifier.size(17.dp), tint = ink()); Spacer(Modifier.width(7.dp)) }
                                 HText(label, 15f, if (lead) FontWeight.ExtraBold else FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Spacer(Modifier.width(8.dp))
                                 HText(if (mode == "pct") "${pct(v)}%" else "$v", 14f, if (lead) FontWeight.ExtraBold else FontWeight.SemiBold)
@@ -127,7 +127,7 @@ fun leftText(ms: Long, secs: Boolean = false): String {
                     Tap(Modifier.fillMaxWidth(), .99f, onTap = if (!busy) ({ pick(id) }) else null) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(15.dp)).background(bgOf()).border(1.4.dp, if (on) ink() else ink().copy(alpha = .07f), RoundedCornerShape(15.dp)).padding(14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(20.dp).border(1.8.dp, if (on) ink() else ink().copy(alpha = .35f), if (multi) RoundedCornerShape(6.dp) else CircleShape).background(if (on) ink() else Color.Transparent, if (multi) RoundedCornerShape(6.dp) else CircleShape), contentAlignment = Alignment.Center) {
-                                if (on) Icon(Icons.Rounded.Check, null, Modifier.size(14.dp), tint = bgOf())
+                                if (on) Icon(Wi.check_rounded, null, Modifier.size(14.dp), tint = bgOf())
                             }
                             Spacer(Modifier.width(12.dp)); HText(label, 15f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         }
@@ -138,7 +138,7 @@ fun leftText(ms: Long, secs: Boolean = false): String {
         Column(Modifier.padding(top = 12.dp, start = 2.dp).fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    if (!reveal) { Icon(Icons.Rounded.Lock, null, Modifier.size(13.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("poll_hidden"), 12.5f, FontWeight.SemiBold, sub(), maxLines = 2) }
+                    if (!reveal) { Icon(Wi.lock_rounded, null, Modifier.size(13.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("poll_hidden"), 12.5f, FontWeight.SemiBold, sub(), maxLines = 2) }
                     else HText(if (total > 0) s.t("poll_total").replace("{n}", s.fmt(total)) else s.t("poll_none"), 12.5f, FontWeight.SemiBold, sub(), maxLines = 1)
                 }
                 Spacer(Modifier.width(8.dp))
@@ -175,30 +175,30 @@ class PollDraft {
 @Composable private fun XHead(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, onClose: () -> Unit) {
     Row(Modifier.padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(19.dp), tint = ink()); Spacer(Modifier.width(8.dp)); HText(title, 15f, FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-        Tap(onTap = onClose) { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(18.dp), tint = sub()) } }
+        Tap(onTap = onClose) { Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Icon(Wi.close_rounded, null, Modifier.size(18.dp), tint = sub()) } }
     }
 }
 
 @Composable fun PollEditor(d: PollDraft, onClose: () -> Unit) {
     val s = Store; val cap = d.opts.size.coerceAtLeast(1)
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp)) {
-        XHead(Icons.Rounded.Poll, s.t("poll"), onClose)
+        XHead(Wi.poll_rounded, s.t("poll"), onClose)
         XField(d.title, { d.title = it }, s.t("poll_title_ph"), Modifier.fillMaxWidth().padding(bottom = 10.dp), bold = true, max = 200)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             d.opts.forEachIndexed { i, o ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     XField(o, { d.opts[i] = it }, s.t("poll_opt_n").replace("{n}", "${i + 1}"), Modifier.weight(1f))
-                    if (d.opts.size > 2) Tap(onTap = { d.opts.removeAt(i); if (d.max > d.opts.size) d.max = d.opts.size }) { Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, null, Modifier.size(18.dp), tint = sub()) } } else Spacer(Modifier.width(36.dp))
+                    if (d.opts.size > 2) Tap(onTap = { d.opts.removeAt(i); if (d.max > d.opts.size) d.max = d.opts.size }) { Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { Icon(Wi.remove_rounded, null, Modifier.size(18.dp), tint = sub()) } } else Spacer(Modifier.width(36.dp))
                 }
             }
         }
-        Tap(onTap = { d.opts.add("") }) { Row(Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp, end = 8.dp, ).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = ink()); Spacer(Modifier.width(6.dp)); HText(s.t("poll_add_opt"), 14f, FontWeight.ExtraBold) } }
+        Tap(onTap = { d.opts.add("") }) { Row(Modifier.padding(top = 10.dp, bottom = 4.dp, start = 4.dp, end = 8.dp, ).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.add_rounded, null, Modifier.size(18.dp), tint = ink()); Spacer(Modifier.width(6.dp)); HText(s.t("poll_add_opt"), 14f, FontWeight.ExtraBold) } }
         Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             HText(s.t("poll_max_l"), 15f, FontWeight.Bold, modifier = Modifier.weight(1f))
             Row(Modifier.background(bgOf(), RoundedCornerShape(18.dp)).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Tap(onTap = if (d.max > 1) ({ d.max-- }) else null) { Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Remove, null, Modifier.size(18.dp), tint = ink().copy(alpha = if (d.max > 1) 1f else .3f)) } }
+                Tap(onTap = if (d.max > 1) ({ d.max-- }) else null) { Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { Icon(Wi.remove_rounded, null, Modifier.size(18.dp), tint = ink().copy(alpha = if (d.max > 1) 1f else .3f)) } }
                 Box(Modifier.widthIn(min = 26.dp), contentAlignment = Alignment.Center) { HText("${d.max.coerceAtMost(cap)}", 15f, FontWeight.ExtraBold) }
-                Tap(onTap = if (d.max < cap) ({ d.max++ }) else null) { Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp), tint = ink().copy(alpha = if (d.max < cap) 1f else .3f)) } }
+                Tap(onTap = if (d.max < cap) ({ d.max++ }) else null) { Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) { Icon(Wi.add_rounded, null, Modifier.size(18.dp), tint = ink().copy(alpha = if (d.max < cap) 1f else .3f)) } }
             }
         }
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -228,7 +228,7 @@ private fun shiftAt(at: Long, u: Int, dir: Int): Long { val c = java.util.Calend
     val s = Store; val k = if (sched) "sched" else "exp"
     val floor = maxOf(roundMin(System.currentTimeMillis() + 60000), min); val ceil = max
     Column(Modifier.padding(top = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).padding(14.dp)) {
-        XHead(if (sched) Icons.Rounded.Lock else Icons.Rounded.Schedule, s.t(if (sched) "lock_title" else k), onClose)
+        XHead(if (sched) Wi.lock_rounded else Wi.schedule_rounded, s.t(if (sched) "lock_title" else k), onClose)
         SegRow(listOf("0" to s.t("${k}_normal"), "1" to s.t("${k}_custom")), if (d.custom) "1" else "0") { d.custom = it == "1"; if (d.custom && d.at == 0L) d.at = roundMin(System.currentTimeMillis() + if (sched) 3600000L else 86400000L) }
         HText(if (d.custom) s.t(if (sched) "lock_d" else "exp_custom_d") else s.t("${k}_normal_d"), 12.5f, color = sub(), modifier = Modifier.padding(top = 10.dp), lh = 17f)
         if (d.custom) {
@@ -274,8 +274,8 @@ private fun shiftAt(at: Long, u: Int, dir: Int): Long { val c = java.util.Calend
     Box(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
         Tap(onTap = onOpen) {
             Row(Modifier.height(36.dp).background(ink(), RoundedCornerShape(18.dp)).padding(11.dp, 0.dp, 8.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.PushPin, null, Modifier.size(16.dp), tint = bgOf()); Spacer(Modifier.width(6.dp)); HText(Store.t("pin_n").replace("{n}", "$n"), 13f, FontWeight.ExtraBold, bgOf())
-                Icon(Icons.Rounded.ExpandMore, null, Modifier.size(18.dp), tint = bgOf())
+                Icon(Wi.push_pin_rounded, null, Modifier.size(16.dp), tint = bgOf()); Spacer(Modifier.width(6.dp)); HText(Store.t("pin_n").replace("{n}", "$n"), 13f, FontWeight.ExtraBold, bgOf())
+                Icon(Wi.expand_more_rounded, null, Modifier.size(18.dp), tint = bgOf())
             }
         }
     }

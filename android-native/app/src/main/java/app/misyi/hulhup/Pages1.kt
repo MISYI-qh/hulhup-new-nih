@@ -226,7 +226,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                 var open by remember { mutableStateOf(false) }
                 Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(22.dp)).animateContentSize(tween(220)).padding(horizontal = 18.dp)) {
                     Tap(Modifier.fillMaxWidth(), 1f, onTap = { open = !open }) {
-                        Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { HText(q, 15.5f, FontWeight.Bold, modifier = Modifier.weight(1f)); Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = sub()) }
+                        Row(Modifier.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) { HText(q, 15.5f, FontWeight.Bold, modifier = Modifier.weight(1f)); Icon(if (open) Icons.Rounded.ExpandLess else Wi.expand_more_rounded, null, tint = sub()) }
                     }
                     if (open) HText(a, 14.5f, color = sub(), lh = 21.75f, modifier = Modifier.padding(bottom = 16.dp))
                 }
@@ -250,9 +250,9 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
         Box(Modifier.weight(1f)) {
             val p = people
             when {
-                error != null -> Empty(Icons.Rounded.CloudOff, error!!)
+                error != null -> Empty(Wi.cloud_off_rounded, error!!)
                 p == null -> Loader("post")
-                to == null -> if (p.isEmpty()) Empty(Icons.Outlined.Send, s.t("sent_none")) else Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
+                to == null -> if (p.isEmpty()) Empty(Wi.send_outlined, s.t("sent_none")) else Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
                     HText(s.t("sent_hint"), 13f, color = sub(), modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
                     p.forEachIndexed { i, u ->
                         In(i) {
@@ -260,13 +260,13 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                                 Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(12.dp, 10.dp, 16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Avatar(u.strN("avatar"), u.optString("name"), 44.dp); Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) { HText(u.optString("name"), 15.5f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis); HText(s.t("sent_n").replace("{n}", "${u.optInt("n")}"), 13f, color = sub()) }
-                                    Icon(Icons.Rounded.ChevronRight, null, tint = sub())
+                                    Icon(Wi.chevron_right_rounded, null, tint = sub())
                                 }
                             }
                         }
                     }
                 }
-                posts.isEmpty() -> Empty(Icons.Outlined.Send, s.t("sent_none"))
+                posts.isEmpty() -> Empty(Wi.send_outlined, s.t("sent_none"))
                 else -> LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) { itemsIndexed(posts, key = { _, a -> a.id }) { _, a -> PostCard(a, scope = owner) } }
             }
         }
@@ -282,14 +282,14 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
         Box(Modifier.weight(1f)) {
             val l = items
             when {
-                error != null -> Empty(Icons.Rounded.CloudOff, error!!)
+                error != null -> Empty(Wi.cloud_off_rounded, error!!)
                 l == null -> Loader("post")
-                l.isEmpty() -> Empty(Icons.Rounded.Event, s.t("sched_none"))
+                l.isEmpty() -> Empty(Wi.event_rounded, s.t("sched_none"))
                 else -> LazyColumn(contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) { itemsIndexed(l, key = { _, e -> e.optInt("id") }) { _, e ->
                     val at = maxOf(e.optLong("sched_at"), e.optLong("unlock_at")); val id = e.optInt("id")
                     Column(Modifier.padding(bottom = 12.dp).fillMaxWidth().background(soft(), RoundedCornerShape(20.dp)).padding(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Event, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
+                            Icon(Wi.event_rounded, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
                             HText(s.t("unlock_at").replace("{w}", whenFull(at)), 13f, FontWeight.Bold, sub(), modifier = Modifier.weight(1f))
                             HText(s.t("sched_in").replace("{t}", leftText((at - System.currentTimeMillis()).coerceAtLeast(60000))), 12.5f, FontWeight.Bold, sub())
                         }
@@ -312,7 +312,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
             Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(u.strN("avatar"), u.optString("name"), 46.dp); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { HText(u.optString("name"), 16f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); HText(u.optString("username"), 13f, color = sub()) }
-                if (trailing != null) trailing() else Icon(Icons.Rounded.ChevronRight, null, tint = sub())
+                if (trailing != null) trailing() else Icon(Wi.chevron_right_rounded, null, tint = sub())
             }
         }
     }
@@ -322,9 +322,9 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     val s = Store
     val box: @Composable () -> Unit = {
         Row(Modifier.background(soft(), RoundedCornerShape(24.dp)).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.LocalFireDepartment, null, Modifier.size(28.dp), tint = if (streak > 0) Fire else sub()); Spacer(Modifier.width(10.dp))
+            Icon(Wi.local_fire_department_rounded, null, Modifier.size(28.dp), tint = if (streak > 0) Fire else sub()); Spacer(Modifier.width(10.dp))
             Column { HText(s.t("streak_t").replace("{n}", "$streak"), 15f, FontWeight.ExtraBold); if (days > 0) HText(s.t("days_total").replace("{n}", "$days"), 12.5f, color = sub()) }
-            if (open) { Spacer(Modifier.width(10.dp)); Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(20.dp), tint = sub()) }
+            if (open) { Spacer(Modifier.width(10.dp)); Icon(Wi.calendar_month_rounded, null, Modifier.size(20.dp), tint = sub()) }
         }
     }
     if (open) Tap(scale = .97f, onTap = { go("/streak") }) { box() } else box()
@@ -342,7 +342,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("streak_cal"))
-        if (loading) Loader("streak") else if (error != null) Empty(Icons.Rounded.CloudOff, error!!) else {
+        if (loading) Loader("streak") else if (error != null) Empty(Wi.cloud_off_rounded, error!!) else {
             fun iso(y: Int, m: Int, d: Int) = "%04d-%02d-%02d".format(y, m + 1, d)
             val ty = now.get(java.util.Calendar.YEAR); val tm = now.get(java.util.Calendar.MONTH); val td = now.get(java.util.Calendar.DAY_OF_MONTH)
             val todayKey = ty * 372 + tm * 31 + td
@@ -359,9 +359,9 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                 Spacer(Modifier.height(18.dp))
                 In(1) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBtn(Icons.Rounded.ChevronLeft, color = if (canPrev) null else sub().copy(alpha = .3f)) { if (canPrev) my-- }
+                        IconBtn(Wi.chevron_left_rounded, color = if (canPrev) null else sub().copy(alpha = .3f)) { if (canPrev) my-- }
                         HText("$mn $y", 18f, FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.weight(1f))
-                        IconBtn(Icons.Rounded.ChevronRight, color = if (canNext) null else sub().copy(alpha = .3f)) { if (canNext) my++ }
+                        IconBtn(Wi.chevron_right_rounded, color = if (canNext) null else sub().copy(alpha = .3f)) { if (canNext) my++ }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -411,7 +411,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
         Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { Nav.back() } }
             .pointerInput(Unit) { detectTransformGestures { _, pan, z, _ -> scale = (scale * z).coerceIn(1f, 5f); off = if (scale == 1f) androidx.compose.ui.geometry.Offset.Zero else off + pan } }
             .graphicsLayer(scaleX = scale, scaleY = scale, translationX = off.x, translationY = off.y), contentAlignment = Alignment.Center) { Img(url, Modifier.fillMaxSize(), ContentScale.Fit) }
-        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) { IconBtn(Icons.Rounded.Close, color = Color.White) { Nav.back() } }
+        Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) { IconBtn(Wi.close_rounded, color = Color.White) { Nav.back() } }
         HText(name, 16f, FontWeight.Bold, Color.White, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp), align = TextAlign.Center)
     }
 }
@@ -426,7 +426,7 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
             else {
                 val bg by animateColorAsState(if (on) ink() else Brand, tween(250), label = "ar")
                 Tap(onTap = { sc.launch { try { s.play(a, scope = scope) } catch (_: Exception) { toast(s.t("e_server"), true) } } }) {
-                    Box(Modifier.size(46.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(26.dp), tint = if (on) bgOf() else Color.White) }
+                    Box(Modifier.size(46.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(26.dp), tint = if (on) bgOf() else Color.White) }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -441,9 +441,9 @@ fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?
                     if (showOwner) { Spacer(Modifier.width(10.dp)); HText(a.ownerName, 13f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)) }
                 }
             }
-            if (!mine && s.me != null && s.me!!.username != a.owner) Tap(onTap = { sc.launch { reportSheet(audio = a.id) } }) { Icon(Icons.Outlined.Flag, null, Modifier.padding(6.dp).size(19.dp), tint = sub()) }
+            if (!mine && s.me != null && s.me!!.username != a.owner) Tap(onTap = { sc.launch { reportSheet(audio = a.id) } }) { Icon(Wi.flag_outlined, null, Modifier.padding(6.dp).size(19.dp), tint = sub()) }
             LikeBtn(a.liked, a.likes) { sc.launch { likeAudio(a) } }
-            if (onDelete != null) IconBtn(Icons.Outlined.DeleteOutline, color = sub()) { onDelete() }
+            if (onDelete != null) IconBtn(Wi.delete_outline_rounded, color = sub()) { onDelete() }
         }
     }
 }

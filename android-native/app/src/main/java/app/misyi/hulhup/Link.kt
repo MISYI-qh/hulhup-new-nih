@@ -77,14 +77,14 @@ fun openLink(raw: String) {
     BackHandler { val w = wv; if (w != null && w.canGoBack()) w.goBack() else Nav.back() }
     Column(Modifier.fillMaxSize().background(bgOf())) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Icons.Rounded.Close) { Nav.back() }
+            IconBtn(Wi.close_rounded) { Nav.back() }
             Column(Modifier.weight(1f)) {
                 HText(title.ifEmpty { host }, 15f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 HText(host, 12f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconBtn(Icons.Rounded.Refresh) { wv?.reload() }
-            IconBtn(Icons.Rounded.ContentCopy) { Plat.copy(cur); toast(Store.t("link_copied")) }
-            IconBtn(Icons.Rounded.OpenInNew) { Plat.openExternal(cur) }
+            IconBtn(Wi.refresh_rounded) { wv?.reload() }
+            IconBtn(Wi.content_copy_rounded) { Plat.copy(cur); toast(Store.t("link_copied")) }
+            IconBtn(Wi.open_in_new_rounded) { Plat.openExternal(cur) }
         }
         if (progress < 100) LinearProgressIndicator(progress = { progress / 100f }, Modifier.fillMaxWidth().height(2.dp), color = ink(), trackColor = Color.Transparent)
         AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { c ->
@@ -205,7 +205,7 @@ private fun blurBitmap(blur: String): androidx.compose.ui.graphics.ImageBitmap? 
         Box(Modifier.fillMaxSize().clip(shape).background(soft()).border(1.dp, ink().copy(alpha = .08f), shape), contentAlignment = Alignment.Center) {
             val bb = remember(blur) { blurBitmap(blur) }
             if (bb != null) androidx.compose.foundation.Image(bb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            if (bad) Icon(Icons.Rounded.BrokenImage, null, Modifier.size(26.dp), tint = sub()) else ImgR(fileUri, Modifier.fillMaxSize(), onErr = { bad = true }) { }
+            if (bad) Icon(Wi.broken_image_outlined, null, Modifier.size(26.dp), tint = sub()) else ImgR(fileUri, Modifier.fillMaxSize(), onErr = { bad = true }) { }
         }
     }
 }
@@ -214,7 +214,7 @@ private fun blurBitmap(blur: String): androidx.compose.ui.graphics.ImageBitmap? 
     var bad by remember(url) { mutableStateOf(false) }
     val host = try { Uri.parse(orig.ifEmpty { url }).host ?: "" } catch (_: Exception) { "" }
     if (bad && quiet) return
-    if (bad) { Row(Modifier.embedPad().fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.BrokenImage, null, Modifier.size(22.dp), tint = sub()); HText(host, 15f, FontWeight.Bold, sub(), Modifier.padding(start = 10.dp), maxLines = 1) }; return }
+    if (bad) { Row(Modifier.embedPad().fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(soft()).padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.broken_image_outlined, null, Modifier.size(22.dp), tint = sub()); HText(host, 15f, FontWeight.Bold, sub(), Modifier.padding(start = 10.dp), maxLines = 1) }; return }
     var ratio by remember(url) { mutableStateOf<Float?>(null) }
     val r = (ratio ?: (4f / 3f)).coerceIn(.3f, 3f)
     val maxH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .5f
@@ -263,10 +263,10 @@ private fun blurBitmap(blur: String): androidx.compose.ui.graphics.ImageBitmap? 
             if (buffering) androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center).size(34.dp), color = Color.White, strokeWidth = 2.5.dp)
             androidx.compose.animation.AnimatedVisibility(show || !playing, Modifier.fillMaxSize(), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
                 Box(Modifier.fillMaxSize()) {
-                    if (full) Tap(Modifier.align(Alignment.TopStart).statusBarsPadding(), onTap = { fs = false }) { Box(Modifier.padding(12.dp).size(36.dp).background(Color.Black.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(20.dp), tint = Color.White) } }
+                    if (full) Tap(Modifier.align(Alignment.TopStart).statusBarsPadding(), onTap = { fs = false }) { Box(Modifier.padding(12.dp).size(36.dp).background(Color.Black.copy(alpha = .55f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.close_rounded, null, Modifier.size(20.dp), tint = Color.White) } }
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .6f)))).let { if (full) it.navigationBarsPadding() else it }.padding(12.dp, 18.dp, 8.dp, 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Tap(onTap = { tick++; if (playing) p.pause() else { Store.stop(); Store.claimVideo { p.pause() }; p.play() } }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.padding(4.dp).size(26.dp), tint = Color.White) }
+                            Tap(onTap = { tick++; if (playing) p.pause() else { Store.stop(); Store.claimVideo { p.pause() }; p.play() } }) { Icon(if (playing) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.padding(4.dp).size(26.dp), tint = Color.White) }
                             HText(fmt(pos), 11.5f, FontWeight.SemiBold, Color.White, Modifier.padding(start = 4.dp))
                             Box(Modifier.weight(1f).height(28.dp).padding(horizontal = 8.dp)
                                 .pointerInput(dur) { detectTapGestures { o -> if (dur > 0) { p.seekTo((dur * (o.x / size.width)).toLong()); tick++ } } }
@@ -278,8 +278,8 @@ private fun blurBitmap(blur: String): androidx.compose.ui.graphics.ImageBitmap? 
                             Tap(onTap = { tick++; val n = when (speed) { 1f -> 1.5f; 1.5f -> 2f; 2f -> .75f; else -> 1f }; speed = n; p.setPlaybackSpeed(n) }) {
                                 Box(Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .2f)).padding(8.dp, 4.dp)) { HText((if (speed == 1f) "1" else if (speed == 2f) "2" else speed.toString()) + "×", 11.5f, FontWeight.ExtraBold, Color.White) }
                             }
-                            Tap(onTap = { tick++; muted = !muted; p.volume = if (muted) 0f else 1f; if (!muted) { Store.stop(); Store.claimVideo { p.pause() } } }) { Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, null, Modifier.padding(4.dp).size(22.dp), tint = Color.White) }
-                            Tap(onTap = { tick++; fs = !fs }) { Icon(if (full) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, null, Modifier.padding(4.dp).size(24.dp), tint = Color.White) }
+                            Tap(onTap = { tick++; muted = !muted; p.volume = if (muted) 0f else 1f; if (!muted) { Store.stop(); Store.claimVideo { p.pause() } } }) { Icon(if (muted) Wi.volume_off_rounded else Wi.volume_up_rounded, null, Modifier.padding(4.dp).size(22.dp), tint = Color.White) }
+                            Tap(onTap = { tick++; fs = !fs }) { Icon(if (full) Wi.fullscreen_exit_rounded else Wi.fullscreen_rounded, null, Modifier.padding(4.dp).size(24.dp), tint = Color.White) }
                         }
                     }
                 }
@@ -313,8 +313,8 @@ private fun blurBitmap(blur: String): androidx.compose.ui.graphics.ImageBitmap? 
                 if (!fs) Ctl(player, false)
             } else {
                 if (!failed && host.isNotEmpty()) HText(Store.t("ext_note").replace("{h}", host), 11.5f, color = Color.White.copy(alpha = .75f), align = TextAlign.Center, modifier = Modifier.align(Alignment.BottomCenter).padding(14.dp, 0.dp, 14.dp, 10.dp))
-                if (failed) Tap(onTap = { openLink(orig ?: url) }) { Icon(Icons.Rounded.OpenInNew, null, Modifier.size(34.dp), tint = if (poster != null) Color.White else sub()) }
-                else Tap(onTap = { started = true }) { Box(Modifier.size(58.dp).background(Color.Black.copy(alpha = .45f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(38.dp), tint = Color.White) } }
+                if (failed) Tap(onTap = { openLink(orig ?: url) }) { Icon(Wi.open_in_new_rounded, null, Modifier.size(34.dp), tint = if (poster != null) Color.White else sub()) }
+                else Tap(onTap = { started = true }) { Box(Modifier.size(58.dp).background(Color.Black.copy(alpha = .45f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.play_arrow_rounded, null, Modifier.size(38.dp), tint = Color.White) } }
             }
         }
     }
@@ -398,23 +398,23 @@ fun postMedia(text: String, media: List<String>): List<String> {
                 Box(Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).background(soft()).border(1.dp, ink().copy(alpha = .08f), RoundedCornerShape(18.dp))) {
                     if (k == UrlKind.Image) Img(proxied(u), Modifier.fillMaxSize())
                     else Column(Modifier.align(Alignment.Center).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(when (k) { UrlKind.Video -> Icons.Rounded.Videocam; UrlKind.Audio -> Icons.Rounded.MusicNote; else -> Icons.Rounded.Link }, null, Modifier.size(26.dp), tint = ink())
+                        Icon(when (k) { UrlKind.Video -> Wi.videocam_rounded; UrlKind.Audio -> Wi.music_note_rounded; else -> Wi.link_rounded }, null, Modifier.size(26.dp), tint = ink())
                         HText(host, 11f, FontWeight.SemiBold, sub(), Modifier.padding(top = 4.dp), maxLines = 2, align = TextAlign.Center, overflow = TextOverflow.Ellipsis)
                     }
                     Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { HText("${i + 1}", 11f, FontWeight.ExtraBold, Color.White) }
                     Tap(Modifier.align(Alignment.TopEnd), onTap = if (enabled) ({ media.removeAt(i) }) else null) {
-                        Box(Modifier.padding(6.dp).size(24.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, Modifier.size(15.dp), tint = Color.White) }
+                        Box(Modifier.padding(6.dp).size(24.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.close_rounded, null, Modifier.size(15.dp), tint = Color.White) }
                     }
                     Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (i > 0) Tap(onTap = { val t = media[i]; media[i] = media[i - 1]; media[i - 1] = t }) { Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronLeft, null, Modifier.size(18.dp), tint = Color.White) } }
-                        if (i < media.size - 1) Tap(onTap = { val t = media[i]; media[i] = media[i + 1]; media[i + 1] = t }) { Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = Color.White) } }
+                        if (i > 0) Tap(onTap = { val t = media[i]; media[i] = media[i - 1]; media[i - 1] = t }) { Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.chevron_left_rounded, null, Modifier.size(18.dp), tint = Color.White) } }
+                        if (i < media.size - 1) Tap(onTap = { val t = media[i]; media[i] = media[i + 1]; media[i + 1] = t }) { Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .6f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.chevron_right_rounded, null, Modifier.size(18.dp), tint = Color.White) } }
                     }
                 }
             }
             item {
                 Tap(onTap = if (enabled) ({ adding = true }) else null) {
                     Column(Modifier.size(112.dp).clip(RoundedCornerShape(18.dp)).border(1.5.dp, ink().copy(alpha = .18f), RoundedCornerShape(18.dp)), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Rounded.Add, null, Modifier.size(28.dp), tint = ink())
+                        Icon(Wi.add_rounded, null, Modifier.size(28.dp), tint = ink())
                         HText(s.t("media_add"), 13f, FontWeight.Bold, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
@@ -426,8 +426,8 @@ fun postMedia(text: String, media: List<String>): List<String> {
                 androidx.compose.foundation.text.BasicTextField(v, { v = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri, imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { commit() }))
             }
-            Tap(onTap = { commit() }) { Icon(Icons.Rounded.Check, null, Modifier.padding(10.dp).size(22.dp), tint = ink()) }
-            Tap(onTap = { adding = false; v = "" }) { Icon(Icons.Rounded.Close, null, Modifier.padding(10.dp).size(20.dp), tint = sub()) }
+            Tap(onTap = { commit() }) { Icon(Wi.check_rounded, null, Modifier.padding(10.dp).size(22.dp), tint = ink()) }
+            Tap(onTap = { adding = false; v = "" }) { Icon(Wi.close_rounded, null, Modifier.padding(10.dp).size(20.dp), tint = sub()) }
         }
         HText(s.t("media_sub"), 12.5f, color = sub(), modifier = Modifier.padding(start = 6.dp, top = 8.dp))
     }
@@ -483,7 +483,7 @@ private suspend fun fetchQuote(id: Int): A? {
     if (!done) { Box(Modifier.embedPad().fillMaxWidth().height(112.dp).clip(shape).background(soft())); return }
     if (q == null) {
         Row(Modifier.embedPad().fillMaxWidth().clip(shape).background(soft()).border(1.dp, ink().copy(alpha = .1f), shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp)); HText(s.t("quote_na"), 14f, FontWeight.SemiBold, sub())
+            Icon(Wi.lock_rounded, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp)); HText(s.t("quote_na"), 14f, FontWeight.SemiBold, sub())
         }
         return
     }
@@ -495,7 +495,7 @@ private suspend fun fetchQuote(id: Int): A? {
             if (q.pprof) Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(q.ownerAvatar, q.ownerName, 26.dp); Spacer(Modifier.width(8.dp))
                 HText(q.ownerName, 14.5f, FontWeight.ExtraBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                if (q.ownerVerified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(14.dp), tint = badgeTint(q.owner))
+                if (q.ownerVerified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(14.dp), tint = badgeTint(q.owner))
                 HText("  ${q.owner} · ${s.`when`(q.created)}", 13f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             if (text.isNotEmpty()) HText(text.trimEnd(), 15f, modifier = Modifier.padding(top = 8.dp), maxLines = 6, overflow = TextOverflow.Ellipsis, lh = 21f)
@@ -563,7 +563,7 @@ fun mediaRef(text: String, images: Boolean = true): QuoteRef? {
         if (!go && yt != null) {
             coil.compose.AsyncImage(model = "https://i.ytimg.com/vi/$yt/hqdefault.jpg", contentDescription = null, modifier = Modifier.fillMaxSize().background(Color.Black), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             Tap(Modifier.fillMaxSize(), .99f, onTap = { go = true }) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Box(Modifier.size(64.dp).background(Color.Black.copy(alpha = .62f), CircleShape), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, Modifier.size(38.dp), tint = Color.White) } }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Box(Modifier.size(64.dp).background(Color.Black.copy(alpha = .62f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.play_arrow_rounded, null, Modifier.size(38.dp), tint = Color.White) } }
             }
             HText(Store.t("ext_note").replace("{h}", e.host), 11.5f, color = Color.White.copy(alpha = .8f), align = TextAlign.Center, modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp))
         }
@@ -594,7 +594,7 @@ fun mediaRef(text: String, images: Boolean = true): QuoteRef? {
     val shape = RoundedCornerShape(20.dp)
     Tap(Modifier.embedPad(), .99f, onTap = { openLink(url) }) {
         Row(Modifier.fillMaxWidth().clip(shape).border(1.dp, ink().copy(alpha = .1f), shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.OpenInNew, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp)); HText(host, 14.5f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Wi.open_in_new_rounded, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(10.dp)); HText(host, 14.5f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

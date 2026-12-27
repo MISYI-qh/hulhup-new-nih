@@ -85,7 +85,7 @@ import kotlin.math.pow
             Row(Modifier.background(soft(), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(audIcon(audSplit(f).first(), true), null, Modifier.size(16.dp), tint = ink()); Spacer(Modifier.width(7.dp))
                 HText(audText(f, true), 13.5f, FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); Spacer(Modifier.width(2.dp))
-                Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.size(18.dp), tint = sub())
+                Icon(Wi.keyboard_arrow_down_rounded, null, Modifier.size(18.dp), tint = sub())
             }
         }
     }
@@ -93,13 +93,13 @@ import kotlin.math.pow
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(lead = { MenuBtn { menu = true } }, center = { HBrand() }, nActions = 2, leadDp = 48, actDp = 96, actions = {
-                IconBtn(Icons.Rounded.Search) { if (s.needNet()) go("/search") }
-                IconBtn(Icons.Outlined.PersonOutline, dot = s.unread > 0) { go(if (s.me == null) "/me" else "/@${s.me!!.username}") }
+                IconBtn(Wi.search_rounded) { if (s.needNet()) go("/search") }
+                IconBtn(Wi.person_outline_rounded, dot = s.unread > 0) { go(if (s.me == null) "/me" else "/@${s.me!!.username}") }
             })
             if (s.updateReady) Box(Modifier.padding(20.dp, 4.dp, 20.dp, 0.dp)) {
                 Tap(scale = .98f, onTap = { sc.launch { showUpdate() } }) {
                     Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(18.dp)).padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(12.dp))
+                        Icon(Wi.system_update_rounded, null, Modifier.size(20.dp), tint = ink()); Spacer(Modifier.width(12.dp))
                         HText(s.t("upd_title"), 14f, FontWeight.Bold, modifier = Modifier.weight(1f)); HText(s.t("upd_btn"), 14f, FontWeight.ExtraBold)
                     }
                 }
@@ -208,33 +208,33 @@ import kotlin.math.pow
         .statusBarsPadding().navigationBarsPadding().padding(20.dp, 18.dp)) {
         HBrand()
         Spacer(Modifier.height(28.dp))
-        Box(Modifier.padding(bottom = 8.dp)) { PBtn(s.t("create"), { if (s.needNet()) { close(); go(if (s.me == null) "/login" else "/new") } }, icon = Icons.Rounded.Add) }
+        Box(Modifier.padding(bottom = 8.dp)) { PBtn(s.t("create"), { if (s.needNet()) { close(); go(if (s.me == null) "/login" else "/new") } }, icon = Wi.add_rounded) }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            item(Icons.Rounded.Tune, "settings", net = true) { go("/settings") }
-            if (s.me != null) item(Icons.Outlined.Send, "sent_title") { go("/sent") }
-            if (s.me != null) item(Icons.Rounded.Event, "sched_wait") { go("/scheduled") }
+            item(Wi.tune_rounded, "settings", net = true) { go("/settings") }
+            if (s.me != null) item(Wi.send_outlined, "sent_title") { go("/sent") }
+            if (s.me != null) item(Wi.event_rounded, "sched_wait") { go("/scheduled") }
             Tap(Modifier.fillMaxWidth(), onTap = { close(); appScope.launch { if (s.checkUpdate(true)) showUpdate() else toast(s.t("upd_none")) } }) {
-                Row(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(24.dp), tint = ink()); Spacer(Modifier.width(16.dp)); HText(s.t("upd_menu"), 16f, FontWeight.SemiBold) }
+                Row(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.system_update_rounded, null, Modifier.size(24.dp), tint = ink()); Spacer(Modifier.width(16.dp)); HText(s.t("upd_menu"), 16f, FontWeight.SemiBold) }
             }
             Tap(Modifier.fillMaxWidth(), onTap = { more = !more }) {
                 Row(Modifier.padding(vertical = 14.dp, horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.MoreHoriz, null, Modifier.size(24.dp), tint = ink()); Spacer(Modifier.width(16.dp)); HText(s.t("more"), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    val r by animateFloatAsState(if (more) 180f else 0f, tween(200), label = "r"); Icon(Icons.Rounded.ExpandMore, null, Modifier.size(24.dp).rotate(r), tint = sub())
+                    Icon(Wi.more_horiz_rounded, null, Modifier.size(24.dp), tint = ink()); Spacer(Modifier.width(16.dp)); HText(s.t("more"), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    val r by animateFloatAsState(if (more) 180f else 0f, tween(200), label = "r"); Icon(Wi.expand_more_rounded, null, Modifier.size(24.dp).rotate(r), tint = sub())
                 }
             }
             AnimatedVisibility(more, enter = expandVertically(tween(220)) + fadeIn(), exit = shrinkVertically(tween(220)) + fadeOut()) {
                 Column(Modifier.padding(start = 16.dp)) {
-                    item(Icons.Outlined.Info, "about") { go("/about") }
-                    item(Icons.Outlined.HelpOutline, "faq") { go("/faq") }
-                    item(Icons.Rounded.Rule, "policy") { go("/policy") }
-                    item(Icons.Outlined.Lock, "privacy") { go("/privacy") }
-                    item(Icons.Outlined.Info, "contact") { go("/contact") }
-                    item(Icons.Rounded.Language, "website") { Plat.openExternal("https://hulhup.my.id") }
+                    item(Wi.info_outline_rounded, "about") { go("/about") }
+                    item(Wi.help_outline_rounded, "faq") { go("/faq") }
+                    item(Wi.rule_rounded, "policy") { go("/policy") }
+                    item(Wi.lock_rounded, "privacy") { go("/privacy") }
+                    item(Wi.info_outline_rounded, "contact") { go("/contact") }
+                    item(Wi.language_rounded, "website") { Plat.openExternal("https://hulhup.my.id") }
                 }
             }
         }
-        if (s.me == null) PBtn(s.t("login"), { close(); go("/login") }, icon = Icons.Rounded.Login)
-        else PBtn(s.t("logout"), { sc.launch { if (confirm(s.t("logout_q"), s.t("logout_b"), s.t("logout"), danger = true)) { close(); s.logout() } } }, icon = Icons.Rounded.Logout, ghost = true, fgc = Heart)
+        if (s.me == null) PBtn(s.t("login"), { close(); go("/login") }, icon = Wi.login_rounded)
+        else PBtn(s.t("logout"), { sc.launch { if (confirm(s.t("logout_q"), s.t("logout_b"), s.t("logout"), danger = true)) { close(); s.logout() } } }, icon = Wi.logout_rounded, ghost = true, fgc = Heart)
         Spacer(Modifier.height(14.dp))
         HText("Misyi · v2.0.0", 12f, FontWeight.Bold, sub(), ls = 1.2f, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
     }
@@ -248,10 +248,10 @@ import kotlin.math.pow
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(a.ownerAvatar, a.ownerName, 46.dp); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { HText(a.ownerName, 16f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); if (a.ownerVerified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 4.dp).size(16.dp), tint = badgeTint(a.owner)) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { HText(a.ownerName, 16f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false)); if (a.ownerVerified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(16.dp), tint = badgeTint(a.owner)) }
                     HText(if (a.created > 0) "${a.owner} · ${s.`when`(a.created)}" else a.owner, 13f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Icon(Icons.Rounded.ChevronRight, null, tint = sub())
+                Icon(Wi.chevron_right_rounded, null, tint = sub())
             }
         }
         if (!a.pprof && a.created > 0) HText(s.`when`(a.created), 13f, color = sub(), modifier = Modifier.padding(bottom = 6.dp))
@@ -269,7 +269,7 @@ import kotlin.math.pow
             Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(26.dp)).padding(8.dp, 8.dp, 6.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val bg by animateColorAsState(if (on) Brand else btnBg(), tween(250), label = "pb")
                 Tap(onTap = { sc.launch { try { s.play(a) } catch (_: Exception) { toast(s.t("e_server"), true) } } }) {
-                    Box(Modifier.size(44.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, Modifier.size(26.dp), tint = if (on) Color.White else Cream) }
+                    Box(Modifier.size(44.dp).background(bg, CircleShape), contentAlignment = Alignment.Center) { Icon(if (on) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(26.dp), tint = if (on) Color.White else Cream) }
                 }
                 val ms = if (on) s.posMs else 0
                 val total = (if (s.dur > 0) s.dur else a.secs * 1000).coerceAtLeast(1)
@@ -282,7 +282,7 @@ import kotlin.math.pow
         Spacer(Modifier.height(6.dp))
         PostActions(a, onComments = { close(); openPost(a) })
         if (s.me != null && s.me!!.username != a.owner) Tap(Modifier.fillMaxWidth(), onTap = { sc.launch { reportSheet(audio = a.id) } }) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp), tint = sub()); Spacer(Modifier.width(6.dp)); HText(s.t("report"), 13f, FontWeight.SemiBold, sub()) }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) { Icon(Wi.flag_outlined, null, Modifier.size(16.dp), tint = sub()); Spacer(Modifier.width(6.dp)); HText(s.t("report"), 13f, FontWeight.SemiBold, sub()) }
         }
     }
 }
@@ -291,7 +291,7 @@ import kotlin.math.pow
 @Composable fun SpeedRow() {
     val s = Store; @Suppress("UNUSED_EXPRESSION") s.rev
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Rounded.Speed, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
+        Icon(Wi.speed_rounded, null, Modifier.size(18.dp), tint = sub()); Spacer(Modifier.width(8.dp))
         Row(Modifier.weight(1f).background(soft(), RoundedCornerShape(18.dp)).padding(3.dp)) {
             for (r in listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)) {
                 val on = s.rate == r; val bg by animateColorAsState(if (on) ink() else Color.Transparent, tween(200), label = "sp")
@@ -314,14 +314,14 @@ suspend fun showUpdate() { sheet<Unit> { done -> UpdateBody { done(null) } } }
         Spacer(Modifier.width(12.dp)); HText(s.t(k), 14f, modifier = Modifier.padding(top = 2.dp), lh = 18.9f)
     }
     Column {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(40.dp), tint = ink()) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(Wi.system_update_rounded, null, Modifier.size(40.dp), tint = ink()) }
         Spacer(Modifier.height(12.dp)); HText(s.t("upd_title"), 20f, FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp)); HText(s.t("upd_note"), 14f, color = sub(), align = TextAlign.Center, lh = 19.6f, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(18.dp))
         step(1, "upd_s1"); step(2, "upd_s2"); step(3, "upd_s3"); step(4, "upd_s4")
         HText(s.t("upd_fail"), 12.5f, color = sub(), lh = 17.5f)
         Spacer(Modifier.height(16.dp))
-        PBtn(s.t("upd_dl"), { close(); appScope.launch { downloadApk(s.kApkUrl) } }, icon = Icons.Rounded.Download)
+        PBtn(s.t("upd_dl"), { close(); appScope.launch { downloadApk(s.kApkUrl) } }, icon = Wi.download_rounded)
     }
 }
 
@@ -341,13 +341,13 @@ suspend fun downloadApk(url: String) { sheet<Unit> { done -> ApkDl(url) { done(n
     }
     val msg = if (failed) s.t("upd_fail") else if (done) s.t("upd_inst") else "${s.t("apk_pct")} ${(p * 100).toInt()}%"
     Column {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(if (failed) Icons.Rounded.ErrorOutline else if (done) Icons.Rounded.CheckCircle else Icons.Rounded.Download, null, Modifier.size(40.dp), tint = if (failed) Heart else ink()) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Icon(if (failed) Wi.error_outline_rounded else if (done) Wi.check_circle_rounded else Wi.download_rounded, null, Modifier.size(40.dp), tint = if (failed) Heart else ink()) }
         Spacer(Modifier.height(12.dp)); HText(s.t("ga_title"), 18f, FontWeight.ExtraBold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
         if (!failed && !done && p <= 0f) LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)), color = Brand, trackColor = soft())
         else LinearProgressIndicator(progress = { if (failed) 0f else if (done) 1f else p }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)), color = Brand, trackColor = soft())
         Spacer(Modifier.height(12.dp)); HText(msg, 14f, color = if (failed) Heart else sub(), align = TextAlign.Center, lh = 19.6f, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
-        if (failed) PBtn(s.t("retry"), { run++ }, icon = Icons.Rounded.Refresh) else if (done) { PBtn(s.t("upd_btn"), { Plat.installApk(java.io.File(s.app.cacheDir, "hulhup.apk")) }, icon = Icons.Rounded.SystemUpdate); Spacer(Modifier.height(8.dp)); PBtn(s.t("done"), close, ghost = true) }
+        if (failed) PBtn(s.t("retry"), { run++ }, icon = Wi.refresh_rounded) else if (done) { PBtn(s.t("upd_btn"), { Plat.installApk(java.io.File(s.app.cacheDir, "hulhup.apk")) }, icon = Wi.system_update_rounded); Spacer(Modifier.height(8.dp)); PBtn(s.t("done"), close, ghost = true) }
     }
 }

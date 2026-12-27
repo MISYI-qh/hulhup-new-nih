@@ -51,7 +51,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
         LaunchedEffect(s.me) { s.me?.let { Nav.replace(profileScreen(it.username, 0)) } }
         Column(Modifier.fillMaxSize()) {
             TopBar(back = true)
-            Empty(Icons.Outlined.PersonOutline, "${s.t("guest")}\n${s.t("guest_note")}", action = { PBtn(s.t("login"), { go("/login") }, modifier = Modifier.width(200.dp)) })
+            Empty(Wi.person_outline_rounded, "${s.t("guest")}\n${s.t("guest_note")}", action = { PBtn(s.t("login"), { go("/login") }, modifier = Modifier.width(200.dp)) })
         }
         return
     }
@@ -99,14 +99,14 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, nActions = 2, actions = {
             if (mine) {
-                IconBtn(Icons.Outlined.NotificationsNone, dot = s.unread > 0) { go("/notifications") }
-                IconBtn(Icons.Outlined.Edit) { if (s.needNet()) go("/settings/profile") }
+                IconBtn(Wi.notifications_none_rounded, dot = s.unread > 0) { go("/notifications") }
+                IconBtn(Wi.edit_outlined) { if (s.needNet()) go("/settings/profile") }
             }
         })
         Box(Modifier.weight(1f)) {
             val u = user
             if (loading) Loader("profile")
-            else if (error != null) Empty(Icons.Rounded.CloudOff, error!!, action = { PBtn(s.t("retry"), { loading = true; tick++ }, modifier = Modifier.width(160.dp)) })
+            else if (error != null) Empty(Wi.cloud_off_rounded, error!!, action = { PBtn(s.t("retry"), { loading = true; tick++ }, modifier = Modifier.width(160.dp)) })
             else if (u != null) {
                 val shown = when (tab) { 2 -> liked; 3 -> saved; 4 -> emptyList(); else -> list }
                 LogoRefresh({ load() }) {
@@ -119,7 +119,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                         Tap(onTap = if (u.avatar == null) null else ({ Nav.go(Screen("image") { ImageViewer(u.avatar, u.name) }) }), scale = .96f) { Avatar(u.avatar, u.name, 72.dp) }
                                         Spacer(Modifier.width(14.dp))
                                         Column(Modifier.weight(1f)) {
-  Row(verticalAlignment = Alignment.CenterVertically) { HText(u.name, 20f, FontWeight.ExtraBold, ls = -.4f, modifier = Modifier.weight(1f, false)); if (u.verified) Icon(Icons.Rounded.Verified, null, Modifier.padding(start = 6.dp).size(22.dp), tint = badgeTint(u.username)) }
+  Row(verticalAlignment = Alignment.CenterVertically) { HText(u.name, 20f, FontWeight.ExtraBold, ls = -.4f, modifier = Modifier.weight(1f, false)); if (u.verified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 6.dp).size(22.dp), tint = badgeTint(u.username)) }
                                             HText(u.username, 14f, color = sub())
                                         }
                                     }
@@ -140,30 +140,30 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                         PBtn(if (u.isFollowing) s.t("unfollow") else s.t("follow"), {
                                             busy = true
                                             sc.launch { try { val j = Api.req("POST", "/users/$uname/follow"); u.isFollowing = j.optBoolean("following"); u.followers = j.optInt("followers") } catch (e: Exception) { toast(s.err(e), true) }; busy = false }
-                                        }, loading = busy, ghost = u.isFollowing, icon = if (u.isFollowing) Icons.Rounded.Check else Icons.Rounded.PersonAdd)
+                                        }, loading = busy, ghost = u.isFollowing, icon = if (u.isFollowing) Wi.check_rounded else Wi.person_add_alt_1_rounded)
                                         Spacer(Modifier.height(10.dp))
                                         PBtn(s.t("chat_msg_btn"), { go("/chat/$uname") }, ghost = true, hk = HK.chat)
                                         Spacer(Modifier.height(10.dp))
                                         val st = rel.optString("status"); val ty = rel.optString("type")
                                         if (uname == "ddouq" && s.me?.username != "qih") Unit else when (st) {
-                                            "none" -> PBtn(s.t("rel_add"), { relAdd() }, ghost = true, icon = Icons.Rounded.FavoriteBorder)
-                                            "out" -> PBtn(s.t("rel_wait_cancel"), { relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/$uname") } }, ghost = true, icon = Icons.Rounded.HourglassEmpty)
+                                            "none" -> PBtn(s.t("rel_add"), { relAdd() }, ghost = true, icon = Wi.favorite_border_rounded)
+                                            "out" -> PBtn(s.t("rel_wait_cancel"), { relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/$uname") } }, ghost = true, icon = Wi.hourglass_empty_rounded)
                                             "in" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                PBtn(s.t("rel_accept"), { relReq(s.t("rel_made")) { Api.req("POST", "/relations/$uname/accept") } }, icon = Icons.Rounded.Check, modifier = Modifier.weight(1f))
+                                                PBtn(s.t("rel_accept"), { relReq(s.t("rel_made")) { Api.req("POST", "/relations/$uname/accept") } }, icon = Wi.check_rounded, modifier = Modifier.weight(1f))
                                                 PBtn(s.t("rel_decline"), { relReq(s.t("rel_ended")) { Api.req("POST", "/relations/$uname/decline") } }, ghost = true, modifier = Modifier.weight(1f))
                                             }
                                             else -> PBtn("${rel.strN("label") ?: s.t("a_$ty")} · ${s.t("rel_end")}", { relEnd(u.name) }, ghost = true, icon = audIcon(ty))
                                         }
                                         Spacer(Modifier.height(6.dp))
                                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                            Tap(onTap = { sc.launch { reportSheet(user = u.username) } }) { Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Outlined.Flag, null, Modifier.size(16.dp), tint = sub()); Spacer(Modifier.width(6.dp)); HText(s.t("report"), 13f, FontWeight.SemiBold, sub()) } }
+                                            Tap(onTap = { sc.launch { reportSheet(user = u.username) } }) { Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.flag_outlined, null, Modifier.size(16.dp), tint = sub()); Spacer(Modifier.width(6.dp)); HText(s.t("report"), 13f, FontWeight.SemiBold, sub()) } }
                                         }
                                     }
                                 } } }
                                 Spacer(Modifier.height(14.dp))
                                 Box(Modifier.padding(horizontal = 20.dp)) { Seg(listOf(0 to s.t("posts_tab")) + listOf(4 to s.t("jeyp")) + (if (mine) listOf(2 to s.t("sorot_tab"), 3 to s.t("saved_tab")) else emptyList()), tab) { tab = it } }
                                 Spacer(Modifier.height(14.dp))
-                                if (locked && !mine) Empty(Icons.Outlined.Lock, s.t("locked"))
+                                if (locked && !mine) Empty(Wi.lock_rounded, s.t("locked"))
                                 else if (tab == 4) {
                                     Row(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         listOf("saved" to "jeyp_k_album", "mine" to "jeyp_k_post", "all" to "jeyp_k_all").forEach { (v, l) ->
@@ -172,8 +172,8 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                     }
                                     Row(Modifier.padding(20.dp, 10.dp, 20.dp, 0.dp)) { JeypShuffleBtn(uname) }
                                     Box(Modifier.padding(20.dp, 10.dp, 20.dp, 0.dp)) { JeypNowBar() }
-                                    if (jlist.isEmpty() && jdone) Empty(Icons.Rounded.GraphicEq, s.t("jeyp_empty"), custom = { HIcon(HK.jeyp, size = 30.dp, color = sub()) }) }
-                                else if (shown.isEmpty()) Empty(Icons.Rounded.GraphicEq, if (tab == 2) s.t("empty_liked") else if (tab == 3) s.t("empty_saved") else s.t("no_posts"),
+                                    if (jlist.isEmpty() && jdone) Empty(Wi.graphic_eq_rounded, s.t("jeyp_empty"), custom = { HIcon(HK.jeyp, size = 30.dp, color = sub()) }) }
+                                else if (shown.isEmpty()) Empty(Wi.graphic_eq_rounded, if (tab == 2) s.t("empty_liked") else if (tab == 3) s.t("empty_saved") else s.t("no_posts"),
                                     custom = { HIcon(if (tab == 2) HK.sorot else if (tab == 3) HK.save else HK.hups, size = 30.dp, color = sub()) })
                             }
                         }
@@ -196,7 +196,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t(kind))
         val l = users
-        if (error != null) Empty(Icons.Rounded.CloudOff, error!!) else if (l == null) Loader("users") else if (l.isEmpty()) Empty(Icons.Outlined.Group, s.t("empty_list"))
+        if (error != null) Empty(Wi.cloud_off_rounded, error!!) else if (l == null) Loader("users") else if (l.isEmpty()) Empty(Wi.group_outlined, s.t("empty_list"))
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 40.dp)) {
             itemsIndexed(l, key = { _, u -> u.optString("username") }) { i, u ->
                 val own = kind == "followers" && uname == s.me?.username
@@ -262,9 +262,9 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                 if (l.isEmpty()) HText(s.t("lbl_none"), 15f, color = sub(), modifier = Modifier.padding(vertical = 16.dp))
                 Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .45f).dp).verticalScroll(rememberScrollState())) {
                     for (e in l) Row(Modifier.padding(bottom = 8.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 4.dp, 6.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Label, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                        Icon(Wi.label_outline_rounded, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                         HText(e.value, 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        IconBtn(Icons.Outlined.DeleteOutline) {
+                        IconBtn(Wi.delete_outline_rounded) {
                             sc.launch {
                                 if (!confirm(s.t("delete"), s.t("lbl_del_q").replace("{n}", e.value), s.t("delete"), danger = true)) return@launch
                                 try { Api.req("DELETE", "/me/labels/${e.key}"); s.refresh(); rv++ } catch (x: Exception) { toast(s.err(x), true) }
@@ -273,7 +273,7 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                PBtn(s.t("a_newlabel"), { sc.launch { val x = askLabel() ?: return@launch; try { Api.req("POST", "/me/labels", JSONObject().put("name", x)); s.refresh(); rv++ } catch (e: Exception) { toast(s.err(e), true) } } }, ghost = true, icon = Icons.Rounded.Add)
+                PBtn(s.t("a_newlabel"), { sc.launch { val x = askLabel() ?: return@launch; try { Api.req("POST", "/me/labels", JSONObject().put("name", x)); s.refresh(); rv++ } catch (e: Exception) { toast(s.err(e), true) } } }, ghost = true, icon = Wi.add_rounded)
             }
         }
         load()
@@ -290,14 +290,14 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("rel_title"))
         Box(Modifier.weight(1f)) {
-            if (loading) Loader("rel") else if (error != null) Empty(Icons.Rounded.CloudOff, error!!)
+            if (loading) Loader("rel") else if (error != null) Empty(Wi.cloud_off_rounded, error!!)
             else LogoRefresh({ load() }) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
-                    if (locked) Empty(Icons.Outlined.Lock, s.t("rel_locked")) else if (empty) Empty(Icons.Rounded.Diversity3, s.t("rel_none"))
-                    if (relIn.isNotEmpty()) { head(s.t("rel_in")); relIn.forEachIndexed { i, r -> row(r, i, { IconBtn(Icons.Rounded.Check) { relReq(s.t("rel_made")) { Api.req("POST", "/relations/${r.optString("username")}/accept") } }; IconBtn(Icons.Rounded.Close) { relReq(s.t("rel_ended")) { Api.req("POST", "/relations/${r.optString("username")}/decline") } } }) } }
-                    if (relOut.isNotEmpty()) { head(s.t("rel_out")); relOut.forEachIndexed { i, r -> row(r, i, { IconBtn(Icons.Rounded.Close) { relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/${r.optString("username")}") } } }) } }
-                    if (rels.isNotEmpty()) { if (relIn.isNotEmpty() || relOut.isNotEmpty()) head(s.t("rel_title")); rels.forEachIndexed { i, r -> row(r, i, if (mine) ({ IconBtn(Icons.Rounded.LinkOff) { relEnd(r.optString("username"), r.optString("name")) } }) else ({}), edit = mine) } }
-                    if (mine) { Spacer(Modifier.height(16.dp)); PBtn(s.t("lbl_manage"), { manage() }, ghost = true, icon = Icons.Outlined.Label); Spacer(Modifier.height(32.dp).navigationBarsPadding()) }
+                    if (locked) Empty(Wi.lock_rounded, s.t("rel_locked")) else if (empty) Empty(Wi.diversity_3_rounded, s.t("rel_none"))
+                    if (relIn.isNotEmpty()) { head(s.t("rel_in")); relIn.forEachIndexed { i, r -> row(r, i, { IconBtn(Wi.check_rounded) { relReq(s.t("rel_made")) { Api.req("POST", "/relations/${r.optString("username")}/accept") } }; IconBtn(Wi.close_rounded) { relReq(s.t("rel_ended")) { Api.req("POST", "/relations/${r.optString("username")}/decline") } } }) } }
+                    if (relOut.isNotEmpty()) { head(s.t("rel_out")); relOut.forEachIndexed { i, r -> row(r, i, { IconBtn(Wi.close_rounded) { relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/${r.optString("username")}") } } }) } }
+                    if (rels.isNotEmpty()) { if (relIn.isNotEmpty() || relOut.isNotEmpty()) head(s.t("rel_title")); rels.forEachIndexed { i, r -> row(r, i, if (mine) ({ IconBtn(Wi.link_off_rounded) { relEnd(r.optString("username"), r.optString("name")) } }) else ({}), edit = mine) } }
+                    if (mine) { Spacer(Modifier.height(16.dp)); PBtn(s.t("lbl_manage"), { manage() }, ghost = true, icon = Wi.label_outline_rounded); Spacer(Modifier.height(32.dp).navigationBarsPadding()) }
                 }
             }
         }
@@ -397,9 +397,9 @@ fun sidecar(b: ByteArray): ByteArray {
     fun avatarMenu() = sc.launch {
         val r = sheet<String> { done ->
             Column {
-                if (me.avatar != null) opt(Icons.Outlined.Visibility, s.t("view_photo")) { done("view") }
-                opt(Icons.Outlined.PhotoLibrary, s.t("change_photo")) { done("change") }
-                if (me.avatar != null) opt(Icons.Outlined.DeleteOutline, s.t("remove_photo")) { done("remove") }
+                if (me.avatar != null) opt(Wi.visibility_outlined, s.t("view_photo")) { done("view") }
+                opt(Wi.photo_library_outlined, s.t("change_photo")) { done("change") }
+                if (me.avatar != null) opt(Wi.delete_outline_rounded, s.t("remove_photo")) { done("remove") }
             }
         }
         if (r == "view") Nav.go(Screen("image") { ImageViewer(me.avatar!!, me.name) })
@@ -432,7 +432,7 @@ fun sidecar(b: ByteArray): ByteArray {
                         Box(Modifier.size(104.dp).clip(CircleShape)) {
                             Avatar(me.avatar, me.name, 104.dp)
                             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .26f)), contentAlignment = Alignment.Center) {
-                                if (up == "avatar") CircularProgressIndicator(Modifier.size(24.dp), color = Cream, strokeWidth = 2.4.dp) else Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(28.dp), tint = Cream)
+                                if (up == "avatar") CircularProgressIndicator(Modifier.size(24.dp), color = Cream, strokeWidth = 2.4.dp) else Icon(Wi.photo_camera_outlined, null, Modifier.size(28.dp), tint = Cream)
                             }
                         }
                     }
@@ -457,7 +457,7 @@ fun sidecar(b: ByteArray): ByteArray {
     @Composable fun label(t: String) = HText(t, 13f, FontWeight.Bold, sub(), Modifier.padding(6.dp, 22.dp, 0.dp, 10.dp))
     @Composable fun row(i: androidx.compose.ui.graphics.vector.ImageVector, t: String, c: Color? = null, f: () -> Unit) = Tap(Modifier.fillMaxWidth(), .98f, onTap = f) {
         Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(i, null, Modifier.size(22.dp), tint = c ?: ink()); Spacer(Modifier.width(14.dp)); HText(t, 16f, FontWeight.SemiBold, c ?: ink(), Modifier.weight(1f)); Icon(Icons.Rounded.ChevronRight, null, tint = sub())
+            Icon(i, null, Modifier.size(22.dp), tint = c ?: ink()); Spacer(Modifier.width(14.dp)); HText(t, 16f, FontWeight.SemiBold, c ?: ink(), Modifier.weight(1f)); Icon(Wi.chevron_right_rounded, null, tint = sub())
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -466,10 +466,10 @@ fun sidecar(b: ByteArray): ByteArray {
             val me = s.me
             if (me != null && (section == null || section == "account")) {
                 label(s.t("account"))
-                row(Icons.Outlined.Edit, s.t("edit_profile")) { if (s.needNet()) go("/settings/profile") }
-                row(Icons.Rounded.Key, s.t("change_pw")) { go("/settings/password") }
-                row(Icons.Rounded.Key, s.t("chat_change_pass")) { go("/settings/chatpass") }
-                row(Icons.Rounded.Block, s.t("chat_blocked_title")) { go("/settings/blocked") }
+                row(Wi.edit_outlined, s.t("edit_profile")) { if (s.needNet()) go("/settings/profile") }
+                row(Wi.key_rounded, s.t("change_pw")) { go("/settings/password") }
+                row(Wi.key_rounded, s.t("chat_change_pass")) { go("/settings/chatpass") }
+                row(Wi.block_line, s.t("chat_blocked_title")) { go("/settings/blocked") }
                 run {
                     var g by remember { mutableStateOf<JSONObject?>(null) }
                     LaunchedEffect(Unit) { g = try { Api.req("GET", "/me/google") } catch (_: Exception) { JSONObject().put("linked", false) } }
@@ -483,9 +483,9 @@ fun sidecar(b: ByteArray): ByteArray {
                         }
                     }) {
                         Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Link, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                            Icon(Wi.link_rounded, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) { HText(s.t("google_row"), 16f, FontWeight.SemiBold); val em = g?.optString("email").orEmpty(); if (linked && em.isNotEmpty()) HText(em, 12.5f, color = sub()) }
-                            if (g != null) Icon(if (linked) Icons.Rounded.CheckCircle else Icons.Rounded.Close, null, Modifier.size(24.dp), tint = if (linked) acc() else Color(0xFFE0524A))
+                            if (g != null) Icon(if (linked) Wi.check_circle_rounded else Wi.close_rounded, null, Modifier.size(24.dp), tint = if (linked) acc() else Color(0xFFE0524A))
                         }
                     }
                     Column(Modifier.padding(start = 6.dp, bottom = 10.dp)) {
@@ -502,12 +502,12 @@ fun sidecar(b: ByteArray): ByteArray {
             if (section == null || section == "notifications") {
                 label(s.t("notif"))
                 Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 14.dp, 16.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.NotificationsActive, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                    Icon(Wi.notifications_active_outlined, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) { HText(s.t("remind"), 16f, FontWeight.SemiBold); Spacer(Modifier.height(2.dp)); HText(s.t("remind_sub"), 12.5f, color = sub(), lh = 16.25f) }
                     Spacer(Modifier.width(10.dp)); Toggle(s.remind) { s.setRemind(it) }
                 }
                 Spacer(Modifier.height(10.dp))
-                row(Icons.Rounded.Send, s.t("test_notif")) {
+                row(Wi.send_rounded, s.t("test_notif")) {
                     sc.launch {
                         Notifier.ensureChannel(s.app)
                         if (!Notifier.enabled()) { Notifier.allow(); delay(800) }
@@ -521,20 +521,20 @@ fun sidecar(b: ByteArray): ByteArray {
             if (section == null || section == "updates") {
                 label(s.t("upd_sec"))
                 Row(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 14.dp, 16.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.SystemUpdate, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                    Icon(Wi.system_update_rounded, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) { HText(s.t("auto_upd"), 16f, FontWeight.SemiBold); Spacer(Modifier.height(2.dp)); HText(s.t("auto_upd_d"), 12.5f, color = sub(), lh = 17f) }
                     Spacer(Modifier.width(10.dp)); Toggle(s.autoUpd) { on -> s.setAutoUpd(on); if (on && !s.app.packageManager.canRequestPackageInstalls()) s.openInstallPerm() }
                 }
                 Spacer(Modifier.height(10.dp))
-                row(Icons.Rounded.Refresh, s.t("upd_check")) { sc.launch { if (s.checkUpdate(true)) showUpdate() else toast(s.t("upd_none")) } }
+                row(Wi.refresh_rounded, s.t("upd_check")) { sc.launch { if (s.checkUpdate(true)) showUpdate() else toast(s.t("upd_none")) } }
             }
             if (section == null || section == "language") { label(s.t("language")); Seg(listOf("id" to "Indonesia", "en" to "English"), s.lang) { s.setLang(it) } }
             if (section == null || section == "appearance") { label(s.t("appearance")); Seg(listOf(0 to s.t("system"), 1 to s.t("light"), 2 to s.t("dark")), s.mode) { s.setMode(it) } }
             if (me != null && (section == null || section == "security")) {
                 label("")
-                row(Icons.Rounded.DevicesOther, s.t("logout_others")) { go("/settings/sessions") }
-                row(Icons.Rounded.Logout, s.t("logout"), Heart) { sc.launch { if (confirm(s.t("logout_q"), s.t("logout_b"), s.t("logout"), danger = true)) { s.logout(); Nav.reset(Screen("/") { HomePage(0) }) } } }
-                row(Icons.Outlined.DeleteOutline, s.t("delete_acc"), Heart) {
+                row(Wi.devices_other_rounded, s.t("logout_others")) { go("/settings/sessions") }
+                row(Wi.logout_rounded, s.t("logout"), Heart) { sc.launch { if (confirm(s.t("logout_q"), s.t("logout_b"), s.t("logout"), danger = true)) { s.logout(); Nav.reset(Screen("/") { HomePage(0) }) } } }
+                row(Wi.delete_outline_rounded, s.t("delete_acc"), Heart) {
                     sc.launch {
                         if (!confirm(s.t("delete_acc"), s.t("delete_acc_q"), s.t("delete"), danger = true)) return@launch
                         try { s.deleteAccount(); Nav.reset(Screen("/") { HomePage(0) }) } catch (e: Exception) { toast(s.err(e), true) }
@@ -572,13 +572,13 @@ fun sidecar(b: ByteArray): ByteArray {
         Box(Modifier.weight(1f)) {
             val list = items
             if (list == null && error == null) Loader("sessions")
-            else if (error != null) Empty(Icons.Rounded.CloudOff, error!!, action = { PBtn(s.t("retry"), { error = null; sc.launch { load() } }, modifier = Modifier.width(160.dp)) })
+            else if (error != null) Empty(Wi.cloud_off_rounded, error!!, action = { PBtn(s.t("retry"), { error = null; sc.launch { load() } }, modifier = Modifier.width(160.dp)) })
             else Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp, 8.dp, 20.dp, 40.dp)) {
                     for (it in list!!) {
                         val cur = it.optBoolean("current")
                         Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(16.dp, 14.dp, 12.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (it.optString("device").lowercase().contains("app")) Icons.Rounded.Smartphone else Icons.Rounded.Language, null, Modifier.size(26.dp), tint = ink()); Spacer(Modifier.width(14.dp))
+                            Icon(if (it.optString("device").lowercase().contains("app")) Wi.smartphone_rounded else Wi.language_rounded, null, Modifier.size(26.dp), tint = ink()); Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
                                 HText(it.optString("device"), 15.5f, FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis); Spacer(Modifier.height(3.dp))
                                 HText(if (cur) s.t("sess_this") else "${s.t("sess_active")} ${s.`when`(it.optLong("last_seen"))}", 13f, FontWeight.SemiBold, if (cur) Blue else sub())
@@ -591,7 +591,7 @@ fun sidecar(b: ByteArray): ByteArray {
                             }) { HText(s.t("sess_out"), 14f, FontWeight.ExtraBold, Heart, Modifier.padding(10.dp)) }
                         }
                     }
-                    if (list.size > 1) Box(Modifier.padding(top = 8.dp)) { PBtn(s.t("sess_all"), { sc.launch { if (!confirm(s.t("sess_all"), s.t("sess_all_q"), s.t("sess_out"), danger = true)) return@launch; try { Api.req("POST", "/me/logout-others"); toast(s.t("logout_others_done")); load() } catch (e: Exception) { toast(s.err(e), true) } } }, ghost = true, icon = Icons.Rounded.DevicesOther) }
+                    if (list.size > 1) Box(Modifier.padding(top = 8.dp)) { PBtn(s.t("sess_all"), { sc.launch { if (!confirm(s.t("sess_all"), s.t("sess_all_q"), s.t("sess_out"), danger = true)) return@launch; try { Api.req("POST", "/me/logout-others"); toast(s.t("logout_others_done")); load() } catch (e: Exception) { toast(s.err(e), true) } } }, ghost = true, icon = Wi.devices_other_rounded) }
                     else Box(Modifier.fillMaxWidth().padding(top = 18.dp), contentAlignment = Alignment.Center) { HText(s.t("sess_empty"), 14f, color = sub()) }
                 }
             }
@@ -617,7 +617,7 @@ fun sidecar(b: ByteArray): ByteArray {
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("search"))
         Row(Modifier.padding(20.dp, 0.dp, 20.dp, 14.dp).fillMaxWidth().height(54.dp).background(soft(), RoundedCornerShape(27.dp)).padding(start = 18.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Search, null, tint = sub()); Spacer(Modifier.width(10.dp))
+            Icon(Wi.search_rounded, null, tint = sub()); Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
                 if (q.isEmpty()) HText(s.t("search_hint"), 16f, color = sub())
                 androidx.compose.foundation.text.BasicTextField(q, { q = it }, Modifier.fillMaxWidth().androidx_focus(focus), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = ink(), fontFamily = Outfit), cursorBrush = androidx.compose.ui.graphics.SolidColor(ink()), singleLine = true)
@@ -631,15 +631,15 @@ fun sidecar(b: ByteArray): ByteArray {
                     Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { sec(s.t("hist_recent")) }; Tap(onTap = { s.clearSearches() }) { HText(s.t("hist_clear"), 13f, FontWeight.Bold, sub(), Modifier.padding(8.dp)) } }
                     for (h in s.searches.toList()) Tap(Modifier.fillMaxWidth(), onTap = { q = h }) {
                         Row(Modifier.padding(vertical = 4.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.History, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(14.dp))
+                            Icon(Wi.history_rounded, null, Modifier.size(20.dp), tint = sub()); Spacer(Modifier.width(14.dp))
                             HText(h, 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            IconBtn(Icons.Rounded.Close) { s.delSearch(h) }
+                            IconBtn(Wi.close_rounded) { s.delSearch(h) }
                         }
                     }
                 }
             } else {
                 val us = r.users("users"); val au = r.users("audios").map { A(it) }
-                if (us.isEmpty() && au.isEmpty()) Empty(Icons.Rounded.SearchOff, s.t("empty_search"))
+                if (us.isEmpty() && au.isEmpty()) Empty(Wi.search_off_rounded, s.t("empty_search"))
                 else Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(20.dp, 0.dp, 20.dp, 40.dp)) {
                     if (us.isNotEmpty()) { sec(s.t("sec_acc")); us.forEachIndexed { i, u -> UserTile(u, i) } }
                     if (au.isNotEmpty()) { sec(s.t("sec_audio")); au.forEachIndexed { i, a -> In(i) { if (a.inHups || a.files.isEmpty()) PostCard(a, scope = owner) else AudioRow(a, showOwner = true, scope = owner) } } }
@@ -691,7 +691,7 @@ private fun Modifier.androidx_focus(f: androidx.compose.ui.focus.FocusRequester)
                 Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(bg, RoundedCornerShape(26.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box { Avatar(n.strN("avatar"), n.optString("name"), 46.dp)
                         Box(Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(22.dp).background(btnBg(), CircleShape).border(2.dp, bgOf(), CircleShape), contentAlignment = Alignment.Center) {
-                            if (like) HIcon(HK.sorot, filled = true, size = 13.dp, color = Cream) else if (cm) HIcon(HK.comment, size = 12.dp, color = Cream) else Icon(if (relk) Icons.Rounded.Diversity3 else Icons.Rounded.PersonAdd, null, Modifier.size(11.dp), tint = Cream)
+                            if (like) HIcon(HK.sorot, filled = true, size = 13.dp, color = Cream) else if (cm) HIcon(HK.comment, size = 12.dp, color = Cream) else Icon(if (relk) Wi.diversity_3_rounded else Wi.person_add_alt_1_rounded, null, Modifier.size(11.dp), tint = Cream)
                         } }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
@@ -714,17 +714,17 @@ private fun Modifier.androidx_focus(f: androidx.compose.ui.focus.FocusRequester)
         }
         Box(Modifier.weight(1f)) {
             val l = items
-            if (l == null && error == null) Loader("notif") else if (error != null) Empty(Icons.Rounded.CloudOff, error!!)
+            if (l == null && error == null) Loader("notif") else if (error != null) Empty(Wi.cloud_off_rounded, error!!)
             else Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 4.dp, 20.dp, 40.dp)) {
                 val me = s.me
                 if (me != null && (me.streak > 0 || me.days > 0)) Box(Modifier.padding(bottom = 14.dp)) { StreakChip(me.streak, me.days, open = true) }
-                if (l!!.isEmpty()) Empty(Icons.Outlined.NotificationsNone, s.t("empty_notif"))
+                if (l!!.isEmpty()) Empty(Wi.notifications_none_rounded, s.t("empty_notif"))
                 l.forEachIndexed { i, n ->
                     val id = n.optInt("id"); val on = id in sel
                     if (!selecting) Box(Modifier.pointerInput(id) { detectTapGestures(onLongPress = { selecting = true; sel.clear(); sel.add(id) }) }) { body(n, i) }
                     else Tap(Modifier.fillMaxWidth(), .98f, onTap = { if (on) sel.remove(id) else sel.add(id) }) {
                         Row(Modifier.border(2.dp, if (on) ink() else Color.Transparent, RoundedCornerShape(28.dp)), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, Modifier.padding(start = 10.dp, end = 4.dp), tint = if (on) ink() else sub())
+                            Icon(if (on) Wi.check_circle_rounded else Wi.radio_button_unchecked_rounded, null, Modifier.padding(start = 10.dp, end = 4.dp), tint = if (on) ink() else sub())
                             Box(Modifier.weight(1f)) { body(n, i) }
                         }
                     }
@@ -750,7 +750,7 @@ private fun Modifier.androidx_focus(f: androidx.compose.ui.focus.FocusRequester)
             Row(Modifier.padding(bottom = 8.dp).fillMaxWidth().background(if (on) ink().copy(alpha = .14f) else soft(), RoundedCornerShape(24.dp)).padding(10.dp, 8.dp, 14.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(u.strN("avatar"), u.optString("name"), 38.dp); Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) { HText(u.optString("name"), 15f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); HText(un, 12.5f, color = sub()) }
-                Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, tint = if (on) ink() else sub())
+                Icon(if (on) Wi.check_circle_rounded else Wi.radio_button_unchecked_rounded, null, tint = if (on) ink() else sub())
             }
         }
     }

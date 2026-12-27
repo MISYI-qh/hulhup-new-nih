@@ -294,7 +294,10 @@ fun chatDaySep(ms: Long): String {
     val t0 = d0.timeInMillis
     return if (ms >= t0) Store.t("chat_today") + " " + chatHm(ms)
     else if (ms >= t0 - 86400000L) Store.t("chat_yesterday") + " " + chatHm(ms)
-    else java.text.SimpleDateFormat("d MMM yyyy", if (Store.lang == "en") java.util.Locale.US else java.util.Locale("id", "ID")).format(java.util.Date(ms)) + " " + chatHm(ms)
+    else {
+        val thisYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) == java.util.Calendar.getInstance().apply { timeInMillis = ms }.get(java.util.Calendar.YEAR)
+        java.text.SimpleDateFormat(if (thisYear) "EEEE, d MMMM" else "EEEE, d MMMM yyyy", if (Store.lang == "en") java.util.Locale.US else java.util.Locale("id", "ID")).format(java.util.Date(ms)) + " " + chatHm(ms)
+    }
 }
 fun sameDay(a: Long, b: Long): Boolean {
     val x = java.util.Calendar.getInstance(); x.timeInMillis = a
