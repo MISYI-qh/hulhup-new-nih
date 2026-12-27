@@ -1,5 +1,5 @@
 'use client';
-// Panggilan suara & video (WebRTC). Spesifikasi: docs/calls.md. Media peer-to-peer (DTLS-SRTP); sinyal SDP/ICE
+// Panggilan suara (WebRTC). Spesifikasi: docs/calls.md. Media peer-to-peer (DTLS-SRTP); sinyal SDP/ICE
 // dienkripsi dengan envelope e2e.ts ke kunci akun lawan dan dikirim lewat API dengan polling.
 import { useEffect, useState } from 'react';
 import { API } from './api';
@@ -10,9 +10,9 @@ import { keyPriv, loadKey, pubOf } from './chatlib';
 export type CallPeer = { username: string; name: string; avatar: string | null };
 export type Phase = 'calling' | 'ringing' | 'connecting' | 'active' | 'ended';
 export type CallSt = {
-  id: string; peer: CallPeer; video: boolean; mine: boolean; phase: Phase; reason: string;
-  muted: boolean; camOff: boolean; facing: 'user' | 'environment'; sink: string; swapped: boolean; focus: boolean;
-  since: number; local: MediaStream | null; remote: MediaStream | null;
+  id: string; peer: CallPeer; mine: boolean; phase: Phase; reason: string;
+  /** perangkat lawan sudah berdering (panggilan keluar) */ rang: boolean;
+  muted: boolean; sink: string; since: number; remote: MediaStream | null;
 };
 export const POLL_MS = 700, INCOMING_MS = 2500;
 
@@ -36,9 +36,9 @@ export const canPickSpeaker = () => typeof HTMLMediaElement !== 'undefined' && '
 
 async function get(p: string): Promise<any> { return Api.out(await fetch(API + p, { headers: Api.headers(), cache: 'no-store' })); }
 
-async function media(video: boolean, facing: 'user' | 'environment'): Promise<MediaStream> {
+async function media(): Promise<MediaStream> {
   try {
-    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: video ? { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } } : false });
+    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
   } catch (e) { throw new ApiErr((e as any)?.name === 'NotAllowedError' || (e as any)?.name === 'SecurityError' ? 'call_perm' : 'call_media'); }
 }
 
@@ -62,9 +62,13 @@ function clear() { clearTimeout(endTimer); gen++; stopAll(); st = null; emit(); 
 function finish(reason: string, hold = 1600) {
   const s = st; if (!s || s.phase === 'ended') return;
   if (s.id) done.add(s.id);
-  gen++; stopAll(); st = { ...s, phase: 'ended', reason, local: null, remote: null }; emit();
-  clearTimeout(endTimer); const id = s.id; endTimer = window.setTimeout(() => { if (st && st.id === id && st.phase === 'ended') { st = null; emit(); } }, hold);
+  gen++; stopAll(); st = { ...s, phase: 'ended', reason, remote: null }; emit();
+  clearTimeout(endTimer); const id = s.id;
+  // panggilan keluar yang tidak tersambung: layar tetap agar bisa "Telepon lagi"
+  if (s.mine && RETRY.includes(reason)) return;
+  endTimer = window.setTimeout(() => { if (st && st.id === id && st.phase === 'ended') { st = null; emit(); } }, hold);
 }
+export const RETRY = ['rejected', 'missed', 'busy', 'network'];
 
 function makePc(servers: RTCIceServer[], stream: MediaStream) {
   local = stream; remote = new MediaStream();
@@ -79,7 +83,6 @@ function makePc(servers: RTCIceServer[], stream: MediaStream) {
     else if (c === 'disconnected' || i === 'disconnected') { clearTimeout(discTimer); discTimer = window.setTimeout(() => { if (pc === p && (p.connectionState === 'disconnected' || p.iceConnectionState === 'disconnected')) hangup('ended'); }, 8000); }
   };
   p.onconnectionstatechange = chk; p.oniceconnectionstatechange = chk;
-  set({ local: stream });
 }
 
 // ---------- polling sinyal ----------
@@ -101,6 +104,7 @@ async function pollOnce() {
     const j = await get(`/calls/${cu(s.id)}/signals?since=${since}`); fails = 0;
     if (g !== gen) return;
     for (const it of j.items ?? []) { since = Math.max(since, it.id); await handle(it, g); if (g !== gen) return; }
+    if (j.call?.rang && !st?.rang) set({ rang: true });
     if (j.call?.state === 'ended') finish(`${j.call.reason || 'ended'}`);
   } catch (e) {
     if (g !== gen) return;
@@ -112,32 +116,37 @@ function startPoll() { clearTimeout(timer); const g = gen; const tick = async ()
 
 // ---------- aksi ----------
 /** Mulai panggilan keluar. Melempar ApiErr (kode dipetakan ke chat_e_* / call_e_*) bila gagal sebelum berdering. */
-export async function startCall(peer: CallPeer, video: boolean): Promise<void> {
-  if (st) throw new ApiErr('busy');
+export async function startCall(peer: CallPeer): Promise<void> {
+  if (st && st.phase !== 'ended') throw new ApiErr('busy');
   if (!callsSupported()) throw new ApiErr('call_unsupported');
   await loadKey(); if (!keyPriv()) throw new ApiErr('call_nokey');
   clearTimeout(endTimer);
   const g = ++gen;
-  st = { id: '', peer, video, mine: true, phase: 'calling', reason: '', muted: false, camOff: false, facing: 'user', sink: '', swapped: false, focus: false, since: 0, local: null, remote: null }; emit();
+  st = { id: '', peer, mine: true, phase: 'calling', reason: '', rang: false, muted: false, sink: '', since: 0, remote: null }; emit();
   let id = '';
   try {
     const [ice, pk] = await Promise.all([Api.req('GET', '/calls/ice'), pubOf(peer.username)]); peerPub = pk.pub;
-    const stream = await media(video, 'user'); if (g !== gen) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const stream = await media(); if (g !== gen) { stream.getTracks().forEach((t) => t.stop()); return; }
     makePc(Array.isArray(ice.iceServers) ? ice.iceServers : [], stream);
     const offer = await pc!.createOffer(); await pc!.setLocalDescription(offer);
     const blob = await E.seal(JSON.stringify({ t: 'offer', sdp: offer.sdp }), peerPub);
-    const j = await Api.req('POST', `/calls/${cu(peer.username)}`, { video, blob }); id = `${j.id}`;
+    const j = await Api.req('POST', `/calls/${cu(peer.username)}`, { blob }); id = `${j.id}`;
     if (g !== gen) { Api.req('POST', `/calls/${cu(id)}/end`, { reason: 'ended' }).catch(() => {}); return; }
     set({ id }); flushIce(); startPoll();
-  } catch (e) { if (g === gen) clear(); throw e; }
+  } catch (e) {
+    if (g !== gen) return;
+    // lawan sedang dalam panggilan lain: tampilkan di layar panggilan, bukan sekadar toast
+    if (e instanceof ApiErr && e.code === 'busy') { stopAll(); if (st) { st = { ...st, phase: 'ended', reason: 'busy' }; emit(); } return; }
+    clear(); throw e;
+  }
 }
 
 /** Dipanggil lapisan UI saat /calls/incoming melaporkan panggilan berdering untuk saya. */
 export function ringIncoming(it: any) {
-  if (st || !it?.id || done.has(it.id) || !it.offer) return;
+  if ((st && st.phase !== 'ended') || !it?.id || done.has(it.id) || !it.offer) return;
   const f = it.from ?? {}; gen++;
   offerBlob = `${it.offer}`; since = 0;
-  st = { id: `${it.id}`, peer: { username: `${f.username ?? ''}`, name: `${f.name ?? f.username ?? ''}`, avatar: f.avatar ?? null }, video: it.video === true, mine: false, phase: 'ringing', reason: '', muted: false, camOff: false, facing: 'user', sink: '', swapped: false, focus: false, since: 0, local: null, remote: null }; emit();
+  st = { id: `${it.id}`, peer: { username: `${f.username ?? ''}`, name: `${f.name ?? f.username ?? ''}`, avatar: f.avatar ?? null }, mine: false, phase: 'ringing', reason: '', rang: true, muted: false, sink: '', since: 0, remote: null }; emit();
   startPoll();
 }
 
@@ -149,7 +158,7 @@ export async function answerCall(): Promise<void> {
     await loadKey(); const priv = keyPriv(); if (!priv) throw new ApiErr('call_nokey');
     const [ice, pk] = await Promise.all([Api.req('GET', '/calls/ice'), pubOf(s.peer.username)]); peerPub = pk.pub;
     const o = JSON.parse(await E.open(offerBlob, priv)); if (o.t !== 'offer' || typeof o.sdp !== 'string') throw new ApiErr('call_media');
-    const stream = await media(s.video, 'user'); if (g !== gen) { stream.getTracks().forEach((t) => t.stop()); return; }
+    const stream = await media(); if (g !== gen) { stream.getTracks().forEach((t) => t.stop()); return; }
     makePc(Array.isArray(ice.iceServers) ? ice.iceServers : [], stream);
     await pc!.setRemoteDescription({ type: 'offer', sdp: o.sdp }); await drainIce();
     const ans = await pc!.createAnswer(); await pc!.setLocalDescription(ans);
@@ -164,26 +173,14 @@ export function hangup(reason: 'ended' | 'rejected' = 'ended') {
   const s = st; if (!s || s.phase === 'ended') return;
   if (s.id) Api.req('POST', `/calls/${cu(s.id)}/end`, { reason }).catch(() => {});
   if (!s.id) { clear(); return; }
-  finish(reason === 'rejected' ? 'self_rejected' : 'self_ended', s.phase === 'active' ? 700 : 100);
+  finish(reason === 'rejected' ? 'self_rejected' : 'self_ended', s.phase === 'active' ? 1200 : 400);
 }
 
 export function toggleMute() { const s = st; if (!s || !local) return; const m = !s.muted; local.getAudioTracks().forEach((t) => { t.enabled = !m; }); set({ muted: m }); }
-export function toggleCam() { const s = st; if (!s || !s.video || !local) return; const off = !s.camOff; local.getVideoTracks().forEach((t) => { t.enabled = !off; }); set({ camOff: off }); }
-export async function flipCam(): Promise<void> {
-  const s = st; if (!s || !s.video || !local || !pc) return;
-  const next = s.facing === 'user' ? 'environment' : 'user';
-  const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode: next, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
-  if (!ns) throw new ApiErr('call_media');
-  const nt = ns.getVideoTracks()[0]; nt.enabled = !s.camOff;
-  const snd = pc.getSenders().find((x) => x.track?.kind === 'video'); if (snd) await snd.replaceTrack(nt);
-  local.getVideoTracks().forEach((t) => { t.stop(); local!.removeTrack(t); }); local.addTrack(nt);
-  set({ facing: next, local: new MediaStream(local.getTracks()) });
-}
 export const setSpeaker = (sink: string) => set({ sink });
-export const toggleSwap = () => { if (st) set({ swapped: !st.swapped }); };
-export const toggleFocus = () => { if (st) set({ focus: !st.focus }); };
 export async function outputs(): Promise<MediaDeviceInfo[]> { try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput'); } catch { return []; } }
 export const closeEnded = () => { if (st?.phase === 'ended') clear(); };
+export function redial() { const p = st?.peer; if (!p || st?.phase !== 'ended') return Promise.resolve(); clear(); return startCall(p); }
 
 /** Ambil panggilan masuk yang berdering (polling cadangan, docs/calls.md). */
 export async function fetchIncoming(): Promise<any[]> { const j = await get('/calls/incoming'); return Array.isArray(j.items) ? j.items : []; }

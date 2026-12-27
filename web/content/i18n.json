@@ -2388,10 +2388,6 @@
 "Telepon",
 "Call"
 ],
-"chat_vc": [
-"VC",
-"Video"
-],
 "chat_settings": [
 "Pengaturan",
 "Settings"
@@ -2848,10 +2844,6 @@
 "Panggilan suara masuk",
 "Incoming voice call"
 ],
-"call_in_vc": [
-"Panggilan video masuk",
-"Incoming video call"
-],
 "call_calling": [
 "Memanggil…",
 "Calling…"
@@ -2904,18 +2896,6 @@
 "Bunyikan",
 "Unmute"
 ],
-"call_cam_off": [
-"Kamera mati",
-"Camera off"
-],
-"call_cam_on": [
-"Kamera nyala",
-"Camera on"
-],
-"call_flip": [
-"Balik",
-"Flip"
-],
 "call_speaker": [
 "Speaker",
 "Speaker"
@@ -2923,22 +2903,6 @@
 "call_default": [
 "Bawaan perangkat",
 "Device default"
-],
-"call_focus": [
-"Fokus",
-"Focus"
-],
-"call_unfocus": [
-"Tampilkan tombol",
-"Show controls"
-],
-"call_focus_hint": [
-"Ketuk layar untuk menampilkan tombol",
-"Tap the screen to show controls"
-],
-"call_swap": [
-"Tukar layar",
-"Swap screens"
 ],
 "chat_e_busy": [
 "Sedang dalam panggilan lain.",
@@ -2963,5 +2927,61 @@
 "chat_e_call_nokey": [
 "Buka kunci Pesan dulu untuk menelepon.",
 "Unlock Messages first to make calls."
+],
+"call_ringing": [
+"Berdering…",
+"Ringing…"
+],
+"call_unreachable": [
+"Tidak dapat dihubungi",
+"Unreachable"
+],
+"call_again": [
+"Telepon lagi",
+"Call again"
+],
+"call_close": [
+"Tutup",
+"Close"
+],
+"call_speaker_no": [
+"Peramban ini belum bisa memindah speaker",
+"This browser cannot switch speakers"
+],
+"call_history": [
+"Riwayat telepon",
+"Call history"
+],
+"call_history_empty": [
+"Belum ada riwayat telepon",
+"No calls yet"
+],
+"call_h_out": [
+"Panggilan keluar",
+"Outgoing"
+],
+"call_h_in": [
+"Panggilan masuk",
+"Incoming"
+],
+"call_h_missed": [
+"Tak terjawab",
+"Missed"
+],
+"call_h_rejected": [
+"Ditolak",
+"Declined"
+],
+"call_h_noanswer": [
+"Tidak dijawab",
+"No answer"
+],
+"call_h_unreach": [
+"Tidak dapat dihubungi",
+"Unreachable"
+],
+"call_h_more": [
+"Muat lagi",
+"Load more"
 ]
 }

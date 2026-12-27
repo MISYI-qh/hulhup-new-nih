@@ -17,7 +17,7 @@ import { newCid } from '@/lib/e2e';
 import { startCall } from '@/lib/call';
 import { archive, cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, sendBody, snippet, tickOf, uploadMedia, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
 
-const CALLS_ENABLED = true; // tahap 2: tombol Telepon / VC (docs/calls.md)
+const CALLS_ENABLED = true; // tombol Telepon (docs/calls.md)
 const MAXLEN = 2000, REACTS = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
 const cu = (u: string) => encodeURIComponent(u);
 const post = (p: string, b: any = {}) => Api.req('POST', p, b);
@@ -93,9 +93,10 @@ function List() {
   return <div style={{ paddingBottom: 100 }}>
     {sel ? <div className="row2" style={{ padding: '2px 8px 8px 8px', minHeight: 52 }}><IconBtn n="close_rounded" label={s.t('cancel')} onClick={() => setSel(null)} /><b style={{ flex: 1, fontSize: 17 }}>{s.t('chat_n_sel').replace('{n}', `${sel.size}`)}</b>
       <button className="tap ibtn" aria-label={s.t('chat_delete')} onClick={del}><TrashIc size={24} color="var(--heart)" /></button></div>
-      : <div className="pad" style={{ paddingBottom: 8 }}><div className="row2" style={{ height: 46, padding: '0 16px', background: 'var(--soft)', borderRadius: 23, gap: 10 }}>
+      : <div className="pad row2" style={{ paddingBottom: 8, gap: 8 }}><div className="row2" style={{ flex: 1, minWidth: 0, height: 46, padding: '0 16px', background: 'var(--soft)', borderRadius: 23, gap: 10 }}>
         <Icon n="search_rounded" color="var(--sub)" size={20} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.t('chat_search')} aria-label={s.t('chat_search')} style={{ flex: 1, border: 0, background: 'none', outline: 'none', fontSize: 16, minWidth: 0 }} />
-        {q ? <IconBtn n="close_rounded" label={s.t('cancel')} onClick={() => setQ('')} /> : null}</div></div>}
+        {q ? <IconBtn n="close_rounded" label={s.t('cancel')} onClick={() => setQ('')} /> : null}</div>
+        <Link href="/calls" className="tap" aria-label={s.t('call_history')} title={s.t('call_history')} style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--soft)', display: 'grid', placeItems: 'center', flex: 'none', color: 'inherit' }}><Icon n="history_rounded" size={22} /></Link></div>}
     <div className="pad">{!shown.length ? <div style={{ textAlign: 'center', color: 'var(--sub)', padding: '30px 0' }}>{s.t('chat_search_none')}</div> : shown.map((c) => {
       const p = prev(c), b = c.unread > 0, l = c.last, on = !!sel?.has(c.username);
       const tk = l?.mine && !l.gone ? tickOf(l, Math.max(l.delivered, seen.get(c.username)?.delivered ?? 0), Math.max(l.read, seen.get(c.username)?.read ?? 0)) : 0;
@@ -307,9 +308,10 @@ function Screen2({ user }: { user: string }) {
   const unblock = async () => { try { await Api.req('DELETE', `/users/${cu(user)}/block`); setByMe(false); Api.req('GET', `${base}?since=${Date.now()}`).then(meta).catch(() => {}); toast(t('chat_unblocked')); } catch (e) { toast(cerr(s, e), { bad: true }); } };
   const menu = async () => {
     const v = await sheet<string>((close) => <div><div className="sh-t" style={{ marginBottom: 12 }}>@{peer?.username ?? user}</div>
+      <button className="tap opt" onClick={() => close('log')}><Icon n="history_rounded" size={22} /><span style={{ flex: 1 }}>{t('call_history')}</span></button>
       <button className="tap opt" onClick={() => close('set')}><Icon n="tune_rounded" size={22} /><span style={{ flex: 1 }}>{t('chat_settings')}</span></button>
       <button className="tap opt" onClick={() => close('del')}><TrashIc size={22} /><span style={{ flex: 1 }}>{t('chat_delete')}</span></button></div>);
-    if (v === 'set') r.push(`/chat/${cu(user)}/settings`); else if (v === 'del') setSel(new Set());
+    if (v === 'log') r.push(`/calls?u=${cu(uname)}`); else if (v === 'set') r.push(`/chat/${cu(user)}/settings`); else if (v === 'del') setSel(new Set());
   };
   const plus = async () => {
     const it = (k: string, ic: React.ReactNode, l: string) => <button key={k} className="tap opt" onClick={() => close_(k)}>{ic}<span style={{ flex: 1 }}>{t(l)}</span></button>; let close_: (v?: string) => void = () => {};
@@ -319,9 +321,9 @@ function Screen2({ user }: { user: string }) {
     if (v === 'cam') fCam.current?.click(); else if (v === 'gal') fGal.current?.click(); else if (v === 'aud') fAud.current?.click(); else if (v === 'once') setChips((c) => ({ ...c, once: !c.once }));
     else if (v === 'ttl' || v === 'lock' || v === 'at') { const w = await pickTime(t(`chat_m_${v}`), t(`chat_h_${v}`)); if (w) setChips((c) => ({ ...c, [v]: w })); }
   };
-  const dial = (video: boolean) => {
+  const dial = () => {
     if (byMe || !can || noKey) { toast(t(byMe ? 'chat_e_blocked_by_me' : noKey ? 'chat_e_no_key' : 'chat_e_cant_message'), { bad: true }); return; }
-    startCall({ username: uname, name, avatar: peer?.avatar ?? null }, video).catch((e) => toast(cerr(s, e), { bad: true }));
+    startCall({ username: uname, name, avatar: peer?.avatar ?? null }).catch((e) => toast(cerr(s, e), { bad: true }));
   };
   const back = () => (history.length > 1 ? r.back() : r.push('/chat'));
 
@@ -334,8 +336,7 @@ function Screen2({ user }: { user: string }) {
         <Avatar url={peer?.avatar} name={name} size={38} />
         <div style={{ minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center' }}><b style={{ fontSize: 16, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</b>{peer?.verified ? <Verified u={uname} /> : null}</div>
           {peer?.online ? <div style={{ fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>{t('chat_online')}</div> : null}</div></Link>
-      {CALLS_ENABLED ? <><button className="tap" aria-label={t('chat_call')} onClick={() => dial(false)} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><PhoneIc />{t('chat_call')}</button>
-        <button className="tap" aria-label={t('chat_vc')} onClick={() => dial(true)} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><Icon n="videocam_outlined" size={20} />{t('chat_vc')}</button></> : null}
+      {CALLS_ENABLED ? <button className="tap" aria-label={t('chat_call')} onClick={dial} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><PhoneIc />{t('chat_call')}</button> : null}
       <IconBtn n="more_vert_rounded" onClick={menu} label={t('chat_menu')} /></div>;
 
   const bar = (children: React.ReactNode) => <div className="row2" style={{ justifyContent: 'center', gap: 12, padding: '14px 16px', margin: '6px 12px calc(10px + env(safe-area-inset-bottom))', borderRadius: 22, background: 'var(--soft)', color: 'var(--sub)', fontSize: 14, fontWeight: 600, textAlign: 'center' }}>{children}</div>;

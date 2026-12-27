@@ -2406,9 +2406,9 @@ route('GET', /^\/me\/blocks$/, async (c) => {
   return { users: rows.map(mini) };
 });
 
-// ---------- telepon & VC (docs/calls.md) ----------
-const CALL_RING_MS = 45000, CALL_KEEP_MS = DM_DAY, CALL_REASONS = ['ended', 'rejected', 'missed', 'busy'];
-const callOut = (r, me) => ({ id: r.id, video: !!r.video, state: r.state, reason: r.reason || null, mine: Number(r.caller) === Number(me), created: Number(r.created), answered: r.answered ? Number(r.answered) : 0, ended: r.ended ? Number(r.ended) : 0 });
+// ---------- telepon suara (docs/calls.md) ----------
+const CALL_RING_MS = 45000, CALL_KEEP_MS = 90 * DM_DAY, CALL_REASONS = ['ended', 'rejected', 'missed', 'busy'];
+const callOut = (r, me) => ({ id: r.id, video: false, state: r.state, reason: r.reason || null, mine: Number(r.caller) === Number(me), created: Number(r.created), answered: r.answered ? Number(r.answered) : 0, ended: r.ended ? Number(r.ended) : 0, rang: r.rang ? Number(r.rang) : 0, secs: r.answered && r.ended ? Math.max(0, Math.round((Number(r.ended) - Number(r.answered)) / 1000)) : 0 });
 // Tutup panggilan: baris sinyal lama dihapus nyata, lalu satu sinyal "end" untuk tiap pihak (yang dituju) supaya polling tahu.
 async function callClose(call, reason, notifyBoth) {
   const t = now();
@@ -2450,7 +2450,26 @@ route('GET', /^\/calls\/incoming$/, async (c) => {
   const rows = await many(`select k.*, x.username, x.name, x.av_ver, x.verified,
       (select blob from call_sig s where s.call=k.id and s.to_user=$1 and s.kind='offer' order by s.id desc limit 1) offer
     from calls k join users x on x.id=k.caller where k.callee=$1 and k.state='ringing' order by k.created desc limit 5`, [u.id]);
+  // perangkat penerima sudah mengambilnya = berdering di sana
+  const fresh = rows.filter((r) => !r.rang).map((r) => r.id);
+  if (fresh.length) await q(`update calls set rang=$2 where id = any($1) and rang is null`, [fresh, now()]);
   return { items: rows.map((r) => ({ ...callOut(r, u.id), from: mini(r), offer: r.offer || null })) };
+});
+route('GET', /^\/calls\/history$/, async (c) => {
+  const u = c.need(); await hit(`chis:${u.id}`, 120, 60); await callExpire();
+  const who = String(c.query.user ?? '').toLowerCase(), before = Number(c.query.before) || 9e15;
+  const rows = await many(`select k.*, x.username, x.name, x.av_ver, x.verified
+    from calls k join users x on x.id = case when k.caller=$1 then k.callee else k.caller end
+    where (k.caller=$1 or k.callee=$1) and k.state='ended' and k.created<$2 and ($3='' or x.username=$3)
+    order by k.created desc limit 50`, [u.id, before, who]);
+  return { items: rows.map((r) => ({ ...callOut(r, u.id), peer: mini(r) })) };
+});
+route('POST', /^\/calls\/([A-Za-z0-9_-]+)\/ringing$/, async (c, m) => {
+  const u = c.need(); await hit(`crng:${u.id}`, 120, 60);
+  const k = await callOf(u, m[1]);
+  if (Number(k.callee) !== Number(u.id)) throw new ApiErr('forbidden', 403);
+  if (k.state === 'ringing') await q(`update calls set rang=$2 where id=$1 and rang is null`, [k.id, now()]);
+  return { ok: true };
 });
 route('POST', /^\/calls\/([a-z0-9_]+)$/, async (c, m) => {
   const u = c.need(); const p = await dmPeer(m[1]);
@@ -2466,7 +2485,7 @@ route('POST', /^\/calls\/([a-z0-9_]+)$/, async (c, m) => {
   await callExpire();
   const busy = await one(`select 1 x from calls where state<>'ended' and (caller in ($1,$2) or callee in ($1,$2)) limit 1`, [u.id, p.id]);
   if (busy) throw new ApiErr('busy', 409);
-  const id = randomBytes(15).toString('base64url'), t = now(), video = c.body.video === true;
+  const id = randomBytes(15).toString('base64url'), t = now(), video = false; // panggilan video sudah dihapus
   await q(`insert into calls(id, caller, callee, video, state, created) values ($1,$2,$3,$4,'ringing',$5)`, [id, u.id, p.id, video, t]);
   await q(`insert into call_sig(call, to_user, kind, blob, created) values ($1,$2,'offer',$3,$4)`, [id, p.id, blob, t]);
   pushLater(Number(p.id), 'call', Number(u.id), JSON.stringify({ id, video }));

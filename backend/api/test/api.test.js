@@ -1020,7 +1020,7 @@ test('telepon & VC: mulai, sinyal, tolak, sibuk, blokir, auto-missed, ice', asyn
   const s = await call('POST', '/calls/clb', { token: a, body: { video: true, blob } });
   assert.ok(s.ok && s.id, JSON.stringify(s));
   const inc = await call('GET', '/calls/incoming', { token: b });
-  assert.equal(inc.items.length, 1); assert.equal(inc.items[0].from.username, 'cla'); assert.equal(inc.items[0].offer, blob); assert.equal(inc.items[0].video, true);
+  assert.equal(inc.items.length, 1); assert.equal(inc.items[0].from.username, 'cla'); assert.equal(inc.items[0].offer, blob); assert.equal(inc.items[0].video, false); // VC sudah dihapus
   assert.equal((await call('GET', '/calls/incoming', { token: a })).items.length, 0);
   // sibuk (penelepon, penerima, pihak ketiga ke yang sibuk)
   assert.equal((await call('POST', '/calls/cld', { token: a, body: { blob } })).error, 'busy');
@@ -1071,8 +1071,34 @@ test('telepon & VC: mulai, sinyal, tolak, sibuk, blokir, auto-missed, ice', asyn
   const sw = await call('GET', '/cron/sweep', { cron: true });
   assert.ok((sw.chat.calls_missed || 0) >= 1);
   assert.equal((await many('select state from calls where id=$1', [s5.id]))[0].state, 'ended');
-  // calls lama (>1 hari) dihapus di chatSweep
+  // memanggil (belum sampai) -> berdering (perangkat penerima sudah tahu)
+  const s6 = await call('POST', '/calls/clb', { token: a, body: { blob } });
+  assert.equal((await call('GET', `/calls/${s6.id}/signals`, { token: a })).call.rang, 0);
+  assert.equal((await call('POST', `/calls/${s6.id}/ringing`, { token: a })).status, 403);
+  assert.equal((await call('POST', `/calls/${s6.id}/ringing`, { token: d })).status, 404);
+  assert.ok((await call('POST', `/calls/${s6.id}/ringing`, { token: b })).ok);
+  assert.ok((await call('GET', `/calls/${s6.id}/signals`, { token: a })).call.rang > 0);
+  await call('POST', `/calls/${s6.id}/end`, { token: b, body: { reason: 'rejected' } });
+  const s7 = await call('POST', '/calls/clb', { token: a, body: { blob } });
+  await call('GET', '/calls/incoming', { token: b }); // penerima polling = sudah berdering
+  assert.ok((await call('GET', `/calls/${s7.id}/signals`, { token: a })).call.rang > 0);
+  await call('POST', `/calls/${s7.id}/signal`, { token: b, body: { kind: 'answer', blob } });
+  await q('update calls set answered=answered-65000 where id=$1', [s7.id]);
+  await call('POST', `/calls/${s7.id}/end`, { token: a, body: {} });
+  // riwayat: terbaru dulu, ada arah, lawan, durasi
+  const ha = (await call('GET', '/calls/history', { token: a })).items;
+  assert.equal(ha[0].id, s7.id); assert.equal(ha[0].mine, true); assert.equal(ha[0].peer.username, 'clb'); assert.ok(ha[0].secs >= 65 && ha[0].secs < 75, String(ha[0].secs));
+  assert.equal(ha[1].id, s6.id); assert.equal(ha[1].secs, 0); assert.equal(ha[1].reason, 'rejected');
+  assert.equal((await call('GET', '/calls/history', { token: b })).items[0].mine, false);
+  assert.equal((await call('GET', '/calls/history?user=cld', { token: a })).items.length, 0);
+  assert.equal((await call('GET', '/calls/history?user=clb', { token: a })).items[0].id, s7.id);
+  assert.equal((await call('GET', '/calls/history', { token: d })).items.length, 0);
+  assert.equal((await call('GET', '/calls/history')).ok, false);
+  // riwayat disimpan 90 hari
   await q('update calls set created=created-172800000 where id=$1', [s5.id]);
+  await (await import('../lib/app.js')).chatSweep();
+  assert.equal((await many('select 1 from calls where id=$1', [s5.id])).length, 1);
+  await q('update calls set created=created-$2::bigint where id=$1', [s5.id, 91 * 86400000]);
   const { chatSweep } = await import('../lib/app.js'); await chatSweep();
   assert.equal((await many('select 1 from calls where id=$1', [s5.id])).length, 0);
   // bentuk push: "call" data-only prioritas tinggi; "missed_call" notifikasi biasa
