@@ -2,6 +2,7 @@
 
 package app.misyi.hulhup
 
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -101,6 +102,12 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
             if (mine) {
                 IconBtn(Wi.notifications_none_rounded, dot = s.unread > 0) { go("/notifications") }
                 IconBtn(Wi.edit_outlined) { if (s.needNet()) go("/settings/profile") }
+            } else {
+                val u = user
+                if (u != null) {
+                    if (s.me != null) IconBtn(Wi.flag_outlined) { sc.launch { reportSheet(user = u.username) } }
+                    IconBtn(Wi.ios_share_rounded) { sc.launch { shareUrl("https://hulhup.my.id/@${u.username}") } }
+                }
             }
         })
         Box(Modifier.weight(1f)) {
@@ -137,26 +144,22 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                                     else if (!mine && u.streak > 0) Box(Modifier.padding(top = 8.dp)) { StreakChip(u.streak, 0) }
                                     Spacer(Modifier.height(12.dp))
                                     if (!mine && s.me != null) {
-                                        PBtn(if (u.isFollowing) s.t("unfollow") else s.t("follow"), {
-                                            busy = true
-                                            sc.launch { try { val j = Api.req("POST", "/users/$uname/follow"); u.isFollowing = j.optBoolean("following"); u.followers = j.optInt("followers") } catch (e: Exception) { toast(s.err(e), true) }; busy = false }
-                                        }, loading = busy, ghost = u.isFollowing, icon = if (u.isFollowing) Wi.check_rounded else Wi.person_add_alt_1_rounded)
-                                        Spacer(Modifier.height(10.dp))
-                                        PBtn(s.t("chat_msg_btn"), { go("/chat/$uname") }, ghost = true, hk = HK.chat)
-                                        Spacer(Modifier.height(10.dp))
                                         val st = rel.optString("status"); val ty = rel.optString("type")
-                                        if (uname == "ddouq" && s.me?.username != "qih") Unit else when (st) {
-                                            "none" -> PBtn(s.t("rel_add"), { relAdd() }, ghost = true, icon = Wi.favorite_border_rounded)
-                                            "out" -> PBtn(s.t("rel_wait_cancel"), { relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/$uname") } }, ghost = true, icon = Wi.hourglass_empty_rounded)
-                                            "in" -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                PBtn(s.t("rel_accept"), { relReq(s.t("rel_made")) { Api.req("POST", "/relations/$uname/accept") } }, icon = Wi.check_rounded, modifier = Modifier.weight(1f))
-                                                PBtn(s.t("rel_decline"), { relReq(s.t("rel_ended")) { Api.req("POST", "/relations/$uname/decline") } }, ghost = true, modifier = Modifier.weight(1f))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            MiniBtn(if (u.isFollowing) s.t("unfollow") else s.t("follow"), solid = !u.isFollowing, icon = if (u.isFollowing) Wi.check_rounded else Wi.person_add_alt_1_rounded) {
+                                                if (!busy) { busy = true; sc.launch { try { val j = Api.req("POST", "/users/$uname/follow"); u.isFollowing = j.optBoolean("following"); u.followers = j.optInt("followers") } catch (e: Exception) { toast(s.err(e), true) }; busy = false } }
                                             }
-                                            else -> PBtn("${rel.strN("label") ?: s.t("a_$ty")} · ${s.t("rel_end")}", { relEnd(u.name) }, ghost = true, icon = audIcon(ty))
+                                            MiniBtn(s.t("chat_msg_btn"), hk = HK.chat) { go("/chat/$uname") }
+                                            if (!(uname == "ddouq" && s.me?.username != "qih")) when (st) {
+                                                "none" -> MiniBtn(s.t("rel_short"), icon = Wi.favorite_border_rounded) { relAdd() }
+                                                "out" -> MiniBtn(s.t("rel_wait_short"), icon = Wi.hourglass_empty_rounded) { sc.launch { if (confirm(s.t("rel_wait_cancel"), "", s.t("rel_wait_cancel"), danger = true)) relReq(s.t("rel_ended")) { Api.req("DELETE", "/relations/$uname") } } }
+                                                "in" -> Unit
+                                                else -> MiniBtn(rel.strN("label") ?: s.t("a_$ty"), icon = audIcon(ty)) { relEnd(u.name) }
+                                            }
                                         }
-                                        Spacer(Modifier.height(6.dp))
-                                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                            Tap(onTap = { sc.launch { reportSheet(user = u.username) } }) { Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.flag_outlined, null, Modifier.size(16.dp), tint = sub()); Spacer(Modifier.width(6.dp)); HText(s.t("report"), 13f, FontWeight.SemiBold, sub()) } }
+                                        if (st == "in") Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            MiniBtn(s.t("rel_accept"), solid = true, icon = Wi.check_rounded) { relReq(s.t("rel_made")) { Api.req("POST", "/relations/$uname/accept") } }
+                                            MiniBtn(s.t("rel_decline"), icon = Wi.close_rounded) { relReq(s.t("rel_ended")) { Api.req("POST", "/relations/$uname/decline") } }
                                         }
                                     }
                                 } } }
@@ -184,6 +187,17 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
                     }
                 }
             }
+        }
+    }
+}
+
+/** Tombol ringkas di profil orang (sebaris: ikuti, pesan, hubungan). */
+@Composable private fun RowScope.MiniBtn(label: String, solid: Boolean = false, icon: ImageVector? = null, hk: HK? = null, onTap: () -> Unit) {
+    val fg = if (solid) bgOf() else ink()
+    Tap(Modifier.weight(1f), .97f, onTap = onTap) {
+        Row(Modifier.fillMaxWidth().height(40.dp).background(if (solid) ink() else soft(), RoundedCornerShape(20.dp)).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (hk != null) HIcon(hk, size = 18.dp, color = fg) else if (icon != null) Icon(icon, null, Modifier.size(18.dp), tint = fg)
+            Spacer(Modifier.width(6.dp)); HText(label, 13.5f, FontWeight.ExtraBold, fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

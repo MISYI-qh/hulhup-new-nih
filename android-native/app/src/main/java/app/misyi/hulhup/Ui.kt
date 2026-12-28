@@ -1,5 +1,7 @@
 package app.misyi.hulhup
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.border
@@ -402,9 +404,21 @@ class AnimMarkCtl { var play: ((Int?) -> Unit)? = null }
 fun officialAvatar(url: String?) = url != null && Regex("/users/(ddouq|misyi|hulhup)/avatar").containsMatchIn(url)
 fun officialUser(u: String?) = u == "ddouq" || u == "misyi" || u == "hulhup"
 
+/** PP bawaan: logo Hulhup putih abu-abu (sama dengan web NoAvatar). Koordinat pada bidang 100x100. */
+@Composable fun NoAvatar() = Canvas(Modifier.fillMaxSize()) {
+    val u = size.minDimension / 100f
+    drawRect(Color(0xFF8E8E96))
+    fun eye(x: Float, px: Float) {
+        drawOval(Color.White, Offset((x - 10.4f) * u, 32.8f * u), Size(20.8f * u, 25f * u))
+        drawCircle(Color(0xFF8E8E96), 4.6f * u, Offset(px * u, 42.1f * u))
+    }
+    eye(37.7f, 40f); eye(62.6f, 65.2f)
+    drawRoundRect(Color(0xFFDDDDE2), Offset(20.2f * u, 50f * u), Size(59.9f * u, 17.5f * u), CornerRadius(5.8f * u))
+}
+
 @Composable fun Avatar(url: String?, name: String, size: Dp) {
-    Box(Modifier.size(size).clip(CircleShape), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().background(if (officialAvatar(url)) bgOf() else Color(0xFF2B2B2B)), contentAlignment = Alignment.Center) { HText(if (name.isEmpty()) "?" else name.take(1).uppercase(), size.value * .42f, FontWeight.ExtraBold, Cream) }
+    Box(Modifier.size(size).clip(CircleShape).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
+        if (officialAvatar(url)) Box(Modifier.fillMaxSize().background(bgOf())) else NoAvatar()
         if (url != null) Img(url, Modifier.fillMaxSize())
     }
 }
@@ -465,14 +479,13 @@ enum class HK { sorot, comment, hups, acak, save, share, add, menu, jeyp, chat }
                     }
                     drawPath(b, color, style = st); line(Offset(8f, 9f), Offset(16f, 9f)); line(Offset(8f, 12.2f), Offset(13f, 12.2f))
                 }
-                HK.chat -> {
+                HK.chat -> { // sama persis dengan web/components/Icon.tsx
                     val b = Path().apply {
-                        moveTo(6.5f, 4f); lineTo(17.5f, 4f); arcTo(Rect(14f, 4f, 21f, 11f), -90f, 90f, false); lineTo(21f, 13f); arcTo(Rect(14f, 9.5f, 21f, 16.5f), 0f, 90f, false)
-                        lineTo(12.4f, 16.5f); lineTo(8f, 20.4f); lineTo(8f, 16.5f); lineTo(6.5f, 16.5f); arcTo(Rect(3f, 9.5f, 10f, 16.5f), 90f, 90f, false); lineTo(3f, 7.5f)
-                        arcTo(Rect(3f, 4f, 10f, 11f), 180f, 90f, false); close()
+                        moveTo(12f, 3.6f); cubicTo(7.3f, 3.6f, 3.6f, 6.9f, 3.6f, 11f); cubicTo(3.6f, 13.1f, 4.6f, 15f, 6.2f, 16.4f); lineTo(5.5f, 20.4f); lineTo(9.6f, 18.4f)
+                        cubicTo(10.4f, 18.6f, 11.2f, 18.7f, 12f, 18.7f); cubicTo(16.7f, 18.7f, 20.4f, 15.3f, 20.4f, 11.2f); cubicTo(20.4f, 7f, 16.7f, 3.6f, 12f, 3.6f); close()
                     }
                     drawPath(b, color, style = st)
-                    drawCircle(color, 1.15f, Offset(8.4f, 10.2f)); drawCircle(color, 1.15f, Offset(12f, 10.2f)); drawCircle(color, 1.15f, Offset(15.6f, 10.2f))
+                    drawCircle(color, 1f, Offset(8.3f, 11.1f)); drawCircle(color, 1f, Offset(12f, 11.1f)); drawCircle(color, 1f, Offset(15.7f, 11.1f))
                 }
                 HK.hups -> {
                     drawCircle(color, 2.4f, Offset(5.6f, 6f), style = st); drawCircle(color, 2.4f, Offset(5.6f, 17.4f), style = st)

@@ -52,10 +52,10 @@ fun emojiOnly(t: String): Boolean {
 @Composable private fun bubbleFg(mine: Boolean): Color = if (mine) bgOf() else ink()
 
 /** Satu baris pesan (gelembung + waktu + centang + reaksi). */
-@Composable fun MsgRow(m: Msg, reacts: List<String>, selMode: Boolean, selected: Boolean, tick: Int, now: Long,
+@Composable fun MsgRow(m: Msg, reacts: List<String>, selMode: Boolean, selected: Boolean, tick: Int, now: Long, tail: Boolean,
                        onTap: () -> Unit, onLong: () -> Unit, onImage: (Msg) -> Unit, onOnce: (Msg) -> Unit) {
     val s = Store
-    Row(Modifier.fillMaxWidth().tapLong(onTap, onLong).padding(horizontal = 12.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().tapLong(onTap, onLong).padding(horizontal = 14.dp, vertical = if (tail) 3.dp else 1.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selMode) Box(Modifier.padding(end = 10.dp).size(24.dp).background(if (selected) Brand else Color.Transparent, CircleShape).border(2.dp, if (selected) Brand else sub(), CircleShape), contentAlignment = Alignment.Center) {
             if (selected) Icon(Wi.check_rounded, null, Modifier.size(16.dp), tint = Color.White)
         }
@@ -79,10 +79,10 @@ fun emojiOnly(t: String): Boolean {
                         HText(reacts.joinToString(""), 14f, color = Color.Black)
                     }
                 }
-                Row(Modifier.padding(top = 2.dp, start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HText(chatHm(m.vis), 11f, color = sub())
+                if (tail || m.st.isNotEmpty()) Row(Modifier.padding(top = 3.dp, start = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HText(chatHm(m.vis), 11.5f, FontWeight.SemiBold, sub())
                     if (m.mine) {
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         when (m.st) {
                             "sending" -> Icon(Wi.schedule_rounded, null, Modifier.size(13.dp), tint = sub())
                             "failed" -> Icon(Wi.error_outline_rounded, null, Modifier.size(14.dp), tint = Heart)
@@ -109,7 +109,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
 }
 
-@Composable private fun Text1(mine: Boolean, t: String) = HText(t, 15.5f, color = bubbleFg(mine), lh = 1.3f)
+@Composable private fun Text1(mine: Boolean, t: String) = HText(t, 15.5f, color = bubbleFg(mine), lh = 1.4f)
 
 @Composable private fun Plain(mine: Boolean, t: String, italic: Boolean = false) {
     Box(Modifier.widthIn(max = 280.dp).clip(bubbleShape(mine)).background(if (mine) bubbleBg(true) else soft()).padding(14.dp, 9.dp)) {
@@ -119,7 +119,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
 
 /** Gelembung dengan kutipan balasan (bila ada). */
 @Composable private fun Quoted(mine: Boolean, b: CBody, content: @Composable () -> Unit) {
-    Column(Modifier.widthIn(max = 290.dp).clip(bubbleShape(mine)).background(bubbleBg(mine)).padding(12.dp, 8.dp)) {
+    Column(Modifier.widthIn(max = 290.dp).clip(bubbleShape(mine)).background(bubbleBg(mine)).padding(14.dp, 9.dp)) {
         val r = b.reply
         if (r != null) Row(Modifier.padding(bottom = 6.dp).height(IntrinsicSize.Min).background(bubbleFg(mine).copy(alpha = .12f), RoundedCornerShape(10.dp)).padding(8.dp, 5.dp)) {
             Box(Modifier.width(3.dp).fillMaxHeight().background(Brand, RoundedCornerShape(2.dp))); Spacer(Modifier.width(8.dp))

@@ -112,7 +112,7 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2 | 4; init
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
   useEffect(() => { if (s.ready && !s.online && (mode === 1 || mode === 4)) setMode(0); }, [s.online, s.ready]);
   useEffect(() => { if (s.ready && !s.me && !Api.hasSession && mode === 4) { if (mode0 === 4) n.replace('/login'); else setMode(0); } }, [s.ready, s.me, mode]);
-  const setTab = (i: number) => { if ((i === 1 || i === 2 || i === 4) && !s.needNet()) return; if ((i === 2 || i === 4) && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); if (i === 4) s.refresh(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : i === 4 ? '/chat' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
+  const setTab = (i: number) => { if ((i === 1 || i === 2) && !s.needNet()) return; if ((i === 2 || i === 4) && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); if (i === 4) s.refresh(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : i === 4 ? '/chat' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;
@@ -135,13 +135,13 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2 | 4; init
 
   return <div className="app" style={{ position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, minHeight: 0, height: 'auto' }}>
     <TopBar lead={<button className="tap ibtn" onClick={() => setMenu(true)} aria-label="Menu"><HIcon k="menu" size={26} /></button>} center={<Brand />}
-      actions={<><IconBtn n="search_rounded" label="Cari" onClick={() => { if (s.needNet()) n.push('/search'); }} /><IconBtn n="person_outline_rounded" label="Profil" dot={s.unread > 0} onClick={() => n.push(s.me ? `/@${s.me.username}` : '/me')} /></>} />
+      actions={<><IconBtn n="search_rounded" label="Cari" onClick={() => { if (s.needNet()) n.push('/search'); }} />{s.me ? <button className="tap ibtn" aria-label="Profil" onClick={() => n.push(`/@${s.me!.username}`)} style={{ position: 'relative' }}><Avatar url={s.me.avatar} name={s.me.name} size={30} />{s.unread > 0 ? <i style={{ position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: '50%', background: 'var(--heart)', border: '1.5px solid var(--bg)' }} /> : null}</button> : <IconBtn n="person_outline_rounded" label="Profil" onClick={() => n.push('/me')} />}</>} />
     <div style={{ flex: 1, minHeight: 0, overflow: mode >= 1 ? 'auto' : 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
       {mode === 0 ? <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <TapButton onTap={tap} />
         <div key={s.taps} className="bignum rise" style={{ marginTop: 20 }}>{s.fmt(s.taps)}</div>
         <div style={{ marginTop: 16 }}><FilterChip /></div>
-        <h1 className="sr">Hulhup — ketuk, dengarkan suara acak</h1>
+        <h1 className="sr">Hulhup — media sosial acak</h1>
       </div> : mode === 4 ? <ChatTab /> : mode === 2 ? (<><JeypFeed />{s.me ? <button className="tap fab" style={{ position: 'fixed', right: 'max(20px, calc(50vw - 240px))', bottom: 90 }} aria-label={s.t('jeyp_new')} onClick={() => { if (s.needNet()) n.push('/jeyp/new'); }}><HIcon k="add" size={26} /></button> : null}</>) : <>
         <div style={{ padding: '0 0 8px', textAlign: 'center' }}><FilterChip hups /></div>
         <HupsFeed key={`hf_${f}${s.me?.username}`} filter={f} initial={f === 'public' ? initial : undefined} />

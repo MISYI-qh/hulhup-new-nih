@@ -2460,9 +2460,23 @@ route('GET', /^\/calls\/history$/, async (c) => {
   const who = String(c.query.user ?? '').toLowerCase(), before = Number(c.query.before) || 9e15;
   const rows = await many(`select k.*, x.username, x.name, x.av_ver, x.verified
     from calls k join users x on x.id = case when k.caller=$1 then k.callee else k.caller end
-    where (k.caller=$1 or k.callee=$1) and k.state='ended' and k.created<$2 and ($3='' or x.username=$3)
+    where ((k.caller=$1 and not k.hide_caller) or (k.callee=$1 and not k.hide_callee)) and k.state='ended' and k.created<$2 and ($3='' or x.username=$3)
     order by k.created desc limit 50`, [u.id, before, who]);
   return { items: rows.map((r) => ({ ...callOut(r, u.id), peer: mini(r) })) };
+});
+// Hapus riwayat: disembunyikan hanya di sisi sendiri; lawan bicara tetap punya catatannya.
+route('POST', /^\/calls\/history\/delete$/, async (c) => {
+  const u = c.need(); await hit(`chdel:${u.id}`, 120, 60);
+  const all = c.body.all === true, who = String(c.body.user ?? '').toLowerCase();
+  const ids = (Array.isArray(c.body.ids) ? c.body.ids : []).map(String).slice(0, 200);
+  if (!all && !ids.length) return { ok: true, n: 0 };
+  let n = 0;
+  for (const [mine, other, hide] of [['caller', 'callee', 'hide_caller'], ['callee', 'caller', 'hide_callee']]) {
+    const r = await q(`update calls set ${hide}=true where ${mine}=$1 and not ${hide} and state='ended'
+      and ($2::boolean or id = any($3)) and ($4='' or ${other} in (select id from users where username=$4))`, [u.id, all, ids, who]);
+    n += r.rowCount;
+  }
+  return { ok: true, n };
 });
 route('POST', /^\/calls\/([A-Za-z0-9_-]+)\/ringing$/, async (c, m) => {
   const u = c.need(); await hit(`crng:${u.id}`, 120, 60);

@@ -7,7 +7,8 @@ import { cerr, mmss } from '@/lib/chatlib';
 import { startCall } from '@/lib/call';
 import { Screen } from './shell';
 import { KeyGate } from './chatkey';
-import { Empty, Loader, toast } from './ui';
+import { Empty, Loader, confirmDlg, toast } from './ui';
+import { TrashIc } from './chatui';
 import { Avatar } from './rich';
 import { Icon } from './Icon';
 
@@ -37,7 +38,12 @@ function List({ user }: { user: string }) {
     : r.reason === 'missed' ? t(r.mine ? (r.rang ? 'call_h_noanswer' : 'call_h_unreach') : 'call_h_missed') : t(r.mine ? 'call_h_out' : 'call_h_in');
   const bad = (r: Row) => r.reason === 'missed' || r.reason === 'rejected' || r.reason === 'busy';
   const when = (ms: number) => new Date(ms).toLocaleString(s.lang === 'id' ? 'id-ID' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const del = async (id?: string) => {
+    if (!(await confirmDlg(t(id ? 'call_h_del' : 'call_h_del_all'), t(id ? 'call_h_del_q' : 'call_h_del_all_q'), t('delete'), true))) return;
+    try { await Api.req('POST', '/calls/history/delete', id ? { ids: [id] } : { all: true, user }); await load(); } catch (e) { toast(cerr(s, e), { bad: true }); }
+  };
   return <div>
+    <div className="pad" style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="tap" onClick={() => del()} style={{ padding: '8px 4px', fontWeight: 700, fontSize: 13.5, color: 'var(--heart)' }}>{t('call_h_del_all')}</button></div>
     {items.map((r) => <div key={r.id} className="row2 pad" style={{ paddingTop: 10, paddingBottom: 10, gap: 12 }}>
       <Link href={`/chat/${cu(r.peer.username)}`} className="tap row2" style={{ flex: 1, minWidth: 0, gap: 12, color: 'inherit' }}>
         <Avatar url={r.peer.avatar} name={r.peer.name} size={48} />
@@ -48,6 +54,7 @@ function List({ user }: { user: string }) {
         </span>
       </Link>
       <button className="tap ibtn" aria-label={t('call_again')} onClick={() => startCall(r.peer).catch((e) => toast(cerr(s, e), { bad: true }))}><Icon n="call_rounded" size={22} /></button>
+      <button className="tap ibtn" aria-label={t('call_h_del')} onClick={() => del(r.id)}><TrashIc size={21} color="var(--sub)" /></button>
     </div>)}
     {more ? <button className="tap" style={{ display: 'block', margin: '12px auto', fontWeight: 700 }} onClick={() => load(items[items.length - 1].created)}>{t('call_h_more')}</button> : null}
   </div>;

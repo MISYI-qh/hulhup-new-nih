@@ -1094,6 +1094,15 @@ test('telepon & VC: mulai, sinyal, tolak, sibuk, blokir, auto-missed, ice', asyn
   assert.equal((await call('GET', '/calls/history?user=clb', { token: a })).items[0].id, s7.id);
   assert.equal((await call('GET', '/calls/history', { token: d })).items.length, 0);
   assert.equal((await call('GET', '/calls/history')).ok, false);
+  // hapus riwayat: hanya hilang di sisi yang menghapus
+  assert.equal((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', body: { ids: [s7.id] } })).ok, false);
+  assert.equal((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', token: d, body: { ids: [s7.id] } })).n, 0);
+  assert.equal((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', token: a, body: { ids: [s7.id] } })).n, 1);
+  assert.equal((await call('GET', '/calls/history', { ip: '7.7.7.7', token: a })).items[0].id, s6.id);
+  assert.equal((await call('GET', '/calls/history', { ip: '7.7.7.7', token: b })).items[0].id, s7.id);
+  assert.ok((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', token: a, body: { all: true } })).n >= 1);
+  assert.equal((await call('GET', '/calls/history', { ip: '7.7.7.7', token: a })).items.length, 0);
+  assert.ok((await call('GET', '/calls/history', { ip: '7.7.7.7', token: b })).items.length > 0);
   // riwayat disimpan 90 hari
   await q('update calls set created=created-172800000 where id=$1', [s5.id]);
   await (await import('../lib/app.js')).chatSweep();

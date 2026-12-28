@@ -14,12 +14,15 @@ import { FileBar, Pics, fileKey } from './post';
 import { PollView, ExpiryChip, PinTag } from './pollx';
 import { VPlayer } from './vplayer';
 
+/** PP bawaan: logo Hulhup putih abu-abu (sama dengan app NoAvatar). */
+export const NoAvatar = () => <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style={{ display: 'block' }}><rect width="100" height="100" fill="#8E8E96" />
+  <ellipse cx="37.7" cy="45.3" rx="10.4" ry="12.5" fill="#fff" /><ellipse cx="62.6" cy="45.3" rx="10.4" ry="12.5" fill="#fff" /><circle cx="40" cy="42.1" r="4.6" fill="#8E8E96" /><circle cx="65.2" cy="42.1" r="4.6" fill="#8E8E96" />
+  <rect x="20.2" y="50" width="59.9" height="17.5" rx="5.8" fill="#DDDDE2" /></svg>;
 export function Avatar({ url, name, size }: { url?: string | null; name: string; size: number }) {
   const [bad, setBad] = useState(false);
-  const init = (name || '?').trim().charAt(0).toUpperCase() || '?';
   const off = !!url && /\/users\/(ddouq|misyi|hulhup)\/avatar/.test(url);
-  return <span className="avatar" style={{ width: size, height: size, fontSize: size * .42, ...(off ? { background: 'var(--bg)' } : {}) }}>
-    {url && !bad ? <img src={mediaUrl(url)} alt="" width={size} height={size} loading="lazy" decoding="async" style={off ? { objectFit: 'contain' } : undefined} onError={() => setBad(true)} /> : init}</span>;
+  return <span className="avatar" role="img" aria-label={name} style={{ width: size, height: size, ...(off ? { background: 'var(--bg)' } : {}) }}>
+    {url && !bad ? <img src={mediaUrl(url)} alt="" width={size} height={size} loading="lazy" decoding="async" style={off ? { objectFit: 'contain' } : undefined} onError={() => setBad(true)} /> : <NoAvatar />}</span>;
 }
 /** Warna centang dari server (GET /badges): ungu = segelintir akun, biru = organisasi/perusahaan >2 orang, oranye = pengguna biasa. */
 const BADGE_MAP: Record<string, string> = {};

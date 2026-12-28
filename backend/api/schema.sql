@@ -619,6 +619,8 @@ CREATE TABLE IF NOT EXISTS calls (
   ended    BIGINT
 );
 ALTER TABLE calls ADD COLUMN IF NOT EXISTS rang BIGINT; -- kapan perangkat penerima mulai berdering
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS hide_caller BOOLEAN NOT NULL DEFAULT FALSE; -- riwayat dihapus di sisi penelepon
+ALTER TABLE calls ADD COLUMN IF NOT EXISTS hide_callee BOOLEAN NOT NULL DEFAULT FALSE; -- riwayat dihapus di sisi penerima
 CREATE INDEX IF NOT EXISTS calls_caller ON calls(caller, state);
 CREATE INDEX IF NOT EXISTS calls_callee ON calls(callee, state);
 CREATE INDEX IF NOT EXISTS calls_created ON calls(created);

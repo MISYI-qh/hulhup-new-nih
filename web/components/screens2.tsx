@@ -1,8 +1,9 @@
 'use client';
+import { shareUrl } from './post';
 import { googleToken, gErr, warmGoogle, googleRedirectResult } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Icon } from './Icon';
+import { HIcon, Icon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Seg, confirmDlg, sheet, toast } from './ui';
 import { AiTag, Avatar, MentionText, badgeColor } from './rich';
@@ -108,12 +109,13 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
     relReq(async () => { await Api.req('POST', '/relations', { to: u, type, ...(label != null ? { label } : {}) }); await s.refresh(); }, s.t('rel_sent'));
   };
   const relEnd = async () => { if (!(await confirmDlg(s.t('rel_end'), s.t('rel_end_q').replace('{n}', user!.name), s.t('rel_end'), true))) return; relReq(() => Api.req('DELETE', `/relations/${u}`), s.t('rel_ended')); };
-  const relBtns = () => {
+  // tombol ringkas sebaris: ikuti, pesan, hubungan
+  const mini = (label: string, icon: React.ReactNode, onClick: () => void, solid = false) => <button className="tap" onClick={onClick} disabled={busy} style={{ flex: 1, minWidth: 0, height: 40, padding: '0 8px', borderRadius: 20, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 13.5, fontWeight: 800, background: solid ? 'var(--ink)' : 'var(--soft)', color: solid ? 'var(--bg)' : 'var(--ink)' }}>{icon}<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span></button>;
+  const relBtn = () => {
     const st = `${rel.status}`, ty = `${rel.type}`;
-    if (st === 'none') return <PBtn ghost icon="favorite_border_rounded" onClick={relAdd}>{s.t('rel_add')}</PBtn>;
-    if (st === 'out') return <PBtn ghost icon="hourglass_empty_rounded" onClick={() => relReq(() => Api.req('DELETE', `/relations/${u}`), s.t('rel_ended'))}>{s.t('rel_wait_cancel')}</PBtn>;
-    if (st === 'in') return <div className="row2" style={{ gap: 10 }}><div style={{ flex: 1 }}><PBtn icon="check_rounded" onClick={() => relReq(() => Api.req('POST', `/relations/${u}/accept`), s.t('rel_made'))}>{s.t('rel_accept')}</PBtn></div><div style={{ flex: 1 }}><PBtn ghost onClick={() => relReq(() => Api.req('POST', `/relations/${u}/decline`), s.t('rel_ended'))}>{s.t('rel_decline')}</PBtn></div></div>;
-    return <PBtn ghost icon={audIcon(ty)} onClick={relEnd}>{`${rel.label ?? s.t(`a_${ty}`)} · ${s.t('rel_end')}`}</PBtn>;
+    if (st === 'out') return mini(s.t('rel_wait_short'), <Icon n="hourglass_empty_rounded" size={18} />, async () => { if (await confirmDlg(s.t('rel_wait_cancel'), '', s.t('rel_wait_cancel'), true)) relReq(() => Api.req('DELETE', `/relations/${u}`), s.t('rel_ended')); });
+    if (st === 'active') return mini(`${rel.label ?? s.t(`a_${ty}`)}`, <Icon n={audIcon(ty)} size={18} />, relEnd);
+    return mini(s.t('rel_short'), <Icon n="favorite_border_rounded" size={18} />, relAdd);
   };
   const switchTab = (v: number) => { setTab(v); history.replaceState(null, '', v === 2 ? '/me/sorot' : v === 3 ? '/me/saved' : `/@${u}`); };
   const stat = (c: number, label: string, href: string, dot = false) => <Link href={href} className="stat tap"><b>{s.fmt(c)}</b>{label}{dot ? <i style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--heart)', marginLeft: 6, alignSelf: 'center' }} /> : null}</Link>;
@@ -123,7 +125,7 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
   useEffect(() => () => { stopShuffle(); }, []);
   useEffect(() => { if (tab === 4) { setJdone(false); loadJeyp(u, '', 0, jkind).then((r) => setJl(r.items)).catch(() => {}).finally(() => setJdone(true)); } }, [tab, u, jkind]);
   const gone = (id: number) => { setList((c) => c.filter((e) => e.id !== id)); setLiked((c) => c.filter((e) => e.id !== id)); setSaved((c) => c.filter((e) => e.id !== id)); };
-  return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : null}>
+  return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : user ? <>{s.me ? <IconBtn n="flag_outlined" label={s.t('report')} onClick={() => reportSheet({ user: user.username })} /> : null}<IconBtn n="ios_share_rounded" label={s.t('profile_share')} onClick={() => shareUrl(`${location.origin}/@${u}`)} /></> : null}>
     {(loading || !s.ready) && !(initial?.user && user) ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>
       <div style={{ padding: '6px 20px 0' }}>
         <div className="row2" style={{ gap: 14, alignItems: 'center' }}>
@@ -138,11 +140,16 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
         <div className="row2" style={{ gap: 18, flexWrap: 'wrap', marginTop: 10 }}>{stat(user.followers, s.t('followers'), `/@${u}/followers`)}{stat(user.following, s.t('following'), `/@${u}/following`)}{stat(relCount, s.t('rel_title'), `/@${u}/relations`, mine && relIn > 0)}</div>
         {mine && (user.streak > 0 || user.days > 0) ? <div style={{ marginTop: 10 }}><StreakChip streak={user.streak} days={user.days} open /></div> : !mine && user.streak > 0 ? <div style={{ marginTop: 10 }}><StreakChip streak={user.streak} days={0} /></div> : null}
         <div style={{ height: 12 }} />
-        {!mine && s.me ? <div className="stack" style={{ gap: 10 }}>
-          <PBtn loading={busy} ghost={user.isFollowing} icon={user.isFollowing ? 'check_rounded' : 'person_add_alt_1_rounded'} onClick={async () => { await follow(); tick(); }}>{user.isFollowing ? s.t('unfollow') : s.t('follow')}</PBtn>
-          <PBtn ghost hk="chat" onClick={() => { if (s.needNet()) n.push(`/chat/${user.username}`); }}>{s.t('chat_msg')}</PBtn>
-          {relBtns()}
-          <button className="tap row2" style={{ justifyContent: 'center', padding: 10, color: 'var(--sub)', fontSize: 13, fontWeight: 600, gap: 6 }} onClick={() => reportSheet({ user: user.username })}><Icon n="flag_outlined" size={16} />{s.t('report')}</button></div> : null}
+        {!mine && s.me ? <>
+          <div className="row2" style={{ gap: 8 }}>
+            {mini(user.isFollowing ? s.t('unfollow') : s.t('follow'), <Icon n={user.isFollowing ? 'check_rounded' : 'person_add_alt_1_rounded'} size={18} />, async () => { await follow(); tick(); }, !user.isFollowing)}
+            {mini(s.t('chat_msg'), <HIcon k="chat" size={18} />, () => n.push(`/chat/${user.username}`))}
+            {`${rel.status}` === 'in' ? null : relBtn()}
+          </div>
+          {`${rel.status}` === 'in' ? <div className="row2" style={{ gap: 8, marginTop: 8 }}>
+            {mini(s.t('rel_accept'), <Icon n="check_rounded" size={18} />, () => relReq(() => Api.req('POST', `/relations/${u}/accept`), s.t('rel_made')), true)}
+            {mini(s.t('rel_decline'), <Icon n="close_rounded" size={18} />, () => relReq(() => Api.req('POST', `/relations/${u}/decline`), s.t('rel_ended')))}
+          </div> : null}</> : null}
         {!mine && !s.me ? <div className="stack" style={{ gap: 10 }}><PBtn icon="login_rounded" onClick={() => n.push('/login')}>{s.t('login')}</PBtn><PBtn ghost hk="chat" onClick={() => n.push('/login')}>{s.t('chat_msg')}</PBtn></div> : null}
       </div>
       <div style={{ height: 14 }} /><div style={{ padding: '0 20px' }}><Seg<number> items={[[0, s.t('posts_tab')], [4, s.t('jeyp')], ...(mine ? [[2, s.t('sorot_tab')], [3, s.t('saved_tab')]] as [number, string][] : [])]} value={tab} on={switchTab} /></div><div style={{ height: 14 }} />

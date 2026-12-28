@@ -3,7 +3,7 @@ package app.misyi.hulhup
 /** Teks FAQ (sumber yang sama dengan web/content/legal.json). */
 object FaqData {
     val id: List<Pair<String, String>> = listOf(
-        "Apa itu Hulhup?" to "Ruang suara dan tulisan buatan Misyi. Ketuk tombol Acak untuk mendengar suara singkat dari orang lain, atau buka Hups untuk menjelajah post, komentar, dan balasan.",
+        "Apa itu Hulhup?" to "Media sosial acak buatan Misyi. Ketuk tombol Acak untuk menemukan post acak dari orang lain, atau buka Hups untuk menjelajah post, komentar, dan balasan. Post bisa berisi tulisan, audio, foto, dan voting; ada juga chat dan telepon suara.",
         "Apa bedanya Acak dan Hups?" to "Acak memilih satu post secara acak 100% rata, bisa berupa audio, teks saja, atau post dengan backsound. Hups adalah linimasa yang berbeda untuk tiap akun: urutannya dipengaruhi percakapan dan sorotan yang baru ramai, kesegaran post, akun yang kamu ikuti, dan kecocokan dengan pencarianmu. Post yang sudah kamu lihat diturunkan, dan setiap muat ulang memberi urutan yang bervariasi.",
         "Kenapa Hups-ku beda dengan orang lain?" to "Hups disusun per akun dari akun yang kamu ikuti, pencarianmu, dan post yang sudah kamu lihat. Tarik layar ke bawah untuk memuat ulang dan mendapat susunan baru.",
         "Bisakah memposting teks saja?" to "Bisa. Post boleh berisi tulisan saja, media saja, atau gabungannya (backsound, audio, dan foto sekaligus). Panjang tulisan tidak dibatasi; di kartu hanya tampil sebagian dan \"Selengkapnya\" membuka teks penuh.",
@@ -39,7 +39,7 @@ object FaqData {
         "Di mana riwayat telepon?" to "Ketuk ikon jam di sebelah pencarian pada daftar Pesan, atau menu titik tiga di dalam chat. Riwayat menampilkan waktu dan lama telepon dan disimpan 90 hari. Panggilan hanya suara, tanpa panggilan video."
     )
     val en: List<Pair<String, String>> = listOf(
-        "What is Hulhup?" to "A home for voices and writing by Misyi. Tap Random to hear a short voice from someone else, or open Hups to browse posts, comments and replies.",
+        "What is Hulhup?" to "A random social network by Misyi. Tap Random to discover a random post from someone else, or open Hups to browse posts, comments and replies. Posts can hold writing, audio, photos and polls, and there are chats and voice calls.",
         "Random vs Hups?" to "Random picks one post 100% evenly at random: an audio post, a text-only post, or a post with a backsound. Hups is a timeline that differs for every account: its order is shaped by fresh conversations and spotlights, recency, accounts you follow, and how well a post matches your searches. Posts you have already seen are pushed down, and each reload gives a varied order.",
         "Why is my Hups different from others'?" to "Hups is built per account from who you follow, your searches and the posts you have already seen. Pull down to reload and get a fresh arrangement.",
         "Can I post text only?" to "Yes. A post can be text only, media only, or a mix (backsound, audio and photos together). Text has no length limit; the card shows part of it and \"More\" opens the full text.",

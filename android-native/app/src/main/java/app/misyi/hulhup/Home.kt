@@ -50,7 +50,7 @@ import kotlin.math.pow
     val s = Store; val sc = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var lastHupsTap by remember { mutableLongStateOf(0L) }
-    var mode by remember { mutableIntStateOf((if (s.online) (mode0 ?: s.homeMode) else 0).let { if (it == 4 && s.me == null) 0 else it }) }
+    var mode by remember { mutableIntStateOf((mode0 ?: s.homeMode).let { if (s.online || it == 4) it else 0 }.let { if (it == 4 && s.me == null) 0 else it }) }
     LaunchedEffect(Unit) { if (mode0 == 4 && s.me == null) go("/login") }
     @Suppress("UNUSED_EXPRESSION") s.rev
     LaunchedEffect(mode) { s.homeMode = mode }
@@ -94,7 +94,14 @@ import kotlin.math.pow
         Column(Modifier.fillMaxSize()) {
             TopBar(lead = { MenuBtn { menu = true } }, center = { HBrand() }, nActions = 2, leadDp = 48, actDp = 96, actions = {
                 IconBtn(Wi.search_rounded) { if (s.needNet()) go("/search") }
-                IconBtn(Wi.person_outline_rounded, dot = s.unread > 0) { go(if (s.me == null) "/me" else "/@${s.me!!.username}") }
+                val me = s.me
+                if (me == null) IconBtn(Wi.person_outline_rounded) { go("/me") }
+                else Tap(onTap = { go("/@${me.username}") }) {
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Avatar(me.avatar, me.name, 30.dp)
+                        if (s.unread > 0) Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(10.dp).background(Heart, CircleShape).border(1.5.dp, bgOf(), CircleShape))
+                    }
+                }
             })
             if (s.updateReady) Box(Modifier.padding(20.dp, 4.dp, 20.dp, 0.dp)) {
                 Tap(scale = .98f, onTap = { sc.launch { showUpdate() } }) {
@@ -149,7 +156,7 @@ import kotlin.math.pow
                         val wt by animateFloatAsState(if (on) 2.3f else 1f, tween(260), label = "segw")
                         Tap(Modifier.weight(wt), .97f, onTap = {
                             if (i == 1 && !s.needNet()) return@Tap
-                            if (i == 4) { if (s.me == null) { go("/login"); return@Tap }; if (!s.needNet()) return@Tap }
+                            if (i == 4) { if (s.me == null) { go("/login"); return@Tap } }
                             if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n }
                         }) {
                             Row(Modifier.fillMaxWidth().height(44.dp).background(bg, RoundedCornerShape(22.dp)), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {

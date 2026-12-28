@@ -45,6 +45,13 @@ private fun hrow(j: JSONObject) = HRow(j.str("id"), j.optBoolean("mine"), j.str(
     }
     LaunchedEffect(user) { load() }
 
+    fun del(id: String?) = sc.launch {
+        if (!confirm(s.t(if (id != null) "call_h_del" else "call_h_del_all"), s.t(if (id != null) "call_h_del_q" else "call_h_del_all_q"), s.t("delete"), danger = true)) return@launch
+        try {
+            val body = if (id != null) JSONObject().put("ids", org.json.JSONArray().put(id)) else JSONObject().put("all", true).put("user", user ?: "")
+            Api.req("POST", "/calls/history/delete", body); load()
+        } catch (e: Exception) { toast(Chat.cerr(e), true) }
+    }
     val l = items
     if (l == null) {
         if (err != null) Empty(Wi.history_rounded, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { load() } }, modifier = Modifier.width(160.dp)) }) else Loader("users")
@@ -52,7 +59,12 @@ private fun hrow(j: JSONObject) = HRow(j.str("id"), j.optBoolean("mine"), j.str(
     }
     if (l.isEmpty()) { Empty(Wi.history_rounded, s.t("call_history_empty")); return }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 40.dp)) {
-        items(l, key = { it.id }) { r -> HistoryRow(r) }
+        item(key = "del-all") {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                Tap(onTap = { del(null) }) { HText(s.t("call_h_del_all"), 13.5f, FontWeight.Bold, Heart, modifier = Modifier.padding(4.dp, 8.dp)) }
+            }
+        }
+        items(l, key = { it.id }) { r -> HistoryRow(r) { del(r.id) } }
         if (more) item {
             Tap(Modifier.fillMaxWidth(), onTap = { sc.launch { load(l.last().created) } }) {
                 HText(s.t("call_h_more"), 14.5f, FontWeight.Bold, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(14.dp))
@@ -61,7 +73,7 @@ private fun hrow(j: JSONObject) = HRow(j.str("id"), j.optBoolean("mine"), j.str(
     }
 }
 
-@Composable private fun HistoryRow(r: HRow) {
+@Composable private fun HistoryRow(r: HRow, onDelete: () -> Unit) {
     val s = Store
     val label = when (r.reason) {
         "rejected" -> s.t("call_h_rejected")
@@ -85,6 +97,9 @@ private fun hrow(j: JSONObject) = HRow(j.str("id"), j.optBoolean("mine"), j.str(
         }
         Tap(onTap = { Calls.dial(r.peer.username, r.peer.name, r.peer.avatar) }) {
             Box(Modifier.size(44.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.call_rounded, s.t("call_again"), Modifier.size(22.dp), tint = ink()) }
+        }
+        Tap(onTap = onDelete) {
+            Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) { Icon(Wi.trash_line, s.t("call_h_del"), Modifier.size(21.dp), tint = sub()) }
         }
     }
 }

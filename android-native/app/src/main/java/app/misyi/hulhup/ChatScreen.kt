@@ -33,7 +33,7 @@ import org.json.JSONObject
 /** Tombol Telepon / VC di header (tahap 2: panggilan aktif). */
 const val CALLS_ENABLED = true
 
-private class CItem(val key: String, val sep: Long, val m: Msg?)
+private class CItem(val key: String, val sep: Long, val m: Msg?) { var tail = true }
 
 private fun merge(old: List<Msg>, add: List<Msg>): List<Msg> {
     val m = LinkedHashMap<Int, Msg>()
@@ -300,6 +300,12 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         if (prevT == 0L || !sameDay(prevT, m.vis)) items.add(CItem("d${m.vis}", m.vis, null))
         items.add(CItem("m${m.id}", 0L, m)); prevT = m.vis
     }
+    // jam hanya di pesan terakhir tiap kelompok (ganti pengirim, ganti hari, atau jeda > 5 menit), seperti web
+    for (i in items.indices) {
+        val m = items[i].m ?: continue
+        val nx = items.getOrNull(i + 1)?.m
+        items[i].tail = nx == null || nx.mine != m.mine || nx.vis - m.vis > 300000L
+    }
     val rev = items.reversed()
     val newestKey = items.lastOrNull()?.key
     val lastMine = visible.lastOrNull()?.mine == true
@@ -372,7 +378,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
             }
             if (CALLS_ENABLED) {
                 Tap(onTap = { Calls.dial(user, peer.name, peer.avatar) }) {
-                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Wi.phone_line, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_call"), 10f, color = sub()) }
+                    Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) { Icon(Wi.phone_line, null, Modifier.size(22.dp), tint = ink()); HText(s.t("chat_call"), 10f, FontWeight.Bold) }
                 }
             }
             IconBtn(Wi.more_vert_rounded) {
@@ -404,13 +410,13 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
                 if (err != null) Empty(Wi.cloud_off_rounded, err ?: "", action = { PBtn(s.t("retry"), { err = null; sc.launch { loadFirst() } }, modifier = Modifier.width(160.dp)) })
                 else Loader("users")
             } else if (visible.isEmpty()) Empty(null, s.t("chat_start"), custom = { HIcon(HK.chat, size = 30.dp, color = sub()) })
-            else LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(vertical = 8.dp)) {
+            else LazyColumn(Modifier.fillMaxSize(), state = listState, reverseLayout = true, verticalArrangement = Arrangement.Top, contentPadding = PaddingValues(vertical = 8.dp)) {
                 items(rev, key = { it.key }) { ci ->
                     val m = ci.m
                     if (m == null) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) { HText(chatDaySep(ci.sep), 12f, FontWeight.Bold, sub(), Modifier.background(soft(), RoundedCornerShape(14.dp)).padding(12.dp, 5.dp)) }
                     else MsgRow(m, (reacts[m.id]?.values?.toList() ?: emptyList()).filter { it.isNotEmpty() }.distinct(), selMode, m.id in sel,
                         if (m.mine) Chat.tickOf(m.vis, peerDel, peerRead) else 1, now,
-                        onTap = { tapMsg(m) }, onLong = { longMsg(m) }, onImage = { openImage(it) }, onOnce = { openOnce(it) })
+                        tail = ci.tail, onTap = { tapMsg(m) }, onLong = { longMsg(m) }, onImage = { openImage(it) }, onOnce = { openOnce(it) })
                 }
                 if (more) item(key = "more") {
                     LaunchedEffect(msgs.firstOrNull()?.id) { loadOlder() }
