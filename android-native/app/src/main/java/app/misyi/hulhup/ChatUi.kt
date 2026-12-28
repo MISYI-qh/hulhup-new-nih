@@ -49,7 +49,7 @@ fun Modifier.tapLong(onTap: () -> Unit, onLong: () -> Unit): Modifier = composed
 @Composable fun PeerAvatar(p: Peer, size: Dp, dot: Boolean = true) {
     Box(Modifier.size(size)) {
         Avatar(p.avatar, p.name, size)
-        if (dot && p.online) Box(Modifier.align(Alignment.BottomEnd).size(size / 4).background(Color(0xFF2FB36A), CircleShape).border(2.dp, bgOf(), CircleShape))
+        if (dot && p.online && Store.online) Box(Modifier.align(Alignment.BottomEnd).size(size / 4).background(Color(0xFF2FB36A), CircleShape).border(2.dp, bgOf(), CircleShape))
     }
 }
 

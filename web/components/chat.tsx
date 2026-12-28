@@ -104,7 +104,7 @@ function List() {
       return <Link key={c.username} href={`/chat/${cu(c.username)}`} {...hold(c.username)} onClick={(e) => { if (held.current) { held.current = false; e.preventDefault(); } else if (sel) { e.preventDefault(); toggle(c.username); } }}
         className="tap row2" style={{ gap: 12, padding: '11px 12px', borderRadius: 24, textDecoration: 'none', color: 'inherit', minWidth: 0, background: b ? 'color-mix(in srgb, var(--brand) 9%, transparent)' : undefined, userSelect: 'none', WebkitTouchCallout: 'none' }}>
         {sel ? <span aria-checked={on} role="checkbox" style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', border: `2px solid ${on ? 'var(--brand)' : 'var(--sub)'}`, background: on ? 'var(--brand)' : 'transparent', display: 'grid', placeItems: 'center', color: '#fff' }}>{on ? <Icon n="check_rounded" size={16} /> : null}</span> : null}
-        <span style={{ position: 'relative', flex: 'none', display: 'grid' }}><Avatar url={c.avatar} name={c.name} size={52} />{c.online ? <i aria-label={s.t('chat_online')} style={{ position: 'absolute', right: 0, bottom: 1, width: 13, height: 13, borderRadius: '50%', background: '#22c55e', border: '2.5px solid var(--bg)' }} /> : null}</span>
+        <span style={{ position: 'relative', flex: 'none', display: 'grid' }}><Avatar url={c.avatar} name={c.name} size={52} />{c.online && s.online ? <i aria-label={s.t('chat_online')} style={{ position: 'absolute', right: 0, bottom: 1, width: 13, height: 13, borderRadius: '50%', background: '#22c55e', border: '2.5px solid var(--bg)' }} /> : null}</span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}><b style={{ fontSize: 16, fontWeight: b ? 800 : 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</b>{c.verified ? <Verified u={c.username} /> : null}{c.blocked ? <span style={{ color: 'var(--sub)', display: 'grid' }} title={s.t('chat_blocked_ic')}><BlockIc size={14} /></span> : null}</div>
           <div style={{ marginTop: 3, display: 'flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 14, color: b ? 'var(--ink)' : 'var(--sub)', fontWeight: b ? 700 : 400, fontStyle: p.i ? 'italic' : 'normal' }}>
@@ -340,7 +340,7 @@ function Screen2({ user }: { user: string }) {
       <Link href={`/@${uname}`} className="tap row2" style={{ flex: 1, minWidth: 0, gap: 10, textDecoration: 'none', color: 'inherit', textAlign: 'left' }}>
         <Avatar url={peer?.avatar} name={name} size={38} />
         <div style={{ minWidth: 0 }}><div style={{ display: 'flex', alignItems: 'center' }}><b style={{ fontSize: 16, fontWeight: 800, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</b>{peer?.verified ? <Verified u={uname} /> : null}</div>
-          {peer?.online ? <div style={{ fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>{t('chat_online')}</div> : null}</div></Link>
+          {peer?.online && s.online ? <div style={{ fontSize: 12.5, fontWeight: 700, color: '#16a34a' }}>{t('chat_online')}</div> : null}</div></Link>
       {CALLS_ENABLED ? <button className="tap" aria-label={t('chat_call')} onClick={dial} style={{ display: 'grid', justifyItems: 'center', gap: 1, padding: '2px 8px', fontSize: 10, fontWeight: 700 }}><PhoneIc />{t('chat_call')}</button> : null}
       <IconBtn n="more_vert_rounded" onClick={menu} label={t('chat_menu')} /></div>;
 

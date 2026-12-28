@@ -366,7 +366,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
                             HText(peer.name, 17f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
                             if (peer.verified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(peer.username))
                         }
-                        if (peer.online) HText(s.t("chat_online"), 12.5f, FontWeight.SemiBold, Color(0xFF2FB36A))
+                        if (peer.online && s.online) HText(s.t("chat_online"), 12.5f, FontWeight.SemiBold, Color(0xFF2FB36A))
                     }
                 }
             }
