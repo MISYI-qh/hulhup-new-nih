@@ -1,6 +1,13 @@
 // Service worker Hulhup: file statis dari cache; halaman jaringan dulu lalu cadangan cache (agar terbuka offline); gambar stale-while-revalidate. API dan audio tidak di-cache di sini.
 const V = 'hh-static-v2', P = 'hh-pages-v2', I = 'hh-img-v2', KEEP = [V, P, I];
 const trim = async (c, n) => { const ks = await c.keys(); for (let i = 0; i < ks.length - n; i++) await c.delete(ks[i]); };
+// Halaman yang dihangatkan juga butuh file JS/CSS-nya supaya benar-benar bisa dibuka offline.
+const assets = async (res) => {
+  const c = await caches.open(V);
+  for (const p of new Set((await res.text()).match(/\/_next\/static\/[^"'\\\s)]+/g) || [])) {
+    try { if (!(await c.match(p))) { const a = await fetch(p); if (a.ok) await c.put(p, a); } } catch {}
+  }
+};
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (!KEEP.includes(k)) await caches.delete(k);
@@ -28,7 +35,10 @@ self.addEventListener('fetch', (e) => {
       const c = await caches.open(P);
       try {
         const n = await fetch(r);
-        if (n.ok && !n.redirected) { c.put(r, n.clone()); trim(c, 40); }
+        if (n.ok && !n.redirected) {
+          c.put(r, n.clone()); trim(c, 100);
+          if (r.headers.get('x-hh-warm')) e.waitUntil(assets(n.clone()));
+        }
         return n;
       } catch {
         const h = (await c.match(r, { ignoreVary: true })) || (await c.match(u.pathname, { ignoreVary: true })) || (await c.match('/offline', { ignoreVary: true }));

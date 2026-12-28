@@ -178,7 +178,10 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
             // hapus-untuk-semua yang terjadi selagi chat tertutup
             if (last > 0) try { apply(Api.req("GET", "/chats/${Chat.enc(user)}/messages?since=${maxOf(1L, last - 2000)}"), false) } catch (_: Exception) {}
             markRead(); checkKey()
-        } catch (e: Exception) { if (!loaded) err = Chat.cerr(e) }
+        } catch (e: Exception) {
+            OfflineSync.cachedPeer(user)?.let { peer = it }
+            if (!loaded) err = Chat.cerr(e)
+        }
     }
     suspend fun poll() {
         if (!loaded || !synced) { loadFirst(); return }

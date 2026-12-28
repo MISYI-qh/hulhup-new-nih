@@ -140,7 +140,7 @@ export const Offline = {
 
 // ---------- cache GET generik (JSON terakhir yang sukses, per akun) ----------
 const CACHE_MAX = 200, CACHE_BYTES = 400_000;
-const NOCACHE = /^\/(random|logout|login|register|me\/password|me\/reminders|me\/checkin|stats|taps)\b|otp|auth|password|token|\/play\b/;
+const NOCACHE = /^\/(random|logout|login|register|me\/password|me\/reminders|me\/checkin|stats|taps)\b|otp|auth|password|token|\/play\b|^\/chats\/[^/]+\/messages/;
 let cacheN = 0;
 export const Cache = {
   key(p: string, token: string | null): string | null {
@@ -268,6 +268,7 @@ export class Store {
         await this.refresh();
         if (this.unreadSocial > this.pushed) this.banner?.(this.t('push_unread').replace('{n}', `${this.unreadSocial}`));
         this.pushed = this.unreadSocial;
+        setTimeout(() => import('./offlinesync').then((m) => m.syncOffline()).catch(() => {}), 4000);
       }
     } catch {} finally { this.starting = false; }
     if (fresh) setTimeout(() => this.banner?.(this.t('n_streak').replace('{n}', `${fresh}`)), 900);

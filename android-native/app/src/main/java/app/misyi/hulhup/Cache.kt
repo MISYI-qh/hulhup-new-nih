@@ -16,7 +16,9 @@ object ApiCache {
 
     fun init(c: Context) { dir = File(c.filesDir, "gcache").apply { mkdirs() } }
 
-    fun ok(p: String): Boolean = skip.none { p.startsWith(it) } && !p.contains("otp")
+    fun ok(p: String): Boolean = skip.none { p.startsWith(it) } && !p.contains("otp") && !thread.containsMatchIn(p)
+    // isi chat tidak di-cache: salinan lama bisa menghapus riwayat di HP yang lebih baru
+    private val thread = Regex("^/chats/[^/]+/messages")
 
     private fun name(p: String, token: String?): String {
         val acc = if (token == null) "anon" else token

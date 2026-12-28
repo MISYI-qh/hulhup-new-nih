@@ -188,6 +188,7 @@ object Store {
                     banner?.invoke(msg); Notifier.show(1, "Hulhup", msg, t("notif"), "/notifications")
                 }
                 pushed = unreadSocial; sp.edit().putInt("pushed", pushed).apply()
+                scope.launch { delay(4000); OfflineSync.run() }
                 val viaFcm = Push.register(lang)
                 Notifier.watch(!viaFcm)
             }

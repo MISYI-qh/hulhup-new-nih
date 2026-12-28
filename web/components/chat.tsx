@@ -16,6 +16,7 @@ import * as H from '@/lib/chatstore';
 import { newCid } from '@/lib/e2e';
 import { startCall } from '@/lib/call';
 import { archive, cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, sendBody, snippet, tickOf, uploadMedia, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
+import { cachedPeer } from '@/lib/offlinesync';
 
 const CALLS_ENABLED = true; // tombol Telepon (docs/calls.md)
 const MAXLEN = 2000, REACTS = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
@@ -161,7 +162,11 @@ function Screen2({ user }: { user: string }) {
       const l = await apply(j, true); srvMore.current = j.more === true; setMore(j.more === true || local.more); want.current = true; setErr(null); setLoaded(true);
       if (last) Api.req('GET', `${base}?since=${Math.max(0, last - 2000)}`).then((x) => apply(x, false)).catch(() => {}); // hapus-untuk-semua yang terjadi selagi tertutup
       const inc = l.filter((x) => !x.mine && x.kind !== 'react'); lastIn.current = inc.length ? Math.max(...inc.map((x) => x.id)) : 0; markRead();
-    } catch (e) { const local = await localBefore(Infinity); if (!local.rows.length) setErr(cerr(s, e)); setLoaded(true); } // offline: tetap tampilkan riwayat di perangkat
+    } catch (e) { // offline: tetap tampilkan riwayat di perangkat
+      const local = await localBefore(Infinity); if (!local.rows.length) setErr(cerr(s, e));
+      const p = await cachedPeer(user).catch(() => undefined); if (p) setPeer(mkPeer(p));
+      setLoaded(true);
+    }
   };
   const pubCheck = () => { pubOf(user).then(() => setNoKey(false)).catch((e) => { if ((e as any)?.code === 'no_key') setNoKey(true); }); };
   useEffect(() => { if (key.st === 'ready') { setLoaded(false); first(); } }, [key.st, user]);

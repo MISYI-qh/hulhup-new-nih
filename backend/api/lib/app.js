@@ -601,7 +601,7 @@ route('GET', /^\/notifications$/, async (c) => {
   const items = rows.filter((r) => live(r) && (r.actor === null || r.username)).map((r) => (r.actor === null
     ? { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, n: r.n, username: '', name: 'Hulhup', avatar: null, desc: '', extra: r.type === 'admin' ? r.extra : undefined }
     : { id: Number(r.id), type: r.type, created: Number(r.created), seen: r.seen, username: r.username, name: r.name, avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, desc: r.descr ?? '', extra: r.extra, post: r.audio ? Number(r.audio) : 0, comment: r.cmt ? Number(r.cmt) : 0 }));
-  await q('update notifs set seen=true where to_user=$1 and not seen', [u.id]);
+  if (c.query.peek !== '1') await q('update notifs set seen=true where to_user=$1 and not seen', [u.id]); // peek=1: salinan untuk dibaca offline
   return { items };
 });
 

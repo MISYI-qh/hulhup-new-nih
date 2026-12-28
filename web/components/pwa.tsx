@@ -23,7 +23,7 @@ export function Pwa() {
     const on = () => { shown = false; flushPlays(); };
     addEventListener('hh:cache', hit); addEventListener('online', on); flushPlays();
     // hangatkan cache halaman utama agar terbuka tanpa jaringan
-    const warm = setTimeout(() => { if (navigator.onLine) for (const u of ['/', '/jeyp', '/me', '/me/saved', '/me/sorot', '/offline']) fetch(u, { headers: { 'x-hh-warm': '1' } }).catch(() => {}); }, 6000);
+    const warm = setTimeout(() => { if (navigator.onLine) for (const u of ['/', '/jeyp', '/me', '/me/saved', '/me/sorot', '/offline', '/notifications', '/chat', '/sent', '/calls']) fetch(u, { headers: { 'x-hh-warm': '1' } }).catch(() => {}); }, 6000);
     return () => { removeEventListener('hh:cache', hit); removeEventListener('online', on); clearTimeout(warm); };
   }, []);
   useEffect(() => {

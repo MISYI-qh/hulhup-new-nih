@@ -1223,3 +1223,13 @@ test('potongan durasi: post, backsound Jeyp, dan Jeyp memutar hanya bagian yang 
   const whole = await post({ files: ['bgm'], bgm_src: j.id, bgm_from: 0, bgm_to: 90000 });
   assert.equal((await read(whole)).files[0].from, undefined);
 });
+
+test('notifikasi: peek=1 (salinan offline) tidak menandai sudah dilihat', async () => {
+  const req = (m, p, o) => call(m, p, { ...o, ip: '7.7.7.7' });
+  const a = await reg('peeka'), b = await reg('peekb');
+  assert.ok((await req('POST', '/users/peeka/follow', { token: b })).ok !== false);
+  assert.equal((await req('GET', '/notifications?peek=1', { token: a })).items[0].seen, false);
+  assert.equal((await req('GET', '/notifications?peek=1', { token: a })).items[0].seen, false);
+  assert.equal((await req('GET', '/notifications', { token: a })).items[0].seen, false);
+  assert.equal((await req('GET', '/notifications?peek=1', { token: a })).items[0].seen, true);
+});
