@@ -572,12 +572,29 @@ route('POST', /^\/reports$/, async (c) => {
   return { ok: true };
 });
 
+/** Buang sisa data milik akun/post yang sudah tidak ada (tabel tanpa kaskade). Aman dijalankan berulang. */
+async function bersihSisa() {
+  const gone = (t, col) => q(`delete from ${t} x where x.${col} is not null and not exists(select 1 from users u where u.id=x.${col})`);
+  await Promise.all([
+    gone('search_log', 'user_id'), gone('quota_use', 'user_id'), gone('photo_log', 'user_id'), gone('pw_reset', 'user_id'),
+    q('update media_slot set started=0, owner=null, post=null where (owner is not null and not exists(select 1 from users u where u.id=owner)) or (post is not null and not exists(select 1 from audios a where a.id=post))'),
+    q('delete from ddouq_pmem m where m.post_id<>0 and not exists(select 1 from audios a where a.id=m.post_id)'),
+    q("delete from ddouq_media m where m.ref like 'p:%' and not exists(select 1 from audios a where 'p:'||a.id=m.ref)"),
+    q('delete from admin_log l where l.target_audio is not null and not exists(select 1 from audios a where a.id=l.target_audio)'),
+    q("delete from admin_log l where l.action in ('ban','unban') and not exists(select 1 from users u where l.reason like '@'||u.username||':%')"),
+  ].map((p) => p.catch(() => {})));
+}
+
 route('DELETE', /^\/me$/, async (c) => {
   const u = c.need();
   const bl = await blobsOf('a.owner=$1', 'c.owner=$1 or c.post_id in (select id from audios where owner=$1)', [u.id]);
   const jb = await many('select store, blob_key from jeyp where owner=$1', [u.id]);
   bl.push(...jb.map((x) => ({ store: x.store, key: x.blob_key })));
+  const mail = await one('select email from users where id=$1', [u.id]);
   await q('delete from users where id=$1', [u.id]); // semua data terkait ikut terhapus (CASCADE)
+  if (mail?.email) await q('delete from email_codes where lower(email)=lower($1)', [mail.email]);
+  await q('delete from ddouq_pmem where post_id=0'); // ingatan umum AI bisa memuat isi milik akun ini
+  await bersihSisa();
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
   await lepasBgm();
   return { ok: true };
@@ -757,6 +774,7 @@ route('DELETE', /^\/audios\/(\d+)$/, async (c, m) => {
   await q('delete from audios where id=$1', [own.id]);
   await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [own.id]);
   await Promise.all(bl.map((b) => delAudio(b.store, b.key)));
+  await bersihSisa();
   return { ok: true };
 });
 
@@ -1244,6 +1262,7 @@ async function sweep(force = false) {
     await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'expired',$2,$3,$4)`, [d.owner, actor, String(d.descr || '').slice(0, 80), t]);
     pushLater(Number(d.owner), 'expired', actor || 0, String(d.descr || '').slice(0, 80)); removed++;
   }
+  await bersihSisa();
   return { warned, removed };
 }
 

@@ -78,10 +78,10 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
             else { relCount = Api.req("GET", "/users/$uname/relations").list("items").size; relIn = 0 }
             if (mine) { liked = Api.req("GET", "/me/liked").list("audios").map { A(it) }; saved = Api.req("GET", "/me/saved").list("audios").map { A(it) } }
             error = null
-        } catch (e: Exception) { error = s.err(e) }
+        } catch (e: Exception) { if (!s.online) { list = list.filter { s.isOffline(it.id) }; liked = liked.filter { s.isOffline(it.id) } }; error = s.err(e) }
         loading = false
     }
-    LaunchedEffect(uname, ProfileBus.rev, tick) { load() }
+    LaunchedEffect(uname, ProfileBus.rev, tick, s.online) { load() }
 
     fun relReq(ok: String, f: suspend () -> Unit) = sc.launch { try { f(); toast(ok); load() } catch (e: Exception) { toast(s.err(e), true) } }
     fun relAdd() = sc.launch {

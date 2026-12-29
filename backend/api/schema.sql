@@ -151,6 +151,8 @@ begin
   update users set followers = greatest(0, followers - 1) where id in (select dst from follows where src = old.id);
   update users set following = greatest(0, following - 1) where id in (select src from follows where dst = old.id);
   update audios set likes = greatest(0, likes - 1) where id in (select audio_id from likes where user_id = old.id);
+  update comments set likes = greatest(0, likes - 1) where id in (select comment_id from comment_likes where user_id = old.id);
+  update poll_opts set votes = greatest(0, votes - 1) where id in (select opt_id from poll_votes where user_id = old.id);
   return old;
 end $$;
 drop trigger if exists users_before_delete on users;

@@ -1242,3 +1242,21 @@ test('notifikasi: peek=1 (salinan offline) tidak menandai sudah dilihat', async 
   assert.equal((await req('GET', '/notifications', { token: a })).items[0].seen, false);
   assert.equal((await req('GET', '/notifications?peek=1', { token: a })).items[0].seen, true);
 });
+
+test('hapus permanen: akun dan post yang dihapus tidak menyisakan data', async () => {
+  const { q, many } = await import('../lib/db.js');
+  const req = (m, p, o) => call(m, p, { ...o, ip: '7.7.7.9' });
+  const a = await reg('hapusa'), b = await reg('hapusb');
+  const id = (await many("select id from users where username='hapusa'"))[0].id;
+  const post = await mkpost(a, 'akan dihapus');
+  await req('GET', '/search?q=sesuatu', { token: a });
+  await q('insert into search_log(user_id, sq, created) values ($1,$2,$3)', [id, 'rahasia', 1]);
+  await q('insert into photo_log(user_id, post_id, at) values ($1,$2,$3)', [id, post.id, 1]);
+  await q("insert into ddouq_media(ref, descr, created) values ($1,'x',1)", ['p:' + post.id]);
+  assert.ok((await req('DELETE', `/audios/${post.id}`, { token: a })).ok !== false);
+  assert.equal((await many("select 1 from ddouq_media where ref=$1", ['p:' + post.id])).length, 0);
+  assert.ok((await req('DELETE', '/me', { token: a })).ok !== false);
+  for (const [t, c] of [['users', 'id'], ['search_log', 'user_id'], ['photo_log', 'user_id'], ['sessions', 'user_id']])
+    assert.equal((await many(`select 1 from ${t} where ${c}=$1`, [id])).length, 0, t);
+  assert.equal((await req('GET', '/users/hapusa', { token: b })).status, 404);
+});

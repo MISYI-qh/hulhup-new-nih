@@ -64,11 +64,14 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
   const scope = useRef({}); const ta = useRef<HTMLTextAreaElement>(null); const busy = useRef(false);
   const comments = async () => setCmts(arr((await Api.req('GET', `/posts/${id}/comments`)).items).map((c) => ({ ...c })));
   const bgm = (p: A) => { if (p.bgm && p.files.length) store.playBgm(p.id, bgmUrl(p), scope.current); };
+  /** Offline: post yang tidak disimpan tidak boleh tampil, walau halamannya pernah dibuka. */
+  const hideUnsaved = () => { if (!store.isOffline(id)) { setA(null); setText(''); setCmts([]); } };
   const load = async () => {
+    if (!navigator.onLine) hideUnsaved();
     try {
       const j = await Api.req('GET', `/posts/${id}`); const p = new A(j.post); setA(p); setText(j.text || p.text || p.desc || ''); store.countView(p); await comments(); setErr(null); bgm(p);
       if (comment != null) { setTimeout(() => document.getElementById(`c${comment}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); setTimeout(() => setHl(null), 3000); }
-    } catch (e) { setErr(e instanceof ApiErr && e.code === 'not_found' ? store.t('post_gone') : store.err(e)); }
+    } catch (e) { if (!(e instanceof ApiErr)) hideUnsaved(); else if (e.code === 'not_found') { setA(null); setCmts([]); if (store.isOffline(id) && a) store.toggleOffline(a).catch(() => {}); } setErr(e instanceof ApiErr && e.code === 'not_found' ? store.t('post_gone') : store.err(e)); }
     setLoading(false);
   };
   useEffect(() => { if (!s.ready) return; if (seed) store.countView(seed); load(); const sc = scope.current; return () => { store.leave(sc); store.leaveBgm(sc); }; }, [id, s.ready]); // eslint-disable-line

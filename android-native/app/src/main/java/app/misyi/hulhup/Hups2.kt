@@ -220,7 +220,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
     val top = Nav.stack.lastOrNull()
     // Cadangan hanya dipakai bila halaman Beranda yang sama masih ada (balik dari profil/post). Masuk baru → urutan baru.
     val cached = remember(filter) { HupsCache.m[filter]?.takeIf { it.scr === top } }
-    val items = remember { mutableStateListOf<A>().also { l -> cached?.let { l.addAll(it.items) } } }
+    val items = remember { mutableStateListOf<A>().also { l -> cached?.let { l.addAll(it.items.filter { a -> s.online || s.isOffline(a.id) }) } } }
     val pins = remember { mutableStateListOf<A>() }
     var loading by remember { mutableStateOf(cached == null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -246,12 +246,13 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
         try {
             val j = Api.req("GET", "/hups?f=$filter&seed=$seed")
             items.clear(); items.addAll((j.optJSONArray("items") ?: org.json.JSONArray()).objects().map { A(it) }); pins.clear(); pins.addAll((j.optJSONArray("pins") ?: org.json.JSONArray()).objects().map { A(it) }); next = j.optInt("next"); error = null
-        } catch (e: Exception) { error = s.err(e) }
+        } catch (e: Exception) { if (!s.online) { items.removeAll { !s.isOffline(it.id) }; pins.clear() }; error = s.err(e) }
         loading = false
     }
     val tick0 = remember { s.hupsTick }
     LaunchedEffect(s.hupsTick) { if (s.hupsTick != tick0 && !loading) { load(); ls.scrollToItem(0) } }
-    LaunchedEffect(filter) { val c = cached; if (c != null) { items.clear(); items.addAll(c.items); next = c.next; loading = false; ls.scrollToItem(c.idx, c.off) } else load() }
+    LaunchedEffect(s.online) { if (!s.online) { items.removeAll { !s.isOffline(it.id) }; pins.clear() } }
+    LaunchedEffect(filter) { val c = cached; if (c != null) { items.clear(); items.addAll(c.items.filter { s.online || s.isOffline(it.id) }); next = c.next; loading = false; ls.scrollToItem(c.idx, c.off) } else load() }
     // Real-time: segarkan diam-diam; di paling atas diganti utuh, di bawahnya hanya angka sorot/komentar yang diperbarui.
     LaunchedEffect(filter) {
         while (true) {

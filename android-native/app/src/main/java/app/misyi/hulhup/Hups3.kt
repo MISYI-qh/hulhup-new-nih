@@ -68,7 +68,12 @@ import org.json.JSONObject
             a = A(j.getJSONObject("post")); text = (j.strN("text") ?: "").ifBlank { a!!.text ?: a!!.desc }; s.countView(a!!)
             loadComments(); error = null
             a?.let { p -> if (p.bgm && p.files.isNotEmpty()) s.playBgm(p.id, bgmUrl(p), scope = owner) }
-        } catch (e: Exception) { error = if (e is ApiErr && e.code == "not_found") s.t("post_gone") else s.err(e) }
+        } catch (e: Exception) {
+            val gone = e is ApiErr && e.code == "not_found"
+            if (gone) { a?.let { p -> if (s.isOffline(p.id)) try { s.toggleOffline(p) } catch (_: Exception) {} }; a = null; cmts.clear() }
+            else if (!s.online && !s.isOffline(id)) { a = null; text = ""; cmts.clear() }
+            error = if (gone) s.t("post_gone") else s.err(e)
+        }
         loading = false
     }
     LaunchedEffect(id) { seed?.let { s.countView(it) }; load() }

@@ -46,6 +46,13 @@ object ApiCache {
 
     fun clear() { try { dir?.listFiles()?.forEach { it.delete() } } catch (_: Exception) {} }
 
+    fun del(p: String, token: String?) { try { dir?.let { File(it, name(p, token)).delete() } } catch (_: Exception) {} }
+
+    /** Buang dari semua salinan post yang sudah tidak disimpan. */
+    fun scrub(ids: Set<Int>) {
+        synchronized(this) { dir?.listFiles()?.forEach { f -> try { f.writeText(Gate.strip(JSONObject(f.readText())) { id, _ -> id in ids }.toString()) } catch (_: Exception) { f.delete() } } }
+    }
+
     /** Satu info offline saja (bukan toast berulang). */
     fun info() {
         val n = System.currentTimeMillis(); if (n - lastInfo < 60_000) return; lastInfo = n

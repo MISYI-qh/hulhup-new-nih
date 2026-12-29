@@ -73,7 +73,7 @@ object Store {
     private val bgCache = LinkedHashMap<String, ByteArray>()
 
     fun t(k: String): String { val v = Strings.S[k] ?: return k; return v[if (lang == "id") 0 else 1] }
-    fun err(e: Throwable): String = if (e is ApiErr) (if (Strings.S.containsKey("e_${e.code}")) t("e_${e.code}") else t("e_server")) else t("e_network")
+    fun err(e: Throwable): String = if (e is ApiErr && e.code != "network") (if (Strings.S.containsKey("e_${e.code}")) t("e_${e.code}") else t("e_server")) else NetErr.msg((e as? ApiErr)?.op ?: "", !online, lang == "en")
 
     /** Siapan minimal untuk tugas latar belakang (tanpa pemutar suara atau penyegaran akun). */
     fun background(c: Context) {
@@ -96,7 +96,6 @@ object Store {
         loadFilters()
         pushed = sp.getInt("pushed", 0)
         searches = (sp.getString("search_hist", null)?.let { s -> try { JSONArray(s).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (_: Exception) { null } } ?: emptyList()).toMutableList()
-        try { JSONArray(sp.getString("offline", "[]")).objects().forEach { offline.add(A(it)) } } catch (_: Exception) {}
         try { val b = JSONObject(sp.getString("badges", "{}") ?: "{}"); badges = b.keys().asSequence().associateWith { b.optString(it) } } catch (_: Exception) {}
         // Cadangan Acak otomatis (versi lama) dihapus: offline hanya berisi yang kamu simpan sendiri.
         try { sp.getString("acak_cache", null)?.let { old -> JSONArray(old).objects().forEach { Offline.delete("rc${it.optInt("id")}.audio") }; sp.edit().remove("acak_cache").apply() } } catch (_: Exception) {}
@@ -245,7 +244,7 @@ object Store {
         }
     }
 
-    private fun clear() { try { Chat.wipe() } catch (_: Exception) {}; unreadChat = 0; ApiCache.clear(); HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
+    private fun clear() { try { Chat.wipe() } catch (_: Exception) {}; unreadChat = 0; offline.clear(); offUser = ""; ApiCache.clear(); HupsCache.m.clear(); Api.setSession(null); me = null; loadFilters(); unread = 0; unreadSocial = 0; pushed = 0; sp.edit().putInt("pushed", 0).apply(); Notifier.watch(false) }
 
     suspend fun auth(path: String, body: JSONObject): JSONObject {
         val j = Api.req("POST", path, body)
@@ -259,7 +258,11 @@ object Store {
         return j
     }
     suspend fun logout() { Push.unregister(); try { Api.req("POST", "/logout") } catch (_: Exception) {}; clear(); refresh() }
-    suspend fun deleteAccount() { Api.req("DELETE", "/me"); clear(); refresh() }
+    suspend fun deleteAccount() {
+        Api.req("DELETE", "/me")
+        for (a in offline.toList()) try { toggleOffline(a) } catch (_: Exception) {}
+        sp.edit().remove("offline:$offUser").remove("me_cache").apply(); clear(); refresh()
+    }
     fun setLang(l: String) { lang = l; sp.edit().putString("lang", l).apply(); syncReminders(); if (me != null) scope.launch { Push.register(l) } }
     fun setMode(m: Int) { mode = m; sp.edit().putInt("mode", m).apply() }
 
@@ -283,6 +286,7 @@ object Store {
     // Pilihan filter disimpan per akun, supaya ganti akun tidak membawa filter akun lain.
     private fun fkey(k: String) = "$k:${me?.username ?: ""}"
     private fun loadFilters() {
+        loadOffline()
         val known = listOf("public", "followers", "following", "both", "friend", "best", "partner", "family", "relations", "me")
         fun read(k: String): String {
             val v = (if (me == null) null else sp.getString(fkey(k), null)) ?: "public"
@@ -391,21 +395,35 @@ object Store {
 
     // ── Offline ──
     fun isOffline(id: Int) = offline.any { it.id == id }
+    private var offUser = ""
+    fun offName(id: Int, i: Int) = "off$offUser.${id}_$i.audio"
+    private fun loadOffline() {
+        val u = me?.username ?: if (Api.hasSession) try { JSONObject(sp.getString("me_cache", "{}") ?: "{}").str("username") } catch (_: Exception) { "" } else ""
+        offUser = u; offline.clear()
+        if (u.isEmpty()) return
+        sp.getString("offline", null)?.let { old -> val e = sp.edit().remove("offline"); if (!sp.contains("offline:$u")) e.putString("offline:$u", old); e.apply() }
+        try { JSONArray(sp.getString("offline:$u", "[]")).objects().forEach { offline.add(A(it)) } } catch (_: Exception) {}
+    }
+    private fun saveOffline() { sp.edit().putString("offline:$offUser", JSONArray(offline.map { it.toJson() }).toString()).apply(); poke() }
+
+    /** Salinan offline mengikuti "Simpan": semua berkas post ikut disimpan, batal simpan menghapus semuanya. */
     suspend fun toggleOffline(a: A) {
+        if (offUser.isEmpty()) return
         val i = offline.indexOfFirst { it.id == a.id }
-        if (i >= 0) { Offline.delete("off${a.id}.audio"); offline.removeAt(i) }
-        else {
-            val j = a.toJson()
-            // Post tanpa audio (teks saja) tidak ada berkas untuk diunduh: yang disimpan hanya isinya.
-            if (a.url.isNotEmpty()) {
-                val b = Api.bytes(a.url) ?: throw ApiErr("server")
-                if (!Offline.save("off${a.id}.audio", b)) throw ApiErr("storage_full")
-                j.put("url", "file:off${a.id}.audio")
-            }
-            offline.add(0, A(j))
+        if (i >= 0) {
+            offline.removeAt(i); saveOffline()
+            Offline.delete("off${a.id}.audio"); for (n in 0 until 16) Offline.delete(offName(a.id, n))
+            ApiCache.scrub(offline.map { it.id }.toSet()); HupsCache.m.clear()
+            return
         }
-        sp.edit().putString("offline", JSONArray(offline.map { it.toJson() }).toString()).apply()
-        poke()
+        val j = a.toJson().put("saved", true)
+        for ((n, f) in a.files.withIndex()) {
+            val b = Api.bytes(f.optString("url")) ?: continue
+            if (!Offline.save(offName(a.id, n), b)) throw ApiErr("storage_full")
+        }
+        if (a.long && j.str("text").isEmpty()) try { Api.req("GET", "/posts/${a.id}").strN("text")?.let { j.put("text", it) } } catch (_: Exception) {}
+        offline.add(0, A(j)); saveOffline()
+        try { Api.req("GET", "/posts/${a.id}"); Api.req("GET", "/posts/${a.id}/comments") } catch (_: Exception) {}
     }
 
     // ── Pemutar ──
@@ -458,7 +476,6 @@ object Store {
         val b = if (jid != null && Offline.has("jy$jid.audio")) Api.bytes("file:jy$jid.audio") else Api.bytes(url)
         if (playing != key) return
         b ?: throw ApiErr("network")
-        if (jid != null) JeypOff.keep(jid, b)
         val cut = Clips.apply(url, b)
         if (playing != key) return
         p.setMediaSource(source(cut)); p.prepare(); p.playbackParameters = PlaybackParameters(rate); p.play()

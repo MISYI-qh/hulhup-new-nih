@@ -35,7 +35,8 @@ self.addEventListener('fetch', (e) => {
       const c = await caches.open(P);
       try {
         const n = await fetch(r);
-        if (n.ok && !n.redirected) {
+        // halaman post hanya disalin untuk post yang disimpan (permintaan 'warm' dari aplikasi)
+        if (n.ok && !n.redirected && (!u.pathname.startsWith('/p/') || r.headers.get('x-hh-warm'))) {
           c.put(r, n.clone()); trim(c, 100);
           if (r.headers.get('x-hh-warm')) e.waitUntil(assets(n.clone()));
         }
@@ -44,7 +45,7 @@ self.addEventListener('fetch', (e) => {
         const h = (await c.match(r, { ignoreVary: true })) || (await c.match(u.pathname, { ignoreVary: true })) || (await c.match('/offline', { ignoreVary: true }));
         if (h) return h;
         const first = '/' + u.pathname.split('/')[1];
-        for (const k of await c.keys()) if (new URL(k.url).pathname.startsWith(first) && first.length > 1) return c.match(k, { ignoreVary: true });
+        if (first !== '/p') for (const k of await c.keys()) if (new URL(k.url).pathname.startsWith(first) && first.length > 1) return c.match(k, { ignoreVary: true });
         return (await c.match('/', { ignoreVary: true })) || new Response(OFF, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
       }
     })());

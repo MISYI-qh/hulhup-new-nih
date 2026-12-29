@@ -50,7 +50,7 @@ import kotlin.math.pow
     val s = Store; val sc = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }
     var lastHupsTap by remember { mutableLongStateOf(0L) }
-    var mode by remember { mutableIntStateOf((mode0 ?: s.homeMode).let { if (s.online || it == 4) it else 0 }.let { if (it == 4 && s.me == null) 0 else it }) }
+    var mode by remember { mutableIntStateOf((mode0 ?: s.homeMode).let { if (it == 4 && s.me == null) 0 else it }) }
     LaunchedEffect(Unit) { if (mode0 == 4 && s.me == null) go("/login") }
     @Suppress("UNUSED_EXPRESSION") s.rev
     LaunchedEffect(mode) { s.homeMode = mode }
@@ -155,7 +155,7 @@ import kotlin.math.pow
                         val bg by animateColorAsState(if (on) ink() else Color.Transparent, tween(260), label = "seg")
                         val wt by animateFloatAsState(if (on) 2.3f else 1f, tween(260), label = "segw")
                         Tap(Modifier.weight(wt), .97f, onTap = {
-                            if (i == 1 && !s.needNet()) return@Tap
+                            
                             if (i == 4) { if (s.me == null) { go("/login"); return@Tap } }
                             if (mode != i) { mode = i; lastHupsTap = 0L } else if (i == 1) { val n = System.currentTimeMillis(); if (n - lastHupsTap < 450) { s.hupsTick++; lastHupsTap = 0L } else lastHupsTap = n }
                         }) {

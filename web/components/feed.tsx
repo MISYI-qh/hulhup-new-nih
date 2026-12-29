@@ -30,7 +30,7 @@ export function HupsFeed({ filter, base = '/hups', header, initial }: { filter: 
 
   const load = useCallback(async () => {
     seedRef.current = Math.random().toString(36).slice(2, 10); seedCache.set(ck, seedRef.current);
-    try { const j = await Api.req('GET', path()); setItems(arr(j.items).map((e) => new A(e))); setPins(arr(j.pins).map((e) => new A(e))); pinCache.set(ck, arr(j.pins).map((e) => new A(e))); next.current = Number(j.next) || 0; setError(null); } catch (e) { setError(store.err(e)); }
+    try { const j = await Api.req('GET', path()); setItems(arr(j.items).map((e) => new A(e))); setPins(arr(j.pins).map((e) => new A(e))); pinCache.set(ck, arr(j.pins).map((e) => new A(e))); next.current = Number(j.next) || 0; setError(null); } catch (e) { if (!navigator.onLine) { setItems((l) => l.filter((x) => store.isOffline(x.id))); setPins([]); } setError(store.err(e)); }
     setLoading(false);
   }, [filter, base]);
   useEffect(() => {

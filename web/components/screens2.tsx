@@ -12,7 +12,7 @@ import { PostCard } from './post';
 import { JeypRow, NowBar, ShuffleBtn, loadJeyp, removeJeyp, stopShuffle, type JeypItem } from './jeyp';
 import LogoRefresh from './LogoRefresh';
 import { BirthField, StreakChip, UserTile } from './screens1';
-import { A, Api, U, arr, store, useStore } from '@/lib/store';
+import { A, Api, U, arr, store, useStore, ApiErr } from '@/lib/store';
 
 const useTick = () => { const [, set] = useState(0); return () => set((x) => x + 1); };
 
@@ -85,19 +85,21 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
   const [relCount, setRelCount] = useState(0), [relIn, setRelIn] = useState(0); const [view, setView] = useState(false); const scope = useRef({});
   const u = username ?? s.me?.username ?? null; const mine = !!u && u === s.me?.username;
   useEffect(() => () => store.leave(scope.current), []);
+  /** Offline: daftar post hanya boleh berisi yang disimpan (termasuk daftar bawaan dari server). */
+  const onlySaved = (l: A[]) => l.filter((a) => store.isOffline(a.id));
   const load = async () => {
     if (!u) return;
+    if (!navigator.onLine) { setList(onlySaved); setLiked(onlySaved); }
     try {
       const j = await Api.req('GET', `/users/${u}`);
       setUser(new U(j.user)); setList(arr(j.audios).map((e) => new A(e))); setLocked(j.locked === true); setRel({ status: 'none', type: '', ...(j.rel ?? {}) });
       if (mine) { const r = await Api.req('GET', '/me/relations'); setRelCount(arr(r?.active).length); setRelIn(arr(r?.incoming).length); setLiked(arr((await Api.req('GET', '/me/liked')).audios).map((e) => new A(e))); setSaved(arr((await Api.req('GET', '/me/saved')).audios).map((e) => new A(e))); }
       else { setRelCount(arr((await Api.req('GET', `/users/${u}/relations`)).items).length); setRelIn(0); }
       setErr(null);
-    } catch (e) { setErr(store.err(e)); }
+    } catch (e) { if (!(e instanceof ApiErr)) { setList(onlySaved); setLiked(onlySaved); setSaved([...store.offline].filter(() => mine)); } setErr(store.err(e)); }
     setLoading(false);
   };
   useEffect(() => { if (s.ready) { if (!seeded.current) setLoading(true); seeded.current = false; load(); } }, [u, s.ready, s.me?.username]);
-  if (!username && s.ready && !s.me) return <Screen><Empty icon="person_outline_rounded" text={`${s.t('guest')}\n${s.t('guest_note')}`} action={<button className="tap pbtn" style={{ width: 200 }} onClick={() => n.push('/login')}>{s.t('login')}</button>} /></Screen>;
 
   const follow = async () => { setBusy(true); try { const j = await Api.req('POST', `/users/${u}/follow`); user!.isFollowing = j.following; user!.followers = j.followers; } catch (e) { toast(store.err(e), { bad: true }); } setBusy(false); };
   const relReq = async (f: () => Promise<any>, ok: string) => { try { await f(); toast(ok); await load(); } catch (e) { toast(store.err(e), { bad: true }); } };
@@ -124,6 +126,7 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
   const [jl, setJl] = useState<JeypItem[]>([]); const [jdone, setJdone] = useState(false); const [jkind, setJkind] = useState('all');
   useEffect(() => () => { stopShuffle(); }, []);
   useEffect(() => { if (tab === 4) { setJdone(false); loadJeyp(u, '', 0, jkind).then((r) => setJl(r.items)).catch(() => {}).finally(() => setJdone(true)); } }, [tab, u, jkind]);
+  if (!username && s.ready && !s.me) return <Screen><Empty icon="person_outline_rounded" text={`${s.t('guest')}\n${s.t('guest_note')}`} action={<button className="tap pbtn" style={{ width: 200 }} onClick={() => n.push('/login')}>{s.t('login')}</button>} /></Screen>;
   const gone = (id: number) => { setList((c) => c.filter((e) => e.id !== id)); setLiked((c) => c.filter((e) => e.id !== id)); setSaved((c) => c.filter((e) => e.id !== id)); };
   return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : user ? <>{s.me ? <IconBtn n="flag_outlined" label={s.t('report')} onClick={() => reportSheet({ user: user.username })} /> : null}<IconBtn n="ios_share_rounded" label={s.t('profile_share')} onClick={() => shareUrl(`${location.origin}/@${u}`)} /></> : null}>
     {(loading || !s.ready) && !(initial?.user && user) ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>

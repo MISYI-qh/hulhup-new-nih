@@ -39,23 +39,15 @@ class JeypItem(j: org.json.JSONObject) {
     init { Clips.set("/jeyp/$id/file", j) }
 }
 
-/** Salinan offline audio Jeyp: yang diputar (maks 40, tertua dibuang) dan yang disimpan (tidak dibuang). */
+/** Salinan offline audio Jeyp: hanya yang disimpan. */
 object JeypOff {
     private val sp get() = Store.app.getSharedPreferences("hulhup", android.content.Context.MODE_PRIVATE)
     private fun pins(): Set<String> = try { sp.getStringSet("jy_pin", emptySet()) ?: emptySet() } catch (_: Exception) { emptySet() }
-    fun keep(id: Int, b: ByteArray) {
-        try {
-            if (!Offline.has("jy$id.audio")) Offline.save("jy$id.audio", b)
-            val pin = pins()
-            val old = Offline.files("jy").filter { it.name.removePrefix("jy").removeSuffix(".audio") !in pin }.sortedBy { it.lastModified() }
-            val all = Offline.files("jy").size
-            if (all > 40) old.take(all - 40).forEach { it.delete() }
-        } catch (_: Exception) {}
-    }
+    fun pinned(id: Int) = "$id" in pins()
     suspend fun pin(id: Int, on: Boolean) {
         try {
             val n = pins().toMutableSet()
-            if (on) { n.add("$id"); if (!Offline.has("jy$id.audio")) { val b = Api.bytes("/jeyp/$id/file"); if (b != null) Offline.save("jy$id.audio", b) } } else n.remove("$id")
+            if (on) { n.add("$id"); if (!Offline.has("jy$id.audio")) { val b = Api.bytes("/jeyp/$id/file"); if (b != null) Offline.save("jy$id.audio", b) } } else { n.remove("$id"); Offline.delete("jy$id.audio") }
             sp.edit().putStringSet("jy_pin", n).apply()
         } catch (_: Exception) {}
     }

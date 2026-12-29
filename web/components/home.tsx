@@ -110,9 +110,8 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2 | 4; init
   const [menu, setMenu] = useState(false); const [mode, setMode] = useState<number>(mode0 === 1 || mode0 === 2 || mode0 === 4 ? mode0 : store.homeMode); const busy = useRef(false); const lastTap = useRef(0);
   useEffect(() => { s.homeMode = mode; }, [mode]);
   useEffect(() => { if (s.ready && mode === 0) s.prime(); }, [s.ready, mode, s.filter]);
-  useEffect(() => { if (s.ready && !s.online && (mode === 1 || mode === 4)) setMode(0); }, [s.online, s.ready]);
   useEffect(() => { if (s.ready && !s.me && !Api.hasSession && mode === 4) { if (mode0 === 4) n.replace('/login'); else setMode(0); } }, [s.ready, s.me, mode]);
-  const setTab = (i: number) => { if ((i === 1 || i === 2) && !s.needNet()) return; if ((i === 2 || i === 4) && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); if (i === 4) s.refresh(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : i === 4 ? '/chat' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
+  const setTab = (i: number) => { if ((i === 2 || i === 4) && !s.me) { n.push('/login'); return; } if (mode !== i) { if (i === 1) keepFeed(); if (i === 4) s.refresh(); setMode(i); s.homeMode = i; lastTap.current = 0; history.replaceState(null, '', i === 1 ? '/hups' : i === 2 ? '/jeyp' : i === 4 ? '/chat' : '/'); } else if (i === 1) { const n = Date.now(); if (n - lastTap.current < 450) { lastTap.current = 0; dispatchEvent(new Event('hups-reload')); } else lastTap.current = n; } };
 
   const tap = async () => {
     if (busy.current) return; busy.current = true;

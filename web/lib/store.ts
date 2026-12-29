@@ -4,6 +4,9 @@ import { useSyncExternalStore } from 'react';
 import S from '@/content/i18n.json';
 import { API } from './api';
 import { getClip, setClip, type Range } from './clip';
+import { gate, strip } from './offlinegate';
+import { enc } from './code';
+import { netMsg } from './neterr';
 
 const T = S as unknown as Record<string, [string, string]>;
 export class ApiErr extends Error { constructor(public code: string) { super(code); } }
@@ -94,19 +97,21 @@ export const Api = {
     }
     if (p === '/register') body = { ...(body || {}), slot: '' };
     const ck = m === 'GET' ? Cache.key(p, this.token) : null;
-    if (ck && typeof navigator !== 'undefined' && navigator.onLine === false) { const c = await Cache.get(ck); if (c !== undefined) { Cache.hit(); return c; } }
+    const local = async () => { if (!ck) return undefined; const c = gate(p, await Cache.get(ck), store.saved(), JeypOff.map()); if (c !== undefined) Cache.hit(); return c; };
+    const off = () => Object.assign(new Error('network'), { op: `${m} ${p}` });
+    if (ck && typeof navigator !== 'undefined' && navigator.onLine === false) { const c = await local(); if (c !== undefined) return c; }
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), ms);
     try {
       const r = await fetch(API + p, { method: m, headers: this.headers(body == null ? undefined : 'application/json'), body: body == null ? undefined : JSON.stringify(body), signal: ctl.signal });
-      const j = await this.out(r);
-      if (ck) Cache.put(ck, j);
+      const j = await this.out(r).catch((e) => { if (ck && e instanceof ApiErr && e.code === 'not_found') Cache.del(ck); throw e; });
+      if (ck) { const ids = new Set(store.offline.map((o) => o.id)); const pm = /^\/posts\/(\d+)/.exec(p); if (!pm || ids.has(Number(pm[1])) || j?.post?.saved === true) Cache.put(ck, strip(j, (o) => ids.has(o.id) || o.saved === true)); }
       if ((p === '/login' || p === '/register' || p === '/auth/google') && typeof j?.token === 'string') this.setSession(j.token);
       if ((p === '/logout' && m === 'POST') || (p === '/me' && m === 'DELETE')) this.setSession(null);
       return j;
     } catch (e) {
       if (e instanceof ApiErr) throw e;
-      if (ck) { const c = await Cache.get(ck); if (c !== undefined) { Cache.hit(); return c; } }
-      throw new Error('network');
+      const c = await local(); if (c !== undefined) return c;
+      throw off();
     } finally { clearTimeout(to); }
   },
   async send(p: string, b: Blob | ArrayBuffer, type = 'application/octet-stream'): Promise<any> {
@@ -119,12 +124,13 @@ export const Api = {
     if (url.startsWith('file:') || url.startsWith('mem:')) return Offline.get(url.slice(url.indexOf(':') + 1));
     if (!url.startsWith('/')) return null;
     const c = this.media.get(url); if (c) return c;
+    const pf = /^\/audios\/(\d+)\/file(?:\?i=(\d+))?$/.exec(url);
+    if (pf && store.isOffline(Number(pf[1]))) { const o = await Offline.get(store.offKey(Number(pf[1]), Number(pf[2] ?? 0))); if (o) return o; }
     const jm = /^\/jeyp\/(\d+)\/file$/.exec(url);
     if (jm) { const o = await Offline.get(`jeyp${jm[1]}`); if (o) { JeypOff.touch(Number(jm[1])); return o; } }
-    const r = await fetch(API + url, { headers: this.headers() });
+    const r = await fetch(API + url, { headers: this.headers() }).catch(() => { throw Object.assign(new Error('network'), { op: 'FILE' }); });
     if (r.status !== 200) throw new ApiErr('network');
     const b = await r.blob();
-    if (jm) JeypOff.keep(Number(jm[1]), b);
     if (this.media.size >= 6) this.media.delete(this.media.keys().next().value!);
     this.media.set(url, b); return b;
   },
@@ -163,6 +169,19 @@ export const Cache = {
     } catch {}
   },
   async clear() { try { const d = await idb(); d.transaction('cache', 'readwrite').objectStore('cache').clear(); } catch {} },
+  async del(k: string) { try { const d = await idb(); d.transaction('cache', 'readwrite').objectStore('cache').delete(k); } catch {} },
+  /** Buang dari semua salinan post yang sudah tidak disimpan. */
+  async scrub(ids: Set<number>) {
+    try {
+      const d = await idb(); const q = d.transaction('cache', 'readwrite').objectStore('cache').openCursor();
+      q.onsuccess = () => {
+        const c = q.result; if (!c) return;
+        const pm = /\|\/posts\/(\d+)/.exec(String(c.key));
+        if (pm && !ids.has(Number(pm[1]))) c.delete(); else c.update({ ...c.value, j: strip(c.value.j, (o) => ids.has(o.id)) });
+        c.continue();
+      };
+    } catch {}
+  },
   hit() { try { dispatchEvent(new Event('hh:cache')); } catch {} },
 };
 // ---------- audio Jeyp offline (diputar / disimpan) ----------
@@ -204,7 +223,10 @@ export class Store {
 
   get taps() { return this.tapf[this.filter] ?? 0; }
   t = (k: string): string => { return (T[k] ?? [k, k])[this.lang === 'id' ? 0 : 1]; };
-  err(e: unknown): string { return e instanceof ApiErr ? (T[`e_${e.code}`] ? this.t(`e_${e.code}`) : this.t('e_server')) : this.t('e_network'); }
+  err(e: unknown): string {
+    if (e instanceof ApiErr && e.code !== 'network') return T[`e_${e.code}`] ? this.t(`e_${e.code}`) : this.t('e_server');
+    return netMsg((e as any)?.op ?? '', typeof navigator !== 'undefined' && navigator.onLine === false, this.lang);
+  }
   fmt(n: number) { const s = `${n}`, sep = this.lang === 'id' ? '.' : ','; let o = ''; for (let i = 0; i < s.length; i++) { if (i > 0 && (s.length - i) % 3 === 0) o += sep; o += s[i]; } return o; }
   ago(ms: number) { const m = Math.floor((Date.now() - ms) / 60000); if (m < 1) return this.t('ago_now'); if (m < 60) return `${m} ${this.t('ago_m')}`; const h = Math.floor(m / 60); return h < 24 ? `${h} ${this.t('ago_h')}` : `${Math.floor(h / 24)} ${this.t('ago_d')}`; }
   when(ms: number) {
@@ -217,6 +239,8 @@ export class Store {
   init() {
     if (this.ready || typeof window === 'undefined') return; this.ready = true;
     Api.token = ls.get('hulhup_token');
+    // profil terakhir langsung dipakai, supaya halaman sendiri & simpanan terbuka juga saat offline
+    if (Api.token) { try { const c = ls.get('me_cache'); if (c) this.me = new U(JSON.parse(c)); } catch {} }
     this.lang = (ls.get('lang') as any) === 'en' ? 'en' : 'id';
     this.mode = Math.min(2, Math.max(0, Number(ls.get('mode') ?? 0))) as any;
     this.remind = ls.get('remind') !== '0';
@@ -224,7 +248,6 @@ export class Store {
     this.bgmMuted = ls.get('bgm_muted') === '1';
     this.loadFilters();
     this.searches = ls.json<string[]>('search_hist', []);
-    try { this.offline = ls.json<any[]>('offline', []).map((j) => new A(j)); } catch {}
     this.pend = new Set(ls.json<string[]>('pend_count', []));
     this.online = navigator.onLine;
     addEventListener('online', () => { this.online = true; this.notify(); this.refresh(); this.flushCounts(); });
@@ -278,11 +301,15 @@ export class Store {
     if (!this.me || this.starting) return;
     try { await this.refresh(); if (this.unreadSocial > this.pushed) this.banner?.(this.t('push_unread').replace('{n}', `${this.unreadSocial}`)); this.pushed = this.unreadSocial; } catch {}
   }
-  private clear() { Api.setSession(null); this.me = null; this.loadFilters(); this.unread = 0; this.unreadSocial = 0; this.unreadChat = 0; this.pushed = 0; import('./chatlib').then((m) => m.chatWipe()).catch(() => {}); }
+  private clear() { Api.setSession(null); this.me = null; this.offline = []; this.offUser = ''; this.loadFilters(); this.unread = 0; this.unreadSocial = 0; this.unreadChat = 0; this.pushed = 0; import('./chatlib').then((m) => m.chatWipe()).catch(() => {}); }
   async auth(path: string, body: any) { const j = await Api.req('POST', path, body); this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); return j; }
   async authG(body: any) { const j = await Api.req('POST', '/auth/google', body); if (j?.user) { this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); } return j; }
   async logout() { try { await Api.req('POST', '/logout'); } catch {} this.clear(); await this.refresh(); }
-  async deleteAccount() { await Api.req('DELETE', '/me'); this.clear(); await this.refresh(); }
+  async deleteAccount() {
+    await Api.req('DELETE', '/me');
+    for (const a of [...this.offline]) await this.toggleOffline(a).catch(() => {});
+    ls.del(`offline:${this.offUser}`); ls.del('me_cache'); this.clear(); await this.refresh();
+  }
   setLang(l: 'id' | 'en') { this.lang = l; ls.set('lang', l); document.documentElement.lang = l; this.notify(); }
   setMode(m: 0 | 1 | 2) { this.mode = m; ls.set('mode', `${m}`); document.documentElement.dataset.theme = ['', 'light', 'dark'][m]; this.notify(); }
   setRemind(v: boolean) { this.remind = v; ls.set('remind', v ? '1' : '0'); this.notify(); if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); }
@@ -307,7 +334,7 @@ export class Store {
   }
   // Pilihan filter disimpan per akun, supaya ganti akun tidak membawa filter akun lain.
   private fkey(k: string) { return `${k}:${this.me?.username ?? ''}`; }
-  private loadFilters() {
+  private loadFilters() { this.loadOffline();
     const F = ['public', 'followers', 'following', 'both', 'friend', 'best', 'partner', 'family', 'relations', 'me'];
     const read = (k: string) => { const v = (this.me && ls.get(this.fkey(k))) || 'public'; return v.split(',').every((e) => F.includes(e) || /^L\d+$/.test(e)) ? v : 'public'; };
     this.filter = read('filter'); this.hupsFilter = read('hups_filter');
@@ -389,21 +416,38 @@ export class Store {
   countView(a: A) { this.count(a, 'view'); }
   needNet() { if (this.online) return true; this.banner?.(this.t('need_net')); return false; }
   isOffline(id: number) { return this.offline.some((o) => o.id === id); }
+  private offUser = '';
+  offKey(id: number, i: number) { return `off${this.offUser}.${id}_${i}`; }
+  saved(): any[] { return this.offline.map((o) => o.toJson()); }
+  private loadOffline() {
+    let u = this.me?.username ?? '';
+    if (!u && Api.token) { try { u = JSON.parse(ls.get('me_cache') ?? '{}').username ?? ''; } catch {} }
+    this.offUser = u; if (!u) { this.offline = []; return; }
+    const old = ls.get('offline'); if (old != null) { if (ls.get(`offline:${u}`) == null) ls.set(`offline:${u}`, old); ls.del('offline'); }
+    try { this.offline = ls.json<any[]>(`offline:${u}`, []).map((j) => new A(j)); } catch { this.offline = []; }
+  }
+  private saveOffline() { ls.set(`offline:${this.offUser}`, JSON.stringify(this.offline.map((o) => o.toJson()))); this.notify(); }
 
+  /** Salinan offline mengikuti "Simpan": semua berkas post ikut disimpan, batal simpan menghapus semuanya. */
   async toggleOffline(a: A) {
+    if (!this.offUser) return;
     const i = this.offline.findIndex((o) => o.id === a.id);
-    if (i >= 0) { await Offline.del(`off${a.id}`); this.offline.splice(i, 1); }
-    else {
-      const j: any = a.toJson();
-      if (a.url) { // post tanpa audio hanya menyimpan isinya
-        const b = await Api.bytes(a.url); if (!b) throw new ApiErr('server');
-        if (!(await Offline.put(`off${a.id}`, b))) throw new ApiErr('storage_full');
-        j.url = `mem:off${a.id}`;
-        j.files = (j.files as File[]).map((f, n) => n === 0 ? { ...f, url: j.url } : f);
-      }
-      this.offline.unshift(new A(j));
+    if (i >= 0) {
+      this.offline.splice(i, 1); this.saveOffline();
+      await Offline.del(`off${a.id}`); for (let n = 0; n < 16; n++) await Offline.del(this.offKey(a.id, n));
+      await Cache.scrub(new Set(this.offline.map((o) => o.id)));
+      try { await (await caches.open('hh-pages-v2')).delete(`/p/${enc(a.id)}`, { ignoreVary: true }); } catch {}
+      return;
     }
-    ls.set('offline', JSON.stringify(this.offline.map((o) => o.toJson()))); this.notify();
+    const j: any = a.toJson(); j.saved = true;
+    for (let n = 0; n < a.files.length; n++) {
+      const b = await Api.bytes(a.files[n].url); if (!b) continue;
+      if (!(await Offline.put(this.offKey(a.id, n), b))) throw new ApiErr('storage_full');
+    }
+    if (a.long && !j.text) { const d = await Api.req('GET', `/posts/${a.id}`).catch(() => null); if (d?.text) j.text = d.text; }
+    this.offline.unshift(new A(j)); this.saveOffline();
+    Api.req('GET', `/posts/${a.id}`).then(() => Api.req('GET', `/posts/${a.id}/comments`)).catch(() => {});
+    fetch(`/p/${enc(a.id)}`, { headers: { 'x-hh-warm': '1' } }).catch(() => {});
   }
 
   // ---------- pemutar ----------

@@ -14,7 +14,7 @@ import java.net.URLEncoder
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
 
-class ApiErr(val code: String) : Exception(code)
+class ApiErr(val code: String, var op: String = "") : Exception(code)
 
 /** Lapisan data (padanan Api/Remote di core.dart): satu-satunya pintu ke server. */
 object Api {
@@ -56,7 +56,7 @@ object Api {
 
     private fun exec(rq: Request): Pair<Int, ByteArray> {
         try { client.newCall(rq).execute().use { return it.code to (it.body?.bytes() ?: ByteArray(0)) } }
-        catch (e: ApiErr) { throw e } catch (e: Exception) { throw ApiErr("network") }
+        catch (e: ApiErr) { throw e } catch (e: Exception) { throw ApiErr("network", rq.method + " " + rq.url.toString().removePrefix(base)) }
     }
 
     private fun d2(v: Int) = v.toString().padStart(2, '0')
@@ -82,11 +82,15 @@ object Api {
         val cacheable = m == "GET" && ApiCache.ok(p)
         val tk = token
         val (code, bytes) = try { exec(rq) } catch (e: ApiErr) {
-            if (cacheable && e.code == "network") { val c = ApiCache.get(p, tk); if (c != null) { ApiCache.info(); return@withContext c } }
+            if (cacheable && e.code == "network") { val c = Gate.offline(p, ApiCache.get(p, tk), Store.offline.toList().map { it.toJson() }); if (c != null) { ApiCache.info(); return@withContext c } }
             throw e
         }
-        val j = out(code, bytes) as JSONObject
-        if (cacheable && code in 200..299) ApiCache.put(p, tk, j)
+        val j = try { out(code, bytes) as JSONObject } catch (e: ApiErr) { if (cacheable && e.code == "not_found") ApiCache.del(p, tk); throw e }
+        if (cacheable && code in 200..299) {
+            val ids = Store.offline.toList().map { it.id }.toSet()
+            val one = Regex("^/posts/(\\d+)").find(p)?.groupValues?.get(1)?.toIntOrNull()
+            if (one == null || one in ids || j.optJSONObject("post")?.optBoolean("saved") == true) ApiCache.put(p, tk, Gate.strip(j) { id, o -> id in ids || o?.optBoolean("saved") == true })
+        }
         if ((p == "/login" || p == "/register" || p == "/auth/google") && j.optString("token", "").isNotEmpty()) setSession(j.getString("token"))
         if ((p == "/logout" && m == "POST") || (p == "/me" && m == "DELETE")) setSession(null)
         j
@@ -106,10 +110,14 @@ object Api {
     suspend fun bytes(url: String): ByteArray? {
         if (url.startsWith("file:")) return Offline.read(url.substring(5))
         if (!url.startsWith("/")) return null
+        Regex("^/audios/(\\d+)/file(?:\\?i=(\\d+))?$").find(url)?.let { m ->
+            val id = m.groupValues[1].toInt()
+            if (Store.isOffline(id)) Offline.read(Store.offName(id, m.groupValues[2].toIntOrNull() ?: 0))?.let { return it }
+        }
         media[url]?.let { return it }
         val r = withContext(Dispatchers.IO) {
             val (c, bt) = exec(headers(Request.Builder().url(base + url), false).get().build())
-            if (c != 200) throw ApiErr("network"); bt
+            if (c != 200) throw ApiErr("network", "FILE"); bt
         }
         if (media.size >= 6) media.remove(media.keys.first())
         media[url] = r
