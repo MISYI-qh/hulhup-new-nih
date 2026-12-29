@@ -1332,8 +1332,8 @@
 "Accounts"
 ],
 "sec_audio": [
-"Audio",
-"Audio"
+"Postingan",
+"Posts"
 ],
 "n_streak": [
 "Kamu sudah masuk {n} hari berturut-turut",
@@ -2336,9 +2336,13 @@
 "Pesan ini digembok",
 "This message is locked"
 ],
-"chat_once_p": [
-"Pesan sekali liat",
-"View-once message"
+"chat_react_more": [
+    "Emoji lainnya",
+    "More emoji"
+  ],
+  "chat_once_p": [
+"Sekali liat",
+"View once"
 ],
 "chat_none_yet": [
 "Belum ada pesan",
@@ -2605,12 +2609,12 @@
 "Not opened yet"
 ],
 "chat_once_card": [
-"Pesan sekali liat — ketuk untuk membuka",
-"View-once message — tap to open"
+"Sekali liat",
+"View once"
 ],
 "chat_once_done": [
-"Pesan sekali liat · sudah dibuka",
-"View-once message · opened"
+"Sudah dibuka",
+"Already opened"
 ],
 "chat_once_app": [
 "Buka di aplikasi Hulhup",

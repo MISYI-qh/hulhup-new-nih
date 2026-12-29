@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
@@ -79,6 +80,10 @@ object ChatStore {
         thread(me, peer).delete(); Unit
     }
     suspend fun forgetAll(me: String) = io { userDir(me).deleteRecursively(); Unit }
+
+    suspend fun readOut(me: String): List<JSONObject> = io { try { JSONArray(File(userDir(me), "outbox.json").readText()).objects() } catch (_: Exception) { emptyList() } }
+    suspend fun writeOut(me: String, a: JSONArray) = io { write(File(userDir(me), "outbox.json"), a.toString().toByteArray()) }
+    suspend fun delMedia(me: String, id: String) = io { media(me, id).delete(); Unit }
 
     suspend fun getMedia(me: String, id: String): ByteArray? = io { media(me, id).let { if (it.isFile) it.readBytes() else null } }
     suspend fun putMedia(me: String, id: String, data: ByteArray) = io { write(media(me, id), data) }

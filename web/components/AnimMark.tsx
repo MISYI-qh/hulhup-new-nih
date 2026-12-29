@@ -12,7 +12,7 @@ export default function AnimMark({ width, auto, loop, slow, tapPlay, first, ms =
     const c = cv.current!, ctx = c.getContext('2d')!, s = st.current, dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.width = width * dpr * 1.6; c.height = H * dpr * 1.6; // ruang ekstra untuk lompat/putar
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
+    const dark = () => { const th = document.documentElement.dataset.theme; return th === 'dark' || (th !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };
     const cols = (): [string, string, string] => colors || (dark() ? ['#fff', '#5B47F5', '#5B47F5'] : ['#5B47F5', '#fff', '#4330D0']);
     const draw = (t: number) => {
       const m = markMotion(s.v, t);
@@ -45,7 +45,10 @@ export default function AnimMark({ width, auto, loop, slow, tapPlay, first, ms =
     io.observe(c);
     const vis = () => (document.visibilityState === 'visible' ? resume() : halt());
     document.addEventListener('visibilitychange', vis);
-    return () => { halt(); io.disconnect(); document.removeEventListener('visibilitychange', vis); };
+    // ikut tema aplikasi (bukan hanya tema HP): gambar ulang saat tema diganti
+    const mo = new MutationObserver(() => draw(1)), mq = matchMedia('(prefers-color-scheme: dark)'), re = () => draw(1);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); mq.addEventListener('change', re);
+    return () => { halt(); mo.disconnect(); mq.removeEventListener('change', re); io.disconnect(); document.removeEventListener('visibilitychange', vis); };
   }, [width, auto, loop, slow, ms, colors]);
   const box = { display: 'block', flex: 'none', maxWidth: 'none', minWidth: width * 1.6, width: width * 1.6, height: H * 1.6, margin: `${-H * .3}px ${-width * .3}px` } as const;
   return <canvas ref={cv} role="img" aria-label={label || 'Hulhup'} style={{ ...box, cursor: tapPlay ? 'pointer' : undefined }} onClick={tapPlay ? () => (cv.current as any)?._play?.() : undefined} />;

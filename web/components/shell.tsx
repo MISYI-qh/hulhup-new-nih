@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import AnimMark from './AnimMark';
 import { Overlays, TopBar, Loader, Empty, toast } from './ui';
 import { store, useStore } from '@/lib/store';
+import * as Outbox from '@/lib/outbox';
 
 /** Sembunyikan splash tanpa mencabutnya dari DOM: node ini milik React, mencabutnya manual membuat React error (NotFoundError) saat pindah halaman. */
 const gone = (el: HTMLElement) => { el.style.display = 'none'; };
@@ -19,7 +20,7 @@ export function Boot() {
     }));
   };
   useEffect(() => {
-    store.banner = (m) => toast(m); store.init();
+    store.banner = (m) => toast(m); store.init(); Outbox.start();
     const el = document.getElementById('splash'); if (!el) return;
     // Intro penuh (3400 ms, sekali per sesi): splash memudar sendiri lalu dilepas. Kunjungan lanjutan: logo diam, lepas saat siap.
     const full = !document.documentElement.classList.contains('ni');

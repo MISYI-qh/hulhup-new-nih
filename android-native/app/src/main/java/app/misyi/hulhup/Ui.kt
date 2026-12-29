@@ -80,15 +80,17 @@ val LocalDark = compositionLocalOf { false }
     Text(s, modifier, color = color, fontSize = size.sp, fontWeight = w, maxLines = maxLines, textAlign = align, fontFamily = Outfit, lineHeight = lh?.let { (if (it > 3f) it else it * size).sp } ?: TextUnit.Unspecified, letterSpacing = ls?.sp ?: TextUnit.Unspecified, overflow = overflow)
 
 /** Sentuhan dengan efek mengecil + getar halus (padanan Tap). */
-@Composable fun Tap(modifier: Modifier = Modifier, scale: Float = .94f, onTap: (() -> Unit)?, content: @Composable () -> Unit) {
+@Composable fun Tap(modifier: Modifier = Modifier, scale: Float = .94f, onTap: (() -> Unit)?, onLong: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val longNow by rememberUpdatedState(onLong)
     var d by remember { mutableStateOf(false) }
     val sc by animateFloatAsState(if (d) scale else 1f, tween(130, easing = FastOutSlowInEasing), label = "tap")
     val al by animateFloatAsState(if (d) .85f else 1f, tween(130), label = "tapa")
     val hap = LocalHapticFeedback.current
     var lastTap by remember { mutableLongStateOf(0L) }
-    Box(modifier.graphicsLayer { scaleX = sc; scaleY = sc; alpha = al }.pointerInput(onTap) {
-        detectTapGestures(onPress = { if (onTap != null) { d = true; tryAwaitRelease(); d = false } }, onTap = { if (onTap != null) { val n = System.currentTimeMillis(); if (n - lastTap < 350) return@detectTapGestures; lastTap = n; hap.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTap() } })
-    }) { content() }
+    Box(modifier.graphicsLayer { scaleX = sc; scaleY = sc; alpha = al }.then(if (onTap == null && onLong == null) Modifier else Modifier.pointerInput(onTap, onLong == null) {
+        // tanpa aksi sendiri, sentuhan diteruskan ke induk (mis. baris pesan bisa ditahan)
+        detectTapGestures(onLongPress = if (onLong == null) null else ({ hap.performHapticFeedback(HapticFeedbackType.LongPress); longNow?.invoke(); Unit }), onPress = { if (onTap != null) { d = true; tryAwaitRelease(); d = false } }, onTap = { if (onTap != null) { val n = System.currentTimeMillis(); if (n - lastTap < 350) return@detectTapGestures; lastTap = n; hap.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTap() } })
+    })) { content() }
 }
 
 @Composable fun IconBtn(icon: ImageVector, dot: Boolean = false, color: Color? = null, onTap: () -> Unit) =

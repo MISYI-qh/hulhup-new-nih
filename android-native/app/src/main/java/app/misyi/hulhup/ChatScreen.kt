@@ -42,11 +42,6 @@ private fun merge(old: List<Msg>, add: List<Msg>): List<Msg> {
     return m.values.sortedWith(compareBy<Msg>({ it.vis }, { it.id }))
 }
 
-private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String, once: Boolean): Msg {
-    val created = j.optLong("created")
-    return Msg(j.int("id"), true, kind, created, j.optLong("vis", created), false, 0L, once, false, 0L, j.optLong("expires"), media, CBody(body), true)
-}
-
 @Composable fun ChatPage(user: String) {
     val s = Store
     @Suppress("UNUSED_EXPRESSION") s.rev
@@ -63,12 +58,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
             Icon(i, null, Modifier.size(22.dp), tint = ink()); Spacer(Modifier.width(14.dp)); HText(s.t(k), 15.5f, FontWeight.SemiBold)
         }
     }
-    Column {
-        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            for (e in listOf("❤️", "😂", "👍", "😮", "😢", "🙏")) Tap(onTap = { done("r:$e") }) {
-                Box(Modifier.size(46.dp).background(if (e == mineReact) Brand.copy(alpha = .22f) else soft(), CircleShape), contentAlignment = Alignment.Center) { HText(e, 24f) }
-            }
-        }
+    ReactBar(mineReact, { done("r:$it") }) {
         item(Wi.reply_line, "chat_reply", "reply")
         if (m.body?.t == "text") item(Wi.content_copy_rounded, "chat_copy", "copy")
     }
@@ -85,6 +75,14 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         item(Wi.history_rounded, Store.t("call_history"), "log")
         item(Wi.tune_rounded, Store.t("chat_m_settings"), "set")
         item(Wi.trash_line, Store.t("delete"), "del")
+    }
+}
+
+@Composable private fun DeletePending(done: (String?) -> Unit) {
+    Column {
+        PBtn(Store.t("delete"), { done("del") }, icon = Wi.trash_line, color = Heart)
+        Spacer(Modifier.height(10.dp))
+        PBtn(Store.t("cancel"), { done(null) }, ghost = true)
     }
 }
 
@@ -106,7 +104,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     var loaded by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<String?>(null) }
     var msgs by remember { mutableStateOf<List<Msg>>(emptyList()) }
-    var local by remember { mutableStateOf<List<Msg>>(emptyList()) }
+    val local = Outbox.pending(user)
     var pending by remember { mutableStateOf<List<Msg>>(emptyList()) }
     var peerRead by remember { mutableLongStateOf(0L) }
     var peerDel by remember { mutableLongStateOf(0L) }
@@ -185,7 +183,6 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     }
     suspend fun poll() {
         if (!loaded || !synced) { loadFirst(); return }
-        if (local.any { it.st == "sending" }) return
         var q = since - 2000L
         val t = System.currentTimeMillis()
         val lk = msgs.filter { it.lockUntil in 1L..t && !it.hasEnv }
@@ -223,40 +220,15 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         }
     }
     BackHandler(enabled = selMode) { selMode = false; sel = emptySet() }
+    LaunchedEffect(user) {
+        Outbox.flush()
+        Outbox.sent.collect { x -> if (x.peer == user) { if (x.scheduled) poll() else msgs = merge(msgs, listOf(x.msg)) } }
+    }
 
     // ── kirim ──
-    fun enqueue(kind: String, meta: JSONObject, bytes: ByteArray?, prev: Bitmap?, o: JSONObject) {
-        val cid = E2e.newCid(); seq[0] = seq[0] + 1; val lid = -seq[0]
-        val once = o.optBoolean("once"); val sched = o.has("at")
-        val t0 = System.currentTimeMillis()
-        var up: Pair<String, String>? = null
-        fun put(st: String, retry: (() -> Unit)?) {
-            local = local.filter { it.id != lid } + Msg(lid, true, kind, t0, t0, false, 0L, once, false, 0L, 0L, "", CBody(meta), true, st, retry, prev)
-        }
-        var attempt: () -> Unit = {}
-        attempt = {
-            put("sending", null)
-            sc.launch {
-                try {
-                    var body = meta; var mid: String? = null
-                    if (bytes != null) {
-                        val u = up ?: Chat.uploadMedia(user, bytes).also { up = it }
-                        mid = u.first; body = JSONObject(meta.toString()).put("media", u.first).put("key", u.second)
-                    }
-                    val j = Chat.send(user, kind, body, cid, o, mid)
-                    Chat.rememberOwn(j.int("id"), body)
-                    local = local.filter { it.id != lid }
-                    if (!sched) msgs = merge(msgs, listOf(realMsg(j, kind, body, mid ?: "", once))) else poll()
-                } catch (e: Exception) {
-                    val code = (e as? ApiErr)?.code ?: ""
-                    if (code == "no_key") noKey = true
-                    toast(Chat.cerr(e), true)
-                    if (code == "blocked_by_me" || code == "cant_message" || code == "no_key") { local = local.filter { it.id != lid }; poll() }
-                    else put("failed", { attempt() })
-                }
-            }
-        }
-        attempt()
+    // pesan antre disimpan di HP oleh Outbox, jadi tetap ada walau halaman ditutup atau offline
+    fun enqueue(kind: String, meta: JSONObject, bytes: ByteArray?, o: JSONObject) = sc.launch {
+        try { Outbox.add(user, kind, meta, o, bytes) } catch (e: Exception) { toast(Chat.cerr(e), true) }
     }
     fun optsJson(kind: String): JSONObject {
         val o = JSONObject(); val t = System.currentTimeMillis()
@@ -268,24 +240,24 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     }
     fun withReply(meta: JSONObject): JSONObject {
         val r = reply
-        if (r != null) meta.put("reply", JSONObject().put("id", r.id).put("text", Chat.snippet(r.body).take(140)).put("mine", r.mine)) else meta.put("reply", JSONObject.NULL)
+        if (r != null) meta.put("reply", JSONObject().put("id", r.id).put("text", (if (r.once) s.t("chat_once_p") else Chat.snippet(r.body)).take(140)).put("mine", r.mine)) else meta.put("reply", JSONObject.NULL)
         return meta
     }
     fun sendText(t: String) {
         if (t.isEmpty()) return
-        enqueue("text", withReply(JSONObject().put("t", "text").put("text", t)), null, null, optsJson("text"))
+        enqueue("text", withReply(JSONObject().put("t", "text").put("text", t)), null, optsJson("text"))
         reply = null; opts.clear()
     }
     fun sendMedia(kind: String, meta: JSONObject, bytes: ByteArray, prev: Bitmap?) {
-        enqueue(kind, withReply(meta), bytes, prev, optsJson(kind))
+        enqueue(kind, withReply(meta), bytes, optsJson(kind))
         reply = null; opts.clear()
     }
 
     // ── tampilan ──
-    val visible = (msgs.filter { it.kind != "react" && !(it.expires in 1L..now) } + local).sortedWith(compareBy<Msg>({ it.vis }, { it.id }))
-    val reacts = remember(msgs) {
+    val visible = (msgs.filter { it.kind != "react" && !(it.expires in 1L..now) } + local.filter { it.kind != "react" }).sortedWith(compareBy<Msg>({ it.vis }, { it.id }))
+    val reacts = remember(msgs, Outbox.items) {
         val r = HashMap<Int, HashMap<Boolean, String>>()
-        for (m in msgs) {
+        for (m in msgs + local) {
             val b = m.body
             if (m.kind == "react" && b != null && b.t == "react" && !m.gone) {
                 val h = r.getOrPut(b.target) { HashMap() }
@@ -312,19 +284,18 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
     LaunchedEffect(newestKey) { if (newestKey != null && (listState.firstVisibleItemIndex <= 2 || lastMine)) listState.animateScrollToItem(0) }
 
     fun toggle(m: Msg) { sel = if (m.id in sel) sel - m.id else sel + m.id; if (sel.isEmpty()) selMode = false }
-    fun react(m: Msg, emoji: String) = sc.launch {
+    fun react(m: Msg, emoji: String) {
         val cur = reacts[m.id]?.get(true) ?: ""
         val em = if (cur == emoji) "" else emoji
-        val body = JSONObject().put("t", "react").put("target", m.id).put("emoji", em)
-        try {
-            val j = Chat.send(user, "react", body, E2e.newCid())
-            Chat.rememberOwn(j.int("id"), body)
-            msgs = merge(msgs, listOf(realMsg(j, "react", body, "", false)))
-        } catch (ex: Exception) { toast(Chat.cerr(ex), true) }
+        enqueue("react", JSONObject().put("t", "react").put("target", m.id).put("emoji", em), null, JSONObject())
     }
     fun tapMsg(m: Msg) {
         if (selMode) { toggle(m); return }
-        if (m.st.isNotEmpty() || m.gone || m.id <= 0) return
+        if (m.st.isNotEmpty()) { // masih antre: bisa dibatalkan
+            sc.launch { if (sheet<String> { done -> DeletePending(done) } == "del") Outbox.drop(m.id) }
+            return
+        }
+        if (m.gone || m.id <= 0) return
         sc.launch {
             val k = sheet<String> { done -> MsgActions(m, reacts[m.id]?.get(true) ?: "", done) } ?: return@launch
             if (k == "reply") reply = m
@@ -339,7 +310,7 @@ private fun realMsg(j: JSONObject, kind: String, body: JSONObject, media: String
         val canAll = chosen.all { it.mine && it.id > 0 && !it.gone && it.st.isEmpty() }
         val k = sheet<String> { done -> DeleteChoice(canAll, done) } ?: return@launch
         val ids = chosen.filter { it.id > 0 }.map { it.id }
-        local = local.filter { it.id !in sel }
+        sel.filter { it < 0 }.forEach { Outbox.drop(it) }
         if (ids.isNotEmpty()) {
             try {
                 Api.req("POST", "/chats/messages/delete", JSONObject().put("ids", JSONArray(ids)).put("scope", k))

@@ -13,13 +13,14 @@ import { prepAudio, prepImage } from '@/lib/mediaprep';
 import { clip } from '@/lib/format';
 import { Api, arr, ls, store, useStore } from '@/lib/store';
 import * as H from '@/lib/chatstore';
-import { newCid } from '@/lib/e2e';
+import * as O from '@/lib/outbox';
+import { ReactBar } from './react-picker';
 import { startCall } from '@/lib/call';
-import { archive, cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, sendBody, snippet, tickOf, uploadMedia, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
+import { archive, cerr, decode, mkMsg, mkPeer, pubOf, rememberOwn, reactBody, seen, snippet, tickOf, useChatKey, useNow, usePoll, isGone, mmss, type Body, type Msg, type Opts, type Peer, type Q } from '@/lib/chatlib';
 import { cachedPeer } from '@/lib/offlinesync';
 
 const CALLS_ENABLED = true; // tombol Telepon (docs/calls.md)
-const MAXLEN = 2000, REACTS = ['❤️', '😂', '👍', '😮', '😢', '🙏'];
+const MAXLEN = 2000;
 const cu = (u: string) => encodeURIComponent(u);
 const post = (p: string, b: any = {}) => Api.req('POST', p, b);
 
@@ -124,14 +125,14 @@ const sortMsgs = (l: Msg[]) => l.sort((a, b) => a.vis - b.vis || a.id - b.id);
 
 function Screen2({ user }: { user: string }) {
   const s = useStore(); const r = useRouter(); const t = s.t; const key = useChatKey();
-  const [peer, setPeer] = useState<Peer | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [sched, setSched] = useState<Msg[]>([]); const [pend, setPend] = useState<Msg[]>([]);
+  const [peer, setPeer] = useState<Peer | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [sched, setSched] = useState<Msg[]>([]); const [, setOb] = useState(0); const pend = O.pending(user);
   const [rd, setRd] = useState({ delivered: 0, read: 0 }); const [more, setMore] = useState(false); const [loaded, setLoaded] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [byMe, setByMe] = useState(false); const [can, setCan] = useState(true); const [noKey, setNoKey] = useState(false); const [older, setOlder] = useState(false); const [below, setBelow] = useState(false);
   const [reply, setReply] = useState<Q | null>(null); const [flash, setFlash] = useState(0); const [text, setText] = useState(''); const [vv, setVv] = useState({ h: 0, top: 0 });
   const [chips, setChips] = useState<Chips>(NOCHIP); const [sel, setSel] = useState<Set<number> | null>(null); const [lb, setLb] = useState(''); const [rec, setRec] = useState<null | { secs: number }>(null);
   const box = useRef<HTMLDivElement>(null), ta = useRef<HTMLTextAreaElement>(null), fCam = useRef<HTMLInputElement>(null), fGal = useRef<HTMLInputElement>(null), fAud = useRef<HTMLInputElement>(null);
   const srvMore = useRef(false), saving = useRef<Promise<unknown>>(Promise.resolve()), stick = useRef(true), want = useRef(true), anchor = useRef<number | null>(null), since = useRef(0), tick = useRef(0), busy = useRef(false), seq = useRef(0), prevKey = useRef(''), press = useRef<any>(0), held = useRef(false), lastIn = useRef(0);
-  const queue = useRef<Promise<unknown>>(Promise.resolve()); const runs = useRef(new Map<number, () => void>()); const recR = useRef<{ stop: (send: boolean) => void } | null>(null);
+  const recR = useRef<{ stop: (send: boolean) => void } | null>(null);
   const base = `/chats/${cu(user)}/messages`; const now = useNow(1000);
 
   const meta = (j: any) => {
@@ -191,8 +192,8 @@ function Screen2({ user }: { user: string }) {
   const unlockAt = useMemo(() => Math.min(Infinity, ...msgs.filter((m) => m.lockUntil > 0 && !m.hasEnv && !m.mine).map((m) => m.lockUntil)), [msgs]);
   useEffect(() => { if (unlockAt !== Infinity && now >= unlockAt) poll(); }, [now >= unlockAt]);
 
-  const react = useMemo(() => { const o = new Map<number, { me?: string; peer?: string }>(); for (const m of msgs) if (m.kind === 'react' && m.body?.t === 'react') { const e = o.get(m.body.target) ?? {}; if (m.mine) e.me = m.body.emoji; else e.peer = m.body.emoji; o.set(m.body.target, e); } return o; }, [msgs]);
-  const vis = useMemo(() => [...msgs.filter((m) => m.kind !== 'react' && !isGone(m, now) || (m.gone && m.kind !== 'react')), ...pend], [msgs, pend, Math.floor(now / 1000)]);
+  const react = useMemo(() => { const o = new Map<number, { me?: string; peer?: string }>(); for (const m of [...msgs, ...pend]) if (m.kind === 'react' && m.body?.t === 'react') { const e = o.get(m.body.target) ?? {}; if (m.mine) e.me = m.body.emoji; else e.peer = m.body.emoji; o.set(m.body.target, e); } return o; }, [msgs, pend.map((m) => m.k).join()]);
+  const vis = useMemo(() => [...msgs.filter((m) => m.kind !== 'react' && !isGone(m, now) || (m.gone && m.kind !== 'react')), ...pend.filter((m) => m.kind !== 'react')], [msgs, pend.map((m) => `${m.k}${m.st}`).join(), Math.floor(now / 1000)]);
 
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
@@ -209,24 +210,20 @@ function Screen2({ user }: { user: string }) {
 
   // ----- kirim -----
   const lost = (e: unknown) => { const c = (e as any)?.code; if (c === 'blocked_by_me' || c === 'cant_message' || c === 'no_key') { if (c === 'no_key') setNoKey(true); Api.req('GET', `${base}?since=${Date.now()}`).then(meta).catch(() => {}); } };
-  const enqueue = (kind: string, body: Body, o: Opts, prep?: () => Promise<{ media: string; patch: Partial<Body> }>) => {
-    const k = ++seq.current, cid = newCid(), nowMs = Date.now(); let up: { media: string; patch: Partial<Body> } | null = null;
-    const m: Msg = { id: 0, k, mine: true, kind, created: nowMs, vis: o.at ?? nowMs, gone: false, goneAt: 0, once: !!o.once, opened: false, lockUntil: o.lock_until ?? 0, expires: 0, media: '', body, hasEnv: true, st: 'sending' };
-    if (kind !== 'react') { want.current = true; setPend((c) => [...c, m]); }
-    const run = () => {
-      setPend((c) => c.map((x) => (x.k === k ? { ...x, st: 'sending' } : x)));
-      queue.current = queue.current.then(async () => {
-        try {
-          if (prep && !up) up = await prep();
-          const b = up ? ({ ...body, ...up.patch } as Body) : body;
-          const j = await sendBody(user, kind, b, cid, o, up?.media); rememberOwn(Number(j.id), b); runs.current.delete(k);
-          const done: Msg = { ...m, id: Number(j.id), created: Number(j.created) || nowMs, vis: Number(j.vis) || m.vis, expires: Number(j.expires) || 0, body: b, st: undefined, k: undefined, media: up?.media ?? '' };
-          setPend((c) => c.filter((x) => x.k !== k));
-          if (o.at) setSched((c) => sortMsgs([...c, done])); else setMsgs((c) => sortMsgs([...c.filter((x) => x.id !== done.id), done]));
-        } catch (e) { setPend((c) => c.map((x) => (x.k === k ? { ...x, st: 'failed' } : x))); toast(cerr(s, e), { bad: true }); lost(e); }
-      });
-    };
-    runs.current.set(k, run); run();
+  // pesan antre disimpan di perangkat oleh lib/outbox, jadi tetap ada walau halaman ditutup atau offline
+  useEffect(() => {
+    const a = O.subscribe(() => setOb((n) => n + 1));
+    const b = O.onSent((peer, done, scheduled) => {
+      if (peer !== user) return;
+      if (scheduled) setSched((c) => sortMsgs([...c, done])); else setMsgs((c) => sortMsgs([...c.filter((x) => x.id !== done.id), done]));
+    });
+    O.setErrorHandler((e) => { toast(cerr(s, e), { bad: true }); lost(e); });
+    O.flush();
+    return () => { a(); b(); O.setErrorHandler(() => {}); };
+  }, [user]);
+  const enqueue = (kind: string, body: Body, o: Opts, bytes?: Uint8Array) => {
+    if (kind !== 'react') want.current = true;
+    O.add(user, kind, body, o, bytes).catch((e) => toast(cerr(s, e), { bad: true }));
   };
   const opts = (media: boolean): Opts | null => {
     const n = Date.now(), o: Opts = {};
@@ -244,7 +241,7 @@ function Screen2({ user }: { user: string }) {
     if (!f) return; if (!can || byMe || noKey) return; const o = opts(true); if (!o) return;
     try {
       const { blob } = await prepImage(f); const bmp = await createImageBitmap(blob); const w = bmp.width, h = bmp.height; bmp.close?.(); const bytes = new Uint8Array(await blob.arrayBuffer());
-      enqueue('image', { t: 'image', media: '', key: '', mime: blob.type || 'image/jpeg', w, h, reply }, o, async () => { const u = await uploadMedia(user, bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+      enqueue('image', { t: 'image', media: '', key: '', mime: blob.type || 'image/jpeg', w, h, reply }, o, bytes); setReply(null); clearAfter(true);
     } catch (e) { toast(t((e as any)?.message === 'too_big' ? 'chat_e_too_big' : 'chat_e_bad_file'), { bad: true }); }
   };
   const audLen = (f: Blob) => new Promise<number>((res) => { const u = URL.createObjectURL(f), a = new Audio(); a.preload = 'metadata'; const d = (v: number) => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => d(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => d(0); a.src = u; });
@@ -253,7 +250,7 @@ function Screen2({ user }: { user: string }) {
     const secs = await audLen(f); const kecil = secs <= 180 || f.size > 4 * 1024 * 1024 - 64 ? await prepAudio(f) : null; const isi: Blob = kecil?.blob ?? f;
     if (isi.size > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; }
     const bytes = new Uint8Array(await isi.arrayBuffer());
-    enqueue('audio', { t: 'audio', media: '', key: '', mime: isi.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, async () => { const u = await uploadMedia(user, bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+    enqueue('audio', { t: 'audio', media: '', key: '', mime: isi.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, bytes); setReply(null); clearAfter(true);
   };
   const startRec = async () => {
     if (!can || byMe || noKey) return; const MR = (window as any).MediaRecorder; if (!MR || !navigator.mediaDevices?.getUserMedia) { toast(t('chat_e_no_mic'), { bad: true }); return; }
@@ -269,24 +266,29 @@ function Screen2({ user }: { user: string }) {
       const secs = Math.max(1, Math.round((Date.now() - t0) / 1000)), blob = new Blob(chunks, { type: (mr.mimeType || mime || 'audio/webm').split(';')[0] }), o = opts(true); if (!o) return;
       const wave = Array.from({ length: 40 }, (_, i) => { const a = Math.floor((i * amp.length) / 40), z = Math.max(a + 1, Math.floor(((i + 1) * amp.length) / 40)); let m = 0; for (let j = a; j < z && j < amp.length; j++) m = Math.max(m, amp[j]); return Math.min(31, Math.round(Math.sqrt(m) * 31)); });
       const bytes = new Uint8Array(await blob.arrayBuffer()); if (bytes.length > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; }
-      enqueue('voice', { t: 'voice', media: '', key: '', mime: blob.type, secs, wave, reply }, o, async () => { const u = await uploadMedia(user, bytes); return { media: u.id, patch: { media: u.id, key: u.key } as Partial<Body> }; }); setReply(null); clearAfter(true);
+      enqueue('voice', { t: 'voice', media: '', key: '', mime: blob.type, secs, wave, reply }, o, bytes); setReply(null); clearAfter(true);
     };
     recR.current = { stop: (send) => { go = send; if (mr.state !== 'inactive') mr.stop(); } }; mr.start(); setRec({ secs: 0 });
   };
   useEffect(() => () => recR.current?.stop(false), []);
-  const retry = (m: Msg) => m.k && runs.current.get(m.k)?.();
-  const discard = (m: Msg) => { if (m.k) runs.current.delete(m.k); setPend((c) => c.filter((x) => x.k !== m.k)); };
+  const retry = (m: Msg) => m.k && O.retry(m.k);
+  const discard = (m: Msg) => { if (m.k) O.drop(m.k); };
 
   // ----- aksi pesan -----
-  const toQ = (m: Msg): Q => ({ id: m.id, text: clip(snippet(m.body, s), 140), mine: m.mine });
+  const quoteText = (m: Msg) => (m.once ? t('chat_once_p') : snippet(m.body, s));
+  const toQ = (m: Msg): Q => ({ id: m.id, text: clip(quoteText(m), 140), mine: m.mine });
   const doReact = (m: Msg, e: string) => { const cur = react.get(m.id)?.me; enqueue('react', reactBody(m.id, cur === e ? '' : e), {}); };
   const actions = async (m: Msg) => {
-    if (m.gone || !m.id || m.st || !m.body) return; const cur = react.get(m.id)?.me; const tx = m.body.t === 'text' ? m.body.text : '';
+    if (m.st === 'sending') { // masih antre (belum ada internet): bisa dibatalkan
+      const v = await sheet<string>((close) => <div><button className="tap opt" style={{ color: 'var(--heart)' }} onClick={() => close('del')}><TrashIc size={22} color="var(--heart)" /><span style={{ flex: 1 }}>{t('chat_delete')}</span></button></div>);
+      if (v === 'del') discard(m); return;
+    }
+    if (m.gone || !m.id || m.st || (!m.body && !m.once)) return; const cur = react.get(m.id)?.me; const tx = m.body?.t === 'text' ? m.body.text : '';
     const v = await sheet<string>((close) => <div>
-      <div className="sh-n" style={{ margin: '0 0 12px 4px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{clip(snippet(m.body, s), 90)}</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 4, marginBottom: 12 }}>{REACTS.map((e) => <button key={e} className="tap" onClick={() => close(`r:${e}`)} aria-label={e} style={{ flex: 1, height: 48, borderRadius: 24, fontSize: 26, background: cur === e ? 'color-mix(in srgb, var(--brand) 22%, transparent)' : 'var(--soft)' }}>{e}</button>)}</div>
+      <div className="sh-n" style={{ margin: '0 0 12px 4px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{clip(quoteText(m), 90)}</div>
+      <ReactBar cur={cur} moreLabel={t('chat_react_more')} pick={(e) => close(`r:${e}`)}>
       <button className="tap opt" onClick={() => close('reply')}><ReplyIc size={22} /><span style={{ flex: 1 }}>{t('chat_reply')}</span></button>
-      {tx ? <button className="tap opt" onClick={() => close('copy')}><Icon n="content_copy_rounded" size={22} /><span style={{ flex: 1 }}>{t('chat_copy')}</span></button> : null}</div>);
+      {tx ? <button className="tap opt" onClick={() => close('copy')}><Icon n="content_copy_rounded" size={22} /><span style={{ flex: 1 }}>{t('chat_copy')}</span></button> : null}</ReactBar></div>);
     if (v === 'reply') { setReply(toQ(m)); ta.current?.focus(); } else if (v === 'copy') toast(t((await copyText(tx)) ? 'chat_copied' : 'e_server')); else if (v?.startsWith('r:')) doReact(m, v.slice(2));
   };
   const hold = (m: Msg) => ({
@@ -378,9 +380,9 @@ function Screen2({ user }: { user: string }) {
   const quote = (m: Msg, q: Q) => { const qm = m.mine ? q.mine : !q.mine; return <div onClick={(e) => { e.stopPropagation(); q.id && jump(q.id); }} role="button" style={{ margin: '-2px -6px 6px', padding: '6px 10px', borderRadius: 12, borderLeft: '3px solid currentColor', background: m.mine ? 'color-mix(in srgb, var(--bg) 16%, transparent)' : 'color-mix(in srgb, var(--ink) 8%, transparent)', cursor: 'pointer', fontSize: 13.5, lineHeight: 1.3 }}>
     <div style={{ fontWeight: 800, opacity: .8, fontSize: 12 }}>{qm ? t('chat_you') : name}</div><div style={{ opacity: .85, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{clip(q.text, 160)}</div></div>; };
   const content = (m: Msg): { node: React.ReactNode; bare?: boolean } => {
-    const b = m.body, mine = m.mine, kindLbl = t(m.kind === 'image' ? 'chat_p_photo_n' : m.kind === 'audio' ? 'chat_p_audio_n' : 'chat_p_voice_n');
+    const b = m.body, mine = m.mine;
     if (m.gone) return { node: <div className="row2" style={{ gap: 10 }}><TrashIc size={20} /><div><div style={{ fontStyle: 'italic' }}>{t('chat_gone')}</div>{m.goneAt ? <div style={{ fontSize: 12, opacity: .8 }}>{t('chat_gone_at').replace('{t}', hm(m.goneAt, s.lang))}</div> : null}</div></div> };
-    if (m.once) return mine ? { node: <div className="row2" style={{ gap: 10 }}><OnceIc size={22} /><div><div style={{ fontWeight: 700 }}>{kindLbl} · {t('chat_once_w')}</div><div style={{ fontSize: 12, opacity: .8 }}>{t(m.opened ? 'chat_once_opened' : 'chat_once_unopened')}</div></div></div> }
+    if (m.once) return mine ? { node: <div className="row2" style={{ gap: 10 }}><OnceIc size={22} /><div><div style={{ fontWeight: 700 }}>{t('chat_once_p')}</div><div style={{ fontSize: 12, opacity: .8 }}>{t(m.opened ? 'chat_once_opened' : 'chat_once_unopened')}</div></div></div> }
       : { node: <div className="row2" style={{ gap: 10 }}><OnceIc size={24} /><div><div style={{ fontWeight: 700 }}>{t(m.opened ? 'chat_once_done' : 'chat_once_card')}</div>{m.opened ? null : <div style={{ fontSize: 12.5, opacity: .85 }}>{t('chat_once_app')}</div>}</div></div> };
     if (m.lockUntil > now && !b) return { node: <div className="row2" style={{ gap: 10 }}><span style={{ width: 34, height: 34, borderRadius: '50%', background: 'color-mix(in srgb, var(--ink) 12%, transparent)', display: 'grid', placeItems: 'center' }}><LockIc size={18} /></span><div><div style={{ fontWeight: 700 }}>{t('chat_locked')}</div><div style={{ fontSize: 12, opacity: .85 }}>{t('chat_locked_until').replace('{t}', dt(m.lockUntil))}</div></div></div> };
     if (!b) return { node: <span style={{ fontStyle: 'italic' }}>{t('chat_undecryptable')}</span> };
@@ -413,14 +415,14 @@ function Screen2({ user }: { user: string }) {
           <div className="cmsg row2" data-mid={m.id || undefined} onClick={sel ? () => tap(m) : undefined} style={{ gap: 10, marginTop: head1 && !newDay && i ? 10 : 2, justifyContent: mine ? 'flex-end' : 'flex-start', alignItems: 'flex-start' }}>
             {sel ? <span role="checkbox" aria-checked={chosen} style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', alignSelf: 'center', border: `2px solid ${chosen ? 'var(--brand)' : 'var(--sub)'}`, background: chosen ? 'var(--brand)' : 'transparent', display: 'grid', placeItems: 'center', color: '#fff', order: -1 }}>{chosen ? <Icon n="check_rounded" size={16} /> : null}</span> : null}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: mine ? 'flex-end' : 'flex-start', minWidth: 0, maxWidth: sel ? '100%' : '78%', flex: sel ? 1 : undefined }}>
-              <div className={`cb${mine && !plain ? ' cmine' : ''}`} style={{ ...bubble, position: 'relative', opacity: m.st === 'sending' ? .65 : 1, boxShadow: flash === m.id && m.id ? '0 0 0 3px color-mix(in srgb, var(--brand) 45%, transparent)' : badm ? 'inset 0 0 0 1.5px var(--heart)' : 'none', marginBottom: emo.length ? 10 : 0, cursor: 'pointer' }}
+              <div className={`cb${mine && !plain ? ' cmine' : ''}`} style={{ ...bubble, position: 'relative', boxShadow: flash === m.id && m.id ? '0 0 0 3px color-mix(in srgb, var(--brand) 45%, transparent)' : badm ? 'inset 0 0 0 1.5px var(--heart)' : 'none', marginBottom: emo.length ? 10 : 0, cursor: 'pointer' }}
                 {...(sel ? {} : hold(m))} onClick={sel ? undefined : () => tap(m)}>
                 {c.node}
                 {emo.length ? <span aria-label={emo.join(' ')} style={{ position: 'absolute', bottom: -12, [mine ? 'left' : 'right']: 8, display: 'flex', gap: 2, padding: '1px 5px', borderRadius: 11, background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,.28)', fontSize: 14, lineHeight: '20px' }}>{emo.map((e, k) => <span key={k}>{e}</span>)}</span> : null}</div>
               {m.expires > now && !m.gone ? <div className="row2" style={{ gap: 4, margin: '4px 6px 0', fontSize: 11.5, color: 'var(--sub)', fontWeight: 600 }}><TtlIc size={13} />{t('chat_expires').replace('{d}', dur(m.expires - now, t))}</div> : null}
               {m.lockUntil > now && m.body && mine ? <div className="row2" style={{ gap: 4, margin: '4px 6px 0', fontSize: 11.5, color: 'var(--sub)', fontWeight: 600 }}><LockIc size={13} />{t('chat_locked_until').replace('{t}', dt(m.lockUntil))}</div> : null}
-              {tail ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 4px 0', fontSize: 11.5, color: badm ? 'var(--heart)' : 'var(--sub)', fontWeight: 600 }}>
-                {m.st === 'sending' ? t('chat_sending') : badm ? <><span>{t('chat_failed')}</span><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => retry(m)}>{t('chat_retry')}</button><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => discard(m)}>{t('chat_discard')}</button></>
+              {tail || m.st ? <div style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '3px 4px 0', fontSize: 11.5, color: badm ? 'var(--heart)' : 'var(--sub)', fontWeight: 600 }}>
+                {m.st === 'sending' ? <><span>{hm(m.vis, s.lang)}</span><span aria-label={t('chat_sending')} title={t('chat_sending')} style={{ display: 'grid' }}><Icon n="schedule_rounded" size={13} /></span></> : badm ? <><span>{t('chat_failed')}</span><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => retry(m)}>{t('chat_retry')}</button><button className="tap" style={{ fontWeight: 800, textDecoration: 'underline' }} onClick={() => discard(m)}>{t('chat_discard')}</button></>
                   : <><span>{hm(m.vis, s.lang)}</span>{tk ? <Ticks n={tk as 1 | 2 | 3} /> : null}</>}</div> : null}</div></div></div>;
       })}</div>;
   };

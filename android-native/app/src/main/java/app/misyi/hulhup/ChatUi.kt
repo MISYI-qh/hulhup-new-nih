@@ -17,6 +17,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -232,7 +233,9 @@ private suspend fun buildRows(): List<CRow> {
 
 @Composable private fun ChatRowView(r: CRow, selMode: Boolean, selected: Boolean, onTap: () -> Unit, onLong: () -> Unit) {
     val s = Store
-    Row(Modifier.fillMaxWidth().background(if (r.unread > 0) Brand.copy(alpha = .08f) else Color.Transparent).tapLong(onTap, onLong).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    val b = r.unread > 0
+    // tata letak sama dengan web: jam di pojok kanan, angka belum dibaca di bawahnya
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(24.dp)).background(if (b) Brand.copy(alpha = .09f) else Color.Transparent).tapLong(onTap, onLong).padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selMode) {
             Box(Modifier.padding(end = 12.dp).size(24.dp).background(if (selected) Brand else Color.Transparent, CircleShape).border(2.dp, if (selected) Brand else sub(), CircleShape), contentAlignment = Alignment.Center) {
                 if (selected) Icon(Wi.check_rounded, null, Modifier.size(16.dp), tint = Color.White)
@@ -242,19 +245,22 @@ private suspend fun buildRows(): List<CRow> {
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                HText(r.peer.name, 16f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                if (r.peer.verified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 4.dp).size(15.dp), tint = badgeTint(r.peer.username))
-                Spacer(Modifier.weight(1f))
-                HText(s.`when`(r.time), 12f, if (r.unread > 0) FontWeight.ExtraBold else FontWeight.Medium, if (r.unread > 0) Brand else sub())
+                HText(r.peer.name, 16f, if (b) FontWeight.ExtraBold else FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
+                if (r.peer.verified) Icon(Wi.verified_rounded, null, Modifier.padding(start = 6.dp).size(15.dp), tint = badgeTint(r.peer.username))
             }
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (r.mine) { CTick(r.tick, 15.dp); Spacer(Modifier.width(4.dp)) }
-                HText(r.preview, 14f, if (r.unread > 0) FontWeight.ExtraBold else FontWeight.Normal, if (r.unread > 0) ink() else sub(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (r.unread > 0) Box(Modifier.padding(start = 8.dp).defaultMinSize(22.dp, 22.dp).background(Brand, CircleShape).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                    HText(if (r.unread > 99) "99+" else "${r.unread}", 12f, FontWeight.ExtraBold, Color.White, maxLines = 1)
-                }
+                if (r.mine) { CTick(r.tick, 15.dp); Spacer(Modifier.width(5.dp)) }
+                HText(r.preview, 14f, if (b) FontWeight.Bold else FontWeight.Normal, if (b) ink() else sub(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(horizontalAlignment = Alignment.End) {
+            HText(s.`when`(r.time), 12f, if (b) FontWeight.Bold else FontWeight.Medium, if (b) ink() else sub(), maxLines = 1)
+            Spacer(Modifier.height(6.dp))
+            if (b) Box(Modifier.defaultMinSize(22.dp, 22.dp).background(Brand, CircleShape).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                HText(if (r.unread > 99) "99+" else "${r.unread}", 12f, FontWeight.ExtraBold, Color.White, maxLines = 1)
+            } else Spacer(Modifier.height(22.dp))
         }
     }
 }

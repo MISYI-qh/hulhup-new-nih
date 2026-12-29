@@ -250,8 +250,8 @@ private fun mimeForAudio(bytes: ByteArray, ext: String): String = mimeOf(bytes) 
                     if (prep) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp) else Icon(Wi.add_rounded, null, Modifier.size(26.dp), tint = ink())
                 }
             }
-            Box(Modifier.weight(1f).padding(horizontal = 10.dp).heightIn(min = 48.dp).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
-                if (text.isEmpty()) HText(s.t("chat_hint"), 15.5f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp).heightIn(min = 48.dp).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.CenterStart) {
+                if (text.isEmpty()) HText(s.t("chat_hint"), 15f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicTextField(text, { text = it.take(4000) }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 15.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), maxLines = 5)
             }
             if (text.isBlank()) Tap(onTap = { sc.launch { startRec() } }) { Box(Modifier.size(48.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.mic_rounded, null, Modifier.size(24.dp), tint = ink()) } }

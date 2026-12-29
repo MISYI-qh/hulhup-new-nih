@@ -29,6 +29,8 @@ export function loadKey(force = false): Promise<void> {
 }
 /** Kunci pribadi sesi ini (undefined bila terkunci); dipakai sinyal panggilan. */
 export const keyPriv = (): CryptoKey | undefined => ks.priv;
+/** Kunci publik akun ini, tanpa perlu internet (untuk menyimpan salinan sendiri). */
+export async function selfPub(): Promise<Uint8Array> { if (ks.pub) return E.unb64(ks.pub); return (await pubOf(store.me!.username)).pub; }
 export function useChatKey(): KeySt {
   const [, f] = useState(0); const me = store.me?.username;
   useEffect(() => { const u = () => f((x) => x + 1); ksL.add(u); return () => { ksL.delete(u); }; }, []);
@@ -118,6 +120,10 @@ export const reactBody = (target: number, emoji: string): Body => ({ t: 'react',
 
 // ---------- media (terenkripsi) ----------
 const mediaCache = new Map<string, Promise<string>>();
+/** Unggah media yang sudah terenkripsi. */
+export async function uploadRaw(to: string, data: ArrayBuffer): Promise<string> {
+  const j = await Api.send(`/chats/media?to=${encodeURIComponent(to)}`, data); return `${j.id}`;
+}
 export async function uploadMedia(to: string, bytes: Uint8Array): Promise<{ id: string; key: string }> {
   const { key, data } = await E.encryptMedia(bytes); if (data.length > 4 * 1024 * 1024) throw bad('too_big');
   const j = await Api.send(`/chats/media?to=${encodeURIComponent(to)}`, data as any); H.putMedia(store.me!.username, `${j.id}`, new Uint8Array(data).buffer as ArrayBuffer).catch(() => {}); return { id: `${j.id}`, key };

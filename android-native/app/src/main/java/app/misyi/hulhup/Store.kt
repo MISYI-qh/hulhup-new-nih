@@ -75,6 +75,14 @@ object Store {
     fun t(k: String): String { val v = Strings.S[k] ?: return k; return v[if (lang == "id") 0 else 1] }
     fun err(e: Throwable): String = if (e is ApiErr) (if (Strings.S.containsKey("e_${e.code}")) t("e_${e.code}") else t("e_server")) else t("e_network")
 
+    /** Siapan minimal untuk tugas latar belakang (tanpa pemutar suara atau penyegaran akun). */
+    fun background(c: Context) {
+        if (::app.isInitialized) return
+        app = c.applicationContext
+        sp = app.getSharedPreferences("hulhup", Context.MODE_PRIVATE)
+        Api.init(app); Offline.init(app); ChatStore.init(app)
+    }
+
     fun init(c: Context) {
         app = c.applicationContext
         sp = app.getSharedPreferences("hulhup", Context.MODE_PRIVATE)
@@ -112,7 +120,7 @@ object Store {
         val c = cm.getNetworkCapabilities(cm.activeNetwork); c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     } catch (_: Exception) { true }
 
-    private fun connChanged(on: Boolean) = scope.launch { if (on != online) { online = on; poke(); if (on) { refresh(); flushCounts(); JeypCount.flush() } } }
+    private fun connChanged(on: Boolean) = scope.launch { if (on != online) { online = on; poke(); if (on) { refresh(); flushCounts(); JeypCount.flush(); Outbox.flush() } } }
 
     // ── Waktu ──
     fun ago(ms: Long): String {

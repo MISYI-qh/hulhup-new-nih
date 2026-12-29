@@ -81,6 +81,7 @@ object Chat {
         pubKeys.clear(); decoded.clear(); knownOwn.clear()
         synchronized(raw) { raw.clear() }
         synchronized(bmps) { bmps.clear() }
+        Outbox.reset()
         E2e.wipeLocal()
     }
 
@@ -159,8 +160,8 @@ object Chat {
     }
 
     /** Kirim satu pesan: dua envelope (milikku + lawan). [o] = opsi (once, lock_until, at, ttl). */
-    suspend fun send(to: String, kind: String, body: JSONObject, cid: String, o: JSONObject? = null, media: String? = null): JSONObject {
-        val me = Store.me?.username ?: throw ApiErr("unauthorized")
+    suspend fun send(to: String, kind: String, body: JSONObject, cid: String, o: JSONObject? = null, media: String? = null, from: String? = null): JSONObject {
+        val me = from ?: Store.me?.username ?: throw ApiErr("unauthorized")
         val plain = body.toString()
         for (i in 0..1) {
             val a = pubOf(me, i > 0); val b = pubOf(to, i > 0)

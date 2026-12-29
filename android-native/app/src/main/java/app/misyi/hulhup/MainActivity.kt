@@ -94,7 +94,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); Plat.googleResumed() }
-    override fun onStart() { super.onStart(); Calls.appFg(true); Chat.presence(true) }
+    override fun onStart() { super.onStart(); Calls.appFg(true); Chat.presence(true); Outbox.flush() }
     override fun onStop() { Calls.appFg(false); Chat.presence(false); super.onStop() }
 
     private fun callWindow(on: Boolean) {

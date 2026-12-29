@@ -49,3 +49,10 @@ export async function forgetAll(me: string) {
 }
 export const getMedia = (me: string, id: string) => run<ArrayBuffer | undefined>('media', 'readonly', (s) => s.get([me, id]));
 export const putMedia = (me: string, id: string, data: ArrayBuffer) => run<void>('media', 'readwrite', (s) => { s.put(data, [me, id]); });
+
+// Antrean kirim (pesan yang belum sampai ke server). Disimpan di store 'media' dengan kunci [me, 'ob_<cid>'], ikut terhapus oleh forgetAll.
+const outRange = (me: string) => IDBKeyRange.bound([me, 'ob_'], [me, 'ob_\uffff']);
+export const listOut = <T>(me: string) => run<T[]>('media', 'readonly', (s) => s.getAll(outRange(me)));
+export const putOut = (me: string, cid: string, v: unknown) => run<void>('media', 'readwrite', (s) => { s.put(v, [me, `ob_${cid}`]); });
+export const delOut = (me: string, cid: string) => run<void>('media', 'readwrite', (s) => { s.delete([me, `ob_${cid}`]); });
+export const delMedia = (me: string, id: string) => run<void>('media', 'readwrite', (s) => { s.delete([me, id]); });

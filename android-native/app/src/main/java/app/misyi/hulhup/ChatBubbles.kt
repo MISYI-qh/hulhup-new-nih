@@ -68,11 +68,11 @@ fun emojiOnly(t: String): Boolean {
                     when {
                         m.gone -> DeletedBubble(m)
                         locked -> LockedBubble(m)
-                        m.once -> OnceCard(m, onOnce)
+                        m.once -> OnceCard(m, selMode, onLong, onOnce)
                         b == null -> Plain(m.mine, s.t("chat_cant"), italic = true)
                         b.t == "text" -> if (bare) HText(b.text, 40f) else Quoted(m.mine, b) { Text1(m.mine, b.text) }
-                        b.t == "image" -> ImageBubble(m, b, onImage)
-                        b.t == "audio" || b.t == "voice" -> AudioBubble(m, b)
+                        b.t == "image" -> ImageBubble(m, b, selMode, onLong, onImage)
+                        b.t == "audio" || b.t == "voice" -> AudioBubble(m, b, selMode, onLong)
                         else -> Plain(m.mine, s.t("chat_cant"), italic = true)
                     }
                     if (reacts.isNotEmpty()) Row(Modifier.align(if (m.mine) Alignment.BottomStart else Alignment.BottomEnd).offset(y = 12.dp).background(Color.White, CircleShape).border(1.dp, Color(0x22000000), CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)) {
@@ -150,12 +150,11 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
 }
 
-@Composable private fun OnceCard(m: Msg, onOnce: (Msg) -> Unit) {
+@Composable private fun OnceCard(m: Msg, selMode: Boolean, onLong: () -> Unit, onOnce: (Msg) -> Unit) {
     val s = Store
-    val b = m.body
-    val label = if (m.mine) s.t(when (b?.t) { "image" -> "chat_once_photo"; "audio" -> "chat_once_audio"; "voice" -> "chat_once_voice"; else -> "chat_once_p" }) else s.t(if (m.opened) "chat_once_done" else "chat_once_tap")
-    val on = !m.mine && !m.opened
-    Tap(onTap = if (on) ({ onOnce(m) }) else null) {
+    val label = s.t(if (!m.mine && m.opened) "chat_once_done" else "chat_once_p")
+    val on = !m.mine && !m.opened && !selMode
+    Tap(onTap = if (on) ({ onOnce(m) }) else null, onLong = if (on) onLong else null) {
         Row(Modifier.widthIn(max = 290.dp).clip(bubbleShape(m.mine)).background(if (m.mine) bubbleBg(true) else soft()).padding(12.dp, 10.dp, 14.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Wi.once_line, null, Modifier.size(24.dp), tint = if (m.mine) bgOf() else ink())
             Spacer(Modifier.width(10.dp))
@@ -167,7 +166,7 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
 }
 
-@Composable private fun ImageBubble(m: Msg, b: CBody, onImage: (Msg) -> Unit) {
+@Composable private fun ImageBubble(m: Msg, b: CBody, selMode: Boolean, onLong: () -> Unit, onImage: (Msg) -> Unit) {
     var bmp by remember(m.id, m.media) { mutableStateOf<Bitmap?>(m.prev) }
     var failed by remember(m.id, m.media) { mutableStateOf(false) }
     LaunchedEffect(m.id, m.media) {
@@ -175,18 +174,18 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
     val ratio = if (b.w > 0 && b.h > 0) (b.w.toFloat() / b.h).coerceIn(.6f, 1.8f) else 1f
     val cur = bmp
-    Tap(onTap = if (cur != null) ({ onImage(m) }) else null, scale = .98f) {
+    val open = cur != null && !selMode
+    Tap(onTap = if (open) ({ onImage(m) }) else null, scale = .98f, onLong = if (open) onLong else null) {
         Box(Modifier.width(230.dp).aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(soft()), contentAlignment = Alignment.Center) {
             if (cur != null) Image(cur.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else if (failed) Icon(Wi.broken_image_outlined, null, Modifier.size(30.dp), tint = sub())
             else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = ink(), strokeWidth = 2.dp)
-            if (m.st == "sending") Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp) }
         }
     }
 }
 
 /** Pil hitam: tombol putar, gelombang batang, durasi. */
-@Composable fun AudioBubble(m: Msg, b: CBody) {
+@Composable fun AudioBubble(m: Msg, b: CBody, selMode: Boolean = false, onLong: (() -> Unit)? = null) {
     val s = Store; val sc = rememberCoroutineScope()
     val pk = 1_000_000 + m.id
     @Suppress("UNUSED_EXPRESSION") s.rev
@@ -196,15 +195,16 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     val bars: List<Int> = if (b.wave.size >= 8) b.wave else List(40) { i -> 6 + ((i * 7) % 13) }
     val fg = bgOf(); val dim = bgOf().copy(alpha = .35f)
     Row(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(26.dp)).background(ink()).padding(8.dp, 8.dp, 16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Tap(onTap = {
-            if (m.media.isEmpty() || loading) return@Tap
+        val play: () -> Unit = play@{
+            if (m.media.isEmpty() || loading) return@play
             sc.launch {
                 if (on) { s.stop(); return@launch }
                 loading = true
                 try { val bytes = Chat.mediaBytes(m.media, b.key); s.playBytes(pk, bytes, false) { } } catch (e: Exception) { toast(Chat.cerr(e), true) }
                 loading = false
             }
-        }) {
+        }
+        Tap(onTap = if (selMode) null else play, onLong = if (selMode) null else onLong) {
             Box(Modifier.size(40.dp).background(fg, CircleShape), contentAlignment = Alignment.Center) {
                 if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = ink(), strokeWidth = 2.dp)
                 else Icon(if (on) Wi.pause_rounded else Wi.play_arrow_rounded, null, Modifier.size(26.dp), tint = ink())
