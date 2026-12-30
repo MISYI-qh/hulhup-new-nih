@@ -1,3 +1,4 @@
+import { bisaCepat, opusOgg } from './opusfast';
 /** Kompres foto/video di perangkat sebelum diunggah (server maks 4 MB). */
 export async function prepImage(f: File): Promise<{ blob: Blob; secs: number; blur?: string }> {
   const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' } as any);
@@ -16,6 +17,9 @@ export async function prepImage(f: File): Promise<{ blob: Blob; secs: number; bl
   return { blob: b, secs: 1, blur };
 }
 
+/** Perlu dikompres? Dengan encoder cepat: selalu. Tanpa itu (peramban lama) kompres berjalan selama durasi audio, jadi hanya untuk yang pendek atau kebesaran. */
+export const perluKompres = async (secs: number, size: number, maks: number) => secs <= 180 || size > maks || bisaCepat();
+
 /** Paket untuk server: 'DKS1' + 1 (sidecar) + panjang(4, BE) + metadata + berkas yang disimpan. */
 export function packMeta(meta: Uint8Array, stored: Uint8Array): Uint8Array {
   if (9 + meta.length + stored.length > 4_300_000) return stored; // berkas asli hanya ikut bila muat dalam satu kiriman
@@ -26,6 +30,8 @@ export function packMeta(meta: Uint8Array, stored: Uint8Array): Uint8Array {
 /** Audio dari berkas: rekam ulang jadi mono 32 kbps (Opus bila browser bisa). Berjalan selama durasi audio.
  *  Mengembalikan null bila gagal atau hasilnya tidak lebih kecil, supaya berkas asli yang dipakai. */
 export async function prepAudio(f: Blob, start = 0, cut = 0): Promise<{ blob: Blob; ext: string } | null> {
+  const cepat = await opusOgg(f, start, cut);
+  if (cepat) return cut > 0 || cepat.size < f.size ? { blob: cepat, ext: 'ogg' } : null; // sudah kecil: berkas asli yang dipakai
   const mt = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'].find((t) => (window as any).MediaRecorder?.isTypeSupported?.(t));
   if (!mt) return null;
   let ctx: AudioContext | null = null;

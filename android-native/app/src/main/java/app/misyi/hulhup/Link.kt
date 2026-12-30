@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,37 +68,70 @@ fun openLink(raw: String) {
     Nav.go(Screen("browser") { BrowserPage(u.toString()) })
 }
 
+/** Peramban Hulhup: kapsul alamat di atas, dermaga melayang di bawah dengan tombol "mata Hulhup" untuk membagikan halaman jadi post. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable fun BrowserPage(url: String) {
     var progress by remember { mutableIntStateOf(0) }; var title by remember { mutableStateOf("") }; var cur by remember { mutableStateOf(url) }
     var wv by remember { mutableStateOf<WebView?>(null) }
-    val host = try { Uri.parse(cur).host ?: "" } catch (_: Exception) { "" }
+    var back by remember { mutableStateOf(false) }; var fwd by remember { mutableStateOf(false) }
+    val host = (try { Uri.parse(cur).host ?: "" } catch (_: Exception) { "" }).removePrefix("www.")
+    val secure = cur.startsWith("https://"); val loading = progress < 100
+    val line = ink().copy(alpha = .08f)
     BackHandler { val w = wv; if (w != null && w.canGoBack()) w.goBack() else Nav.back() }
     Column(Modifier.fillMaxSize().background(bgOf())) {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(Wi.close_rounded) { Nav.back() }
-            Column(Modifier.weight(1f)) {
-                HText(title.ifEmpty { host }, 15f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                HText(host, 12f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundBtn(Wi.close_rounded) { Nav.back() }
+            Row(Modifier.weight(1f).padding(horizontal = 8.dp).height(46.dp).background(soft(), RoundedCornerShape(23.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Icon(if (secure) Wi.lock_rounded else Wi.language_rounded, null, Modifier.size(13.dp), tint = if (secure) Brand else sub())
+                Spacer(Modifier.width(7.dp))
+                Column(Modifier.weight(1f, fill = false)) {
+                    HText(host, 14f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (title.isNotEmpty() && title != host) HText(title, 11f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            IconBtn(Wi.refresh_rounded) { wv?.reload() }
-            IconBtn(Wi.content_copy_rounded) { Plat.copy(cur); toast(Store.t("link_copied")) }
-            IconBtn(Wi.open_in_new_rounded) { Plat.openExternal(cur) }
+            RoundBtn(if (loading) Wi.close_rounded else Wi.refresh_rounded) { if (loading) { wv?.stopLoading(); progress = 100 } else wv?.reload() }
         }
-        if (progress < 100) LinearProgressIndicator(progress = { progress / 100f }, Modifier.fillMaxWidth().height(2.dp), color = ink(), trackColor = Color.Transparent)
-        AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { c ->
+        Box(Modifier.fillMaxWidth().height(2.5.dp).background(line)) {
+            if (loading) Box(Modifier.fillMaxWidth(progress.coerceIn(6, 100) / 100f).fillMaxHeight().background(Brand, RoundedCornerShape(2.dp)))
+        }
+        AndroidView(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(), factory = { c ->
             WebView(c).apply {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { val s = r.url.scheme; return !(s == "http" || s == "https" || s == "about") }
-                    override fun onPageFinished(v: WebView, u: String?) { title = v.title ?: ""; cur = v.url ?: cur }
+                    override fun doUpdateVisitedHistory(v: WebView, u: String?, isReload: Boolean) { cur = u ?: cur; back = v.canGoBack(); fwd = v.canGoForward() }
+                    override fun onPageFinished(v: WebView, u: String?) { title = v.title ?: ""; cur = v.url ?: cur; back = v.canGoBack(); fwd = v.canGoForward() }
                 }
-                webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView, p: Int) { progress = p } }
+                webChromeClient = object : WebChromeClient() {
+                    override fun onProgressChanged(v: WebView, p: Int) { progress = p }
+                    override fun onReceivedTitle(v: WebView, t: String?) { title = t ?: "" }
+                }
                 loadUrl(url); wv = this
             }
         }, onRelease = { it.destroy() })
+        Box(Modifier.fillMaxWidth().height(1.dp).background(line))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp).height(62.dp).background(soft(), RoundedCornerShape(31.dp)).padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            DockBtn(Icons.Rounded.ArrowBackIosNew, back) { wv?.goBack() }
+            DockBtn(Icons.Rounded.ArrowForwardIos, fwd) { wv?.goForward() }
+            Tap(onTap = { if (Store.needNet()) { if (Store.me == null) go("/login") else { val link = cur; Nav.go(Screen("/new") { ComposePage(link) }) } } }) {
+                Row(Modifier.height(50.dp).background(Brand, RoundedCornerShape(25.dp)).padding(start = 14.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    key(loading) { AnimMark(34.dp, auto = true, loop = loading, slow = !loading, first = 0, colors = listOf(Color.White, Brand, BrandDeep)) }
+                    Spacer(Modifier.width(9.dp))
+                    HText("Post", 15f, FontWeight.ExtraBold, color = Color.White)
+                }
+            }
+            DockBtn(Wi.content_copy_rounded, true) { Plat.copy(cur); toast(Store.t("link_copied")) }
+            DockBtn(Wi.open_in_new_rounded, true) { Plat.openExternal(cur) }
+        }
     }
 }
+
+@Composable private fun RoundBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, onTap: () -> Unit) =
+    Tap(onTap = onTap) { Box(Modifier.size(46.dp).background(soft(), CircleShape), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = ink()) } }
+
+@Composable private fun DockBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, on: Boolean, onTap: () -> Unit) =
+    Tap(onTap = { if (on) onTap() }) { Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(21.dp), tint = ink().copy(alpha = if (on) 1f else .25f)) } }
 
 // ───────── Pratinjau tautan di post ─────────
 enum class UrlKind { Image, Video, Audio, Page }

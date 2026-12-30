@@ -12,7 +12,7 @@ import { Pick, reportSheet, uploadAud, audSplit, withLabels } from './aud';
 import { Avatar, PostMedia, MentionBar, MentionText, QuoteSlot, pullQuote, quoteRef } from './rich';
 import { TopicTag, PostFiles, bgmUrl, OwnerRow, PostActions, Wave, commentLink, mmss, postMenu, shareUrl } from './post';
 import { A, ApiErr, Api, arr, store, useStore } from '@/lib/store';
-import { packMeta, prepAudio, prepImage } from '@/lib/mediaprep';
+import { packMeta, perluKompres, prepAudio, prepImage } from '@/lib/mediaprep';
 import { packAvatar } from './screens2';
 import { kindOfUrl, proxied } from '@/lib/links';
 import { fmtFull } from './dtpick';
@@ -170,8 +170,7 @@ export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
     const secs = await new Promise<number | null>((res) => { const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; a.onloadedmetadata = () => { URL.revokeObjectURL(u); res(isFinite(a.duration) ? Math.round(a.duration) : null); }; a.onerror = () => res(null); a.src = u; setTimeout(() => res(null), 4000); });
     if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; }
     au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.max(1, secs) * 1000); setSibuk(true);
-    // kompres ulang berjalan selama durasi audio: untuk audio panjang yang sudah muat, langsung dipakai
-    const kecil = secs <= 180 || f.size > MAKS_BERKAS ? await prepAudio(f) : null; setSibuk(false);
+    const kecil = await perluKompres(secs, f.size, MAKS_BERKAS) ? await prepAudio(f) : null; setSibuk(false);
     asli.current = kecil ? f : undefined;
     setBlob(kecil?.blob ?? f); setExt(kecil?.ext ?? (f.name.split('.').pop() || 'm4a').toLowerCase());
   };

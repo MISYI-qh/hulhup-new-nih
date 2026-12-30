@@ -36,12 +36,13 @@ test('alur utama', async () => {
   assert.equal((await call('POST', `/audios/${r.audio.id}/like`, { token: b })).likes, 0);
   await call('POST', `/audios/${r.audio.id}/like`, { token: b });
   assert.equal((await call('GET', '/me', { token: a })).unread_social, 1);
-  // putar & lihat: 1 per akun walau diulang
+  // lihat: 1 per akun walau diulang; putar: tiap putaran dihitung
   for (let i = 0; i < 3; i++) { await call('POST', `/audios/${r.audio.id}/play`, { token: b }); await call('POST', `/audios/${r.audio.id}/view`, { token: b }); }
   const pv = await call('POST', `/audios/${r.audio.id}/play`, { token: b });
-  assert.deepEqual([pv.plays, pv.views, pv.counted], [1, 1, false]);
+  assert.deepEqual([pv.plays, pv.views, pv.counted], [4, 1, true]);
+  assert.equal((await call('POST', `/audios/${r.audio.id}/play`, { token: b, body: { n: 3 } })).plays, 7);
   const pv2 = await call('POST', `/audios/${r.audio.id}/view`, { token: a });
-  assert.deepEqual([pv2.plays, pv2.views, pv2.counted], [1, 2, true]);
+  assert.deepEqual([pv2.plays, pv2.views, pv2.counted], [7, 2, true]);
   assert.equal((await call('POST', `/audios/${r.audio.id}/play`)).ok, false);
   // file akses
   assert.ok((await call('GET', `/audios/${r.audio.id}/file`, { token: b })).binary);

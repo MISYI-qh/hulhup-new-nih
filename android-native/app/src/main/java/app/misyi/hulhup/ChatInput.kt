@@ -132,7 +132,11 @@ private fun mimeForAudio(bytes: ByteArray, ext: String): String = mimeOf(bytes) 
         try { f?.delete() } catch (_: Exception) {}
         if (bytes != null && bytes.isNotEmpty()) {
             val meta = JSONObject().put("t", "voice").put("mime", "audio/mp4").put("secs", maxOf(1, (ms + 500) / 1000)).put("wave", JSONArray(waveOf(amps.toList())))
-            onMedia("voice", meta, bytes, null)
+            sc.launch { // dikompres dulu (Opus 32k); gagal atau malah membesar: rekaman asli
+                val kecil = Kompres.audio(Store.app, bytes)?.takeIf { it.size < bytes.size }
+                if (kecil != null) meta.put("mime", "audio/ogg")
+                onMedia("voice", meta, kecil ?: bytes, null)
+            }
         } else if (send) toast(s.t("chat_rec_short"), true)
     }
     suspend fun startRec() {
@@ -192,11 +196,9 @@ private fun mimeForAudio(bytes: ByteArray, ext: String): String = mimeOf(bytes) 
             val secs = Plat.audioSecs(bytes, ext)
             if (secs == null) { toast(s.t("e_bad_file"), true); return }
             var mime = mimeForAudio(bytes, ext)
-            if (bytes.size > 3_900_000) {
-                val small = Kompres.audio(Store.app, bytes)
-                if (small == null || small.size > 3_900_000) { toast(s.t("chat_e_too_big"), true); return }
-                bytes = small; mime = "audio/ogg"
-            }
+            val small = Kompres.audio(Store.app, bytes)?.takeIf { it.size < bytes.size }
+            if (small != null) { bytes = small; mime = "audio/ogg" }
+            if (bytes.size > 3_900_000) { toast(s.t("chat_e_too_big"), true); return }
             onMedia("audio", JSONObject().put("t", "audio").put("mime", mime).put("name", name).put("secs", secs), bytes, null)
         } finally { prep = false }
     }

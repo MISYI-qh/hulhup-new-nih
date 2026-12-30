@@ -9,7 +9,7 @@ import { Empty, IconBtn, PBtn, confirmDlg, sheet, toast } from './ui';
 import { Avatar, MentionText, Verified } from './rich';
 import { KeyGate } from './chatkey';
 import { AudioPill, BlockIc, EncImg, Lightbox, LockIc, OnceIc, PhoneIc, ReplyIc, Sk, Ticks, TrashIc, TtlIc, copyText, dayKey, dur, hm, loc, onlyEmoji, pickTime } from './chatui';
-import { prepAudio, prepImage } from '@/lib/mediaprep';
+import { perluKompres, prepAudio, prepImage } from '@/lib/mediaprep';
 import { clip } from '@/lib/format';
 import { Api, arr, ls, store, useStore } from '@/lib/store';
 import * as H from '@/lib/chatstore';
@@ -247,7 +247,7 @@ function Screen2({ user }: { user: string }) {
   const audLen = (f: Blob) => new Promise<number>((res) => { const u = URL.createObjectURL(f), a = new Audio(); a.preload = 'metadata'; const d = (v: number) => { URL.revokeObjectURL(u); res(v); }; a.onloadedmetadata = () => d(isFinite(a.duration) ? Math.round(a.duration) : 0); a.onerror = () => d(0); a.src = u; });
   const sendAudio = async (f?: File | null) => {
     if (!f || !can || byMe || noKey) return; const o = opts(true); if (!o) return;
-    const secs = await audLen(f); const kecil = secs <= 180 || f.size > 4 * 1024 * 1024 - 64 ? await prepAudio(f) : null; const isi: Blob = kecil?.blob ?? f;
+    const secs = await audLen(f); const kecil = await perluKompres(secs, f.size, 4 * 1024 * 1024 - 64) ? await prepAudio(f) : null; const isi: Blob = kecil?.blob ?? f;
     if (isi.size > 4 * 1024 * 1024 - 64) { toast(t('chat_e_too_big'), { bad: true }); return; }
     const bytes = new Uint8Array(await isi.arrayBuffer());
     enqueue('audio', { t: 'audio', media: '', key: '', mime: isi.type || 'audio/mpeg', name: f.name.slice(0, 80), secs, reply }, o, bytes); setReply(null); clearAfter(true);

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Hulhup', short_name: 'Hulhup', description: 'Hulhup adalah media sosial acak: ketuk satu tombol, temukan post dari siapa saja. Berisi tulisan, audio, foto, dan voting, plus Hups, chat, dan telepon suara. Produk Misyi.', id: '/', start_url: '/?src=pwa', scope: '/',
+    name: 'Hulhup', short_name: 'Hulhup', description: 'Hulhup adalah media sosial acak: ketuk satu tombol, lihat postingan acak dari siapa saja. Berisi tulisan, audio, foto, dan voting, plus Hups, chat, dan telepon suara. Produk Misyi.', id: '/', start_url: '/?src=pwa', scope: '/',
     display: 'standalone', orientation: 'portrait', background_color: '#ffffff', theme_color: '#ffffff', lang: 'id',
     icons: [
       { src: '/icons/Icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

@@ -793,7 +793,7 @@ async function markViewed(t, postId, userId) {
   if (r.rowCount) await t.query(HITUNG.tambah_view, [postId]);
 }
 
-// Putar / lihat: hanya akun masuk, dan tiap akun dihitung 1 kali per post (ulang berapa kali pun tidak menambah).
+// Hanya akun masuk. Lihat: 1 kali per akun per post. Putar: tiap putaran menambah 1 (sama dengan Jeyp), bukan per akun.
 for (const kind of ['play', 'view']) {
   route('POST', new RegExp(`^\\/audios\\/(\\d+)\\/${kind}$`), async (c, m) => {
     const u = c.need();
@@ -802,6 +802,11 @@ for (const kind of ['play', 'view']) {
     if (!a || a.hidden) throw new ApiErr('not_found', 404);
     await openPost(a.id, c); // di luar audiens: tidak bisa menambah hitungan atau mengintip angkanya
     if (kind === 'play' && !putarDihitung(a.plan ? planOf(a).every((x) => x === 'bgm') : a.bgm, a.n_audio)) return { plays: 0, views: 0, counted: false }; // teks saja dan backsound tidak punya hitungan putar
+    if (kind === 'play') { // n: putaran yang tertunda saat offline, dikirim sekaligus
+      const n = Math.min(50, Math.max(1, Math.floor(Number(c.body?.n) || 1)));
+      const x = await one('update audios set plays=plays+$2 where id=$1 returning plays, views', [a.id, n]);
+      return { plays: x.plays, views: x.views, counted: true };
+    }
     return tx(async (t) => {
       const r = await t.query(HITUNG[`catat_${kind}`], [a.id, u.id]);
       if (r.rowCount) await t.query(HITUNG[`tambah_${kind}`], [a.id]);

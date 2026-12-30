@@ -408,11 +408,30 @@ export class Store {
   }
   flushCounts() {
     if (!this.me) return;
+    this.flushPlays();
     for (const k of ls.json<string[]>('pend_count', [])) this.pend.add(k);
     for (const k of [...this.pend]) { const m = /^(play|view)(\d+)$/.exec(k); if (!m) { this.pend.delete(k); continue; } this.send(null, m[1], Number(m[2])); }
   }
   pendingJeyp: { id: number; title: string; secs: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean } | null = null;
-  countPlay(a: A) { if (a.files.some((f) => f.kind === 'audio' && !f.bgm)) this.count(a, 'play'); }
+  countPlay(a: A) {
+    if (!this.me || a.id <= 0 || !a.files.some((f) => f.kind === 'audio' && !f.bgm)) return;
+    const q = ls.json<Record<string, number>>('post_plays', {}); q[a.id] = (q[a.id] || 0) + 1; ls.set('post_plays', JSON.stringify(q));
+    a.plays++; this.notify(); this.flushPlays(a);
+  }
+  private playsBusy = false;
+  /** Setiap putaran dihitung; yang belum terkirim (offline) diantre dan dikirim sekaligus. */
+  private async flushPlays(a?: A) {
+    if (!this.me || this.playsBusy) return; this.playsBusy = true;
+    try {
+      for (let guard = 0; guard < 100; guard++) {
+        const [id, c] = Object.entries(ls.json<Record<string, number>>('post_plays', {}))[0] ?? []; if (!id) break;
+        const n = Math.min(50, c!);
+        try { const j = await Api.req('POST', `/audios/${id}/play`, { n }); if (a && `${a.id}` === id) { a.plays = Number(j.plays ?? a.plays); this.notify(); } }
+        catch (e) { if (!(e instanceof ApiErr) || e.code.includes('rate') || e.code.includes('many')) return; } // jaringan: coba lagi nanti
+        const q = ls.json<Record<string, number>>('post_plays', {}), left = (q[id] || 0) - n; if (left > 0) q[id] = left; else delete q[id]; ls.set('post_plays', JSON.stringify(q));
+      }
+    } finally { this.playsBusy = false; }
+  }
   countView(a: A) { this.count(a, 'view'); }
   needNet() { if (this.online) return true; this.banner?.(this.t('need_net')); return false; }
   isOffline(id: number) { return this.offline.some((o) => o.id === id); }
@@ -486,7 +505,7 @@ export class Store {
   }
   setRate(r: number) { this.rate = r; if (this.p) this.p.playbackRate = r; ls.set('rate', `${r}`); this.notify(); }
   cycleRate() { const r = [.5, .75, 1, 1.25, 1.5, 2]; const i = r.findIndex((e) => e >= this.rate - .001); this.setRate(r[(i + 1) % r.length]); }
-  async play(a: A, o: { force?: boolean; loop?: boolean; scope?: unknown } = {}) { this.countPlay(a); return this.playUrl(a.id, a.url, o); }
+  async play(a: A, o: { force?: boolean; loop?: boolean; scope?: unknown } = {}) { if (o.force || this.playing !== a.id) this.countPlay(a); return this.playUrl(a.id, a.url, o); }
   async playUrl(key: number, url: string, o: { force?: boolean; loop?: boolean; scope?: unknown } = {}) {
     if (!url) return;
     if (!o.force && this.playing === key) { this.stop(); return; }

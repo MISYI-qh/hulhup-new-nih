@@ -80,7 +80,7 @@ export async function pushReminders() {
     const en = t.lang === 'en';
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${process.env.FCM_PROJECT}/messages:send`, {
       method: 'POST', headers: { Authorization: `Bearer ${at}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: { token: t.token, notification: { title: en ? 'Feeling tired?' : 'Kamu lelah?', body: en ? 'Try listening to a few voices' : 'Coba lah untuk mendengarkan beberapa suara' }, data: { type: 'tired' }, android: { priority: 'HIGH', notification: { icon: 'ic_stat_hulhup', channel_id: 'hulhup_main' } } } }),
+      body: JSON.stringify({ message: { token: t.token, notification: { title: en ? 'Feeling tired?' : 'Kamu lelah?', body: en ? 'Check out a few random posts' : 'Coba lihat beberapa postingan acak' }, data: { type: 'tired' }, android: { priority: 'HIGH', notification: { icon: 'ic_stat_hulhup', channel_id: 'hulhup_main' } } } }),
     });
     if (r.ok) sent++;
     else if (r.status === 404) await q('delete from push_tokens where token=$1', [t.token]);

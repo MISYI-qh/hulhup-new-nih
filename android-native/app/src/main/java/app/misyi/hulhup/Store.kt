@@ -381,6 +381,7 @@ object Store {
     }
     fun flushCounts() {
         if (me == null) return
+        flushPlays()
         try { pend = (sp.getStringSet("pend_count", emptySet()) ?: emptySet()).toMutableSet().also { it.addAll(pend) } } catch (_: Exception) {}
         for (k in pend.toList()) {
             val m = Regex("^(play|view)(\\d+)$").find(k)
@@ -388,7 +389,32 @@ object Store {
             send(null, m.groupValues[1], m.groupValues[2].toInt())
         }
     }
-    fun countPlay(a: A) { if (!a.onlyBgm && a.files.isNotEmpty()) count(a, "play") }
+    fun countPlay(a: A) {
+        if (me == null || a.id <= 0 || a.onlyBgm || a.files.isEmpty()) return
+        synchronized(this) { val o = plays(); o.put("${a.id}", o.optInt("${a.id}") + 1); savePlays(o) }
+        a.plays += 1; poke(); flushPlays(a)
+    }
+    private var playsBusy = false
+    private fun plays(): JSONObject = try { JSONObject(sp.getString("post_plays", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+    private fun savePlays(o: JSONObject) { try { sp.edit().putString("post_plays", o.toString()).apply() } catch (_: Exception) {} }
+    /** Setiap putaran dihitung; yang belum terkirim (offline) diantre dan dikirim sekaligus. */
+    private fun flushPlays(a: A? = null) {
+        if (me == null || playsBusy) return
+        playsBusy = true
+        scope.launch {
+            try {
+                for (guard in 0 until 100) {
+                    val id = synchronized(this@Store) { plays().keys().asSequence().firstOrNull() } ?: break
+                    val n = synchronized(this@Store) { plays().optInt(id) }.coerceIn(1, 50)
+                    try {
+                        val j = Api.req("POST", "/audios/$id/play", JSONObject().put("n", n))
+                        if (a != null && "${a.id}" == id && j.has("plays")) { a.plays = j.optInt("plays"); poke() }
+                    } catch (e: Exception) { if (e !is ApiErr || e.code == "network" || e.code.contains("rate") || e.code.contains("many")) break }
+                    synchronized(this@Store) { val o = plays(); val left = o.optInt(id) - n; if (left > 0) o.put(id, left) else o.remove(id); savePlays(o) }
+                }
+            } finally { playsBusy = false }
+        }
+    }
     fun countView(a: A) = count(a, "view")
 
     fun needNet(): Boolean { if (online) return true; banner?.invoke(t("need_net")); return false }
@@ -461,7 +487,7 @@ object Store {
     fun leaveBgm(s: Any) { if (bgScope == s && bgmKey != null) scope.launch { stopBgm() } }
     fun setBgmMuted(v: Boolean) { bgmMuted = v; try { bg.volume = if (v) 0f else 1f } catch (_: Exception) {}; sp.edit().putBoolean("bgm_muted", v).apply(); poke() }
 
-    suspend fun play(a: A, force: Boolean = false, loop: Boolean = true, scope: Any? = null) { if (a.kind != "audio") { countPlay(a); return }; countPlay(a); playUrl(a.id, a.url, force, loop, scope) }
+    suspend fun play(a: A, force: Boolean = false, loop: Boolean = true, scope: Any? = null) { if (a.kind != "audio") { countPlay(a); return }; if (force || playing != a.id) countPlay(a); playUrl(a.id, a.url, force, loop, scope) }
 
     /** Putar satu berkas audio; [key] membedakan pemutar (audio post, audio ke-n, audio komentar). */
     suspend fun playUrl(key: Int, url: String, force: Boolean = false, loop: Boolean = true, scope: Any? = null) {
