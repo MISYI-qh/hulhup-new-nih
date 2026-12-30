@@ -101,7 +101,8 @@ object Store {
         try { sp.getString("acak_cache", null)?.let { old -> JSONArray(old).objects().forEach { Offline.delete("rc${it.optInt("id")}.audio") }; sp.edit().remove("acak_cache").apply() } } catch (_: Exception) {}
         p = ExoPlayer.Builder(app).build(); bg = ExoPlayer.Builder(app).build()
         p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) dur = p.duration.toInt().coerceAtLeast(0) }
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) dur = p.duration.toInt().coerceAtLeast(0); MediaControl.update() }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { MediaControl.update() }
         })
         scope.launch { while (true) { delay(120); if (playing != null) { val v = p.currentPosition.toInt(); if (v != posMs) posMs = v } } }
         val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -492,26 +493,28 @@ object Store {
     /** Putar satu berkas audio; [key] membedakan pemutar (audio post, audio ke-n, audio komentar). */
     suspend fun playUrl(key: Int, url: String, force: Boolean = false, loop: Boolean = true, scope: Any? = null) {
         if (url.isEmpty()) return
-        if (!force && playing == key) { stop(); return }
+        if (!force && playing == key) { if (p.playWhenReady) stop() else p.play(); return }
         dropVideo()
-        playing = key; playScope = scope; posMs = 0; dur = 0; poke()
+        lastKey = key; playing = key; playScope = scope; posMs = 0; dur = 0; poke()
         p.stop()
         p.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         p.removeListener(endListener)
         val jid = Regex("^/jeyp/(\\d+)/file$").find(url)?.groupValues?.get(1)?.toIntOrNull()
         val b = if (jid != null && Offline.has("jy$jid.audio")) Api.bytes("file:jy$jid.audio") else Api.bytes(url)
         if (playing != key) return
-        b ?: throw ApiErr("network")
+        if (b == null) { MediaControl.hide(); throw ApiErr("network") }
         val cut = Clips.apply(url, b)
         if (playing != key) return
         p.setMediaSource(source(cut)); p.prepare(); p.playbackParameters = PlaybackParameters(rate); p.play()
+        MediaControl.show(url)
         p.addListener(endListener)
     }
+    private var lastKey: Int? = null
     private var onBytesEnd: (() -> Unit)? = null
     /** Putar audio dari memori (pratinjau rekaman); [onEnd] dipanggil saat selesai atau dihentikan. */
     fun playBytes(key: Int, b: ByteArray, loop: Boolean = false, onEnd: () -> Unit = {}) {
         dropVideo()
-        p.stop(); p.removeListener(endListener)
+        p.stop(); p.removeListener(endListener); MediaControl.hide()
         playing = key; playScope = null; posMs = 0; dur = 0; poke()
         p.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
         onBytesEnd = onEnd
@@ -519,10 +522,27 @@ object Store {
         p.addListener(endListener)
     }
     private val endListener = object : Player.Listener {
-        override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) { playing = null; playScope = null; onBytesEnd?.let { onBytesEnd = null; it() }; if (dur > 0) posMs = dur; poke() } }
+        override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) { playing = null; playScope = null; onBytesEnd?.let { onBytesEnd = null; it() }; if (dur > 0) posMs = dur; p.pause(); p.seekTo(0); MediaControl.update(); poke() } }
     }
 
-    fun stop() { p.stop(); playing = null; playScope = null; posMs = 0; poke() }
+    fun stop() { p.stop(); playing = null; playScope = null; posMs = 0; MediaControl.hide(); poke() }
+    // ── Dipakai notifikasi pemutar ──
+    fun mediaPlaying() = p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE
+    fun mediaPosition() = p.currentPosition.coerceAtLeast(0L)
+    fun mediaDuration() = p.duration.coerceAtLeast(0L)
+    /** Jeda / lanjut dari notifikasi; setelah selesai, memutar lagi dari awal. */
+    fun mediaToggle() {
+        if (mediaPlaying()) p.pause()
+        else {
+            if (MediaControl.track == null) return
+            if (p.playbackState == Player.STATE_IDLE) return
+            if (playing == null) { playing = lastKey; p.addListener(endListener) }
+            p.play()
+        }
+        poke()
+    }
+    fun mediaSeekTo(ms: Long) { p.seekTo(ms.coerceIn(0L, mediaDuration())); MediaControl.update() }
+    fun mediaSeekBy(ms: Int) = mediaSeekTo(mediaPosition() + ms)
     /** Dipanggil saat halaman ditutup: hentikan suara bila diputar dari halaman itu. */
     fun leave(s: Any) { if (playScope == s && playing != null) scope.launch { stop() } }
 

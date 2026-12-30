@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Screen } from './shell';
-import { Api, ApiErr, JeypOff, ls, store, useStore } from '@/lib/store';
+import { Api, ApiErr, JeypOff, ls, store, useStore , tracks } from '@/lib/store';
 import { API } from '@/lib/api';
 import { HIcon, Icon } from './Icon';
 import { ActBtn, FileBar } from './post';
@@ -24,7 +24,7 @@ export async function shareJeyp(a: JeypItem) {
   }
 }
 export type JeypItem = { id: number; title: string; secs: number; fullSecs?: number; from?: number; to?: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean; liked?: boolean; likes?: number; comments?: number; uses?: number; plays?: number };
-const toItem = (e: any): JeypItem => (setClip(`/jeyp/${Number(e.id)}/file`, e.from, e.to), {
+const toItem = (e: any): JeypItem => (setClip(`/jeyp/${Number(e.id)}/file`, e.from, e.to), tracks.set(`/jeyp/${Number(e.id)}/file`, { title: `${e.title ?? ''}`, artist: `@${e.owner ?? ''}`, cover: e.cover === true ? `/jeyp/${Number(e.id)}/cover` : null }), {
   fullSecs: Number(e.full_secs ?? e.secs ?? 0), from: e.from, to: e.to, id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true, saved: e.saved === true, liked: e.liked === true, likes: Number(e.likes ?? 0), comments: Number(e.comments ?? 0), uses: Number(e.uses ?? 0), plays: Number(e.plays ?? 0) });
 
 /** Hitung putar: antre di localStorage (id -> jumlah), kirim ulang saat online / app dibuka / Jeyp berikutnya. */

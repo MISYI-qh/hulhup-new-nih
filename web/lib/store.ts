@@ -57,12 +57,20 @@ export class A {
     // tiap berkas membawa jenis & penanda backsound; data lama (tanpa kind/bgm) dilengkapi dari kind & bgm_idx post
     this.files = (Array.isArray(j.files) ? j.files : (j.url ?? '') === '' ? [] : [{ url: j.url, secs: j.secs ?? 0 }]).map((f: any, i: number) => ({ ...f, kind: f.kind ?? (this.kind === 'image' || this.kind === 'video' ? this.kind : 'audio'), bgm: f.bgm ?? (this.bgm && i === this.bgmIdx) }));
     for (const f of this.files as any[]) setClip(f.url, f.from, f.to);
+    if (this.id > 0) {
+      const t: Track = { title: `${this.text ?? this.desc ?? ''}`.trim().split('\n')[0].slice(0, 60) || `Audio @${this.owner}`, artist: `@${this.owner}`, cover: (this.files as any[]).find((f) => f.kind === 'image')?.url || this.ownerAvatar || null };
+      for (const u of [j.url, ...(this.files as any[]).filter((f) => f.kind !== 'image').map((f) => f.url)]) if (u) tracks.set(u, t);
+    }
     if (this.kind === 'mixed') this.url = this.files.find((f) => f.kind !== 'image')?.url ?? ''; // pemutar (Acak, daftar) hanya untuk audio, bukan foto
   }
   toJson() {
     return { media: this.media, id: this.id, secs: this.secs, created: this.created, edited: this.edited, desc: this.desc, url: this.url, vis: this.vis, rand: this.rand, owner: this.owner, owner_name: this.ownerName, owner_avatar: this.ownerAvatar, owner_verified: this.ownerVerified, popup: this.popup, pprof: this.pprof, likes: this.likes, plays: this.plays, views: this.views, liked: this.liked, long: this.long, in_rand: this.inRand, in_hups: this.inHups, comments: this.comments, saved: this.saved, files: this.files, bgm: this.bgm, ai: this.ai, ai_kind: this.aiKind, owner_avatar_ai: this.ownerAvatarAi, owner_avatar_ai_kind: this.ownerAvatarAiKind, bgm_idx: this.bgmIdx, text: this.text, poll: this.poll, expires_at: this.expiresAt, pinned: this.pinned, pin_until: this.pinUntil, unlock_at: this.unlockAt, hidden: this.hidden, lock: this.lock, kind: this.kind, to: this.to.map((u) => ({ username: u })) };
   }
 }
+/** Keterangan audio untuk notifikasi media peramban: judul, pembuat, sampul. */
+export type Track = { title: string; artist: string; cover: string | null };
+export const tracks = new Map<string, Track>();
+
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 // ---------- API ----------
@@ -508,7 +516,7 @@ export class Store {
   async play(a: A, o: { force?: boolean; loop?: boolean; scope?: unknown } = {}) { if (o.force || this.playing !== a.id) this.countPlay(a); return this.playUrl(a.id, a.url, o); }
   async playUrl(key: number, url: string, o: { force?: boolean; loop?: boolean; scope?: unknown } = {}) {
     if (!url) return;
-    if (!o.force && this.playing === key) { this.stop(); return; }
+    if (!o.force && this.playing === key) { if (this.p?.paused && this.p.src) { await this.p.play(); return; } this.stop(); return; }
     this.dropVideo();
     this.playing = key; this.scope = o.scope ?? null; this.pos = 0; this.dur = 0; this.notify();
     const p = this.audio(); p.pause();
@@ -520,8 +528,28 @@ export class Store {
     if (c) this.clipT = setInterval(() => this.keep(p, c, () => this.ended()), 40);
     p.src = u; p.playbackRate = this.rate;
     try { await p.play(); } catch (e) { this.playing = null; this.notify(); throw e; }
+    this.showMedia(url);
   }
-  stop() { this.p?.pause(); this.playing = null; this.scope = null; this.pos = 0; this.notify(); }
+  stop() { this.p?.pause(); this.hideMedia(); this.playing = null; this.scope = null; this.pos = 0; this.notify(); }
+  private mediaTok = 0; private mediaArt = '';
+  private async showMedia(url: string) {
+    if (!('mediaSession' in navigator)) return;
+    const t = tracks.get(url), tok = ++this.mediaTok, ms = navigator.mediaSession;
+    if (!t) { this.hideMedia(); return; }
+    const set = (src: string | null) => { ms.metadata = new MediaMetadata({ title: t.title, artist: t.artist, album: 'Hulhup', artwork: src ? [{ src, sizes: '512x512' }] : [] }); };
+    set(null);
+    const seek = (d: number) => { const p = this.p; if (p) p.currentTime = Math.max(0, Math.min((p.duration || 0), p.currentTime + d)); };
+    const on: [MediaSessionAction, () => void][] = [['play', () => { this.p?.play().catch(() => {}); }], ['pause', () => this.p?.pause()], ['seekbackward', () => seek(-10)], ['seekforward', () => seek(10)], ['stop', () => this.stop()]];
+    for (const [a, f] of on) try { ms.setActionHandler(a, f); } catch {}
+    if (!t.cover) return;
+    // sampul diambil lewat server (foto post perlu masuk), lalu dipasang sebagai blob
+    const b = await Api.bytes(t.cover).catch(() => null);
+    if (tok !== this.mediaTok) return;
+    if (this.mediaArt) URL.revokeObjectURL(this.mediaArt);
+    this.mediaArt = b ? URL.createObjectURL(b) : '';
+    set(this.mediaArt || (t.cover.startsWith('/') ? API + t.cover : t.cover));
+  }
+  private hideMedia() { this.mediaTok++; if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) navigator.mediaSession.metadata = null; }
   leave(scope: unknown) { if (this.scope === scope && this.playing != null) queueMicrotask(() => this.stop()); }
 
   // Hanya satu video aktif; audio biasa menghentikan video dan sebaliknya. Backsound tidak ikut terhenti.

@@ -36,6 +36,7 @@ class JeypItem(j: org.json.JSONObject) {
     var liked by mutableStateOf(j.optBoolean("liked")); var likes by mutableIntStateOf(j.optInt("likes")); var comments by mutableIntStateOf(j.optInt("comments"))
     var uses by mutableIntStateOf(j.optInt("uses")); var plays by mutableIntStateOf(j.optInt("plays"))
     val fullSecs = j.optInt("full_secs", secs); val from = j.optInt("from", 0); val to = j.optInt("to", 0)
+    init { MediaControl.put("/jeyp/$id/file", Track(title, "@$owner", if (cover) "/jeyp/$id/cover" else null, "/jeyp/$id")) }
     init { Clips.set("/jeyp/$id/file", j) }
 }
 

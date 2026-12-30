@@ -34,6 +34,15 @@ class A(val j: JSONObject) {
     var text: String? = j.strN("text")
     val to: List<String> = (j.optJSONArray("to") ?: JSONArray()).objects().map { it.optString("username") }
     val kind: String = j.optString("kind", "audio").ifEmpty { "audio" }
+    init {
+        // keterangan untuk notifikasi pemutar: sampul = foto pertama post, kalau tidak ada foto profil pembuatnya
+        if (id > 0) {
+            val fl = (j.optJSONArray("files") ?: JSONArray()).objects()
+            val cover = fl.firstOrNull { it.optString("kind") == "image" }?.optString("url")?.ifEmpty { null } ?: ownerAvatar
+            val t = Track(text?.trim()?.lineSequence()?.firstOrNull()?.take(60)?.ifEmpty { null } ?: desc.take(60).ifEmpty { "Audio @$owner" }, "@$owner", cover, "/p/${PostCode.enc(id.toLong())}")
+            MediaControl.put(url, t); fl.forEach { if (it.optString("kind") != "image") MediaControl.put(it.optString("url"), t) }
+        }
+    }
     val ptag: Boolean = j.optBoolean("ptag")
     var poll: JSONObject? = j.optJSONObject("poll"); val expiresAt = j.optLong("expires_at", 0L); val pinned = j.bool("pinned"); val pinUntil = j.optLong("pin_until", 0L)
     val media: List<String> = (j.optJSONArray("media") ?: JSONArray()).let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifEmpty { null } } }
