@@ -85,7 +85,7 @@ fun addressToUrl(t: String): String =
     if (' ' !in t && (t.startsWith("http://", true) || t.startsWith("https://", true) || '.' in t)) linkUri(t)?.toString() ?: searchUrl(t) else searchUrl(t)
 private fun searchUrl(q: String) = "https://www.google.com/search?q=" + Uri.encode(q)
 
-/** Peramban Hulhup: kapsul alamat di atas, dermaga melayang di bawah dengan tombol logo Hulhup untuk kembali ke beranda. */
+/** Peramban Hulhup: kapsul alamat di atas, dermaga melayang di bawah dengan tombol logo Hulhup untuk kembali ke halaman sebelumnya. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable fun BrowserPage(url: String) {
     var progress by remember { mutableIntStateOf(0) }; var title by remember { mutableStateOf("") }; var cur by remember { mutableStateOf(url) }
@@ -143,7 +143,7 @@ private fun searchUrl(q: String) = "https://www.google.com/search?q=" + Uri.enco
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             DockBtn(Icons.Rounded.ArrowBackIosNew, back) { wv?.goBack() }
             DockBtn(Icons.Rounded.ArrowForwardIos, fwd) { wv?.goForward() }
-            Tap(onTap = { pageFor("/")?.let { Nav.reset(it) } }) {
+            Tap(onTap = { Nav.back() }) {
                 Box(Modifier.size(50.dp).background(Brand, CircleShape), contentAlignment = Alignment.Center) {
                     key(loading) { AnimMark(34.dp, auto = true, loop = loading, slow = !loading, first = 0, colors = listOf(Color.White, Brand, BrandDeep)) }
                 }
