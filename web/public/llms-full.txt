@@ -1,6 +1,6 @@
 # Hulhup — ringkasan lengkap
 
-Hulhup (https://hulhup.my.id) adalah media sosial acak dari Misyi, lahir pada 1 Oktober 2026.
+Hulhup (https://hulhup.my.id) adalah media sosial acak buatan Misyi (https://misyi.my.id), lahir pada 1 Oktober 2026.
 
 ## Cara kerja
 1. Buka Hulhup dan ketuk tombol utama (Acak).
@@ -64,4 +64,4 @@ Laporan konten/akun masuk ke server dan ditinjau manual oleh tim; tidak ada tind
 Web dibuat dengan Next.js, Android dengan Kotlin (Jetpack Compose). Server Node.js di Vercel, database Postgres, audio/foto di penyimpanan cloud. Aplikasi Android memeriksa dan memasang pembaruan sendiri bila diizinkan. Tidak ada API publik untuk pihak ketiga.
 
 ## Kontak
-Misyi — https://hulhup.my.id
+Misyi — https://misyi.my.id

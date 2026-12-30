@@ -25,6 +25,6 @@ export function DesktopRail() {
         <span className="ic">{it.hk ? <HIcon k={it.hk} size={26} /> : it.img ? <img src={it.img} alt="" width={28} height={28} style={{ borderRadius: '50%', background: 'var(--bg)', objectFit: 'contain' }} /> : <Icon n={it.icon!} size={26} />}{it.dot ? <i className="dot" /> : null}</span><span className="lb">{it.label}</span></Link>)}
     </div>
     <Link href={s.me ? '/new' : '/login'} className="rail-new"><Icon n="add_rounded" size={24} /><span className="lb">{s.t('new_post')}</span></Link>
-    <div className="rail-ver">Misyi · v2.0.0</div>
+    <div className="rail-ver"><a href="https://misyi.my.id" target="_blank" rel="noopener" style={{ color: 'inherit' }}>Misyi · misyi.my.id</a> · v2.0.0</div>
   </nav>;
 }

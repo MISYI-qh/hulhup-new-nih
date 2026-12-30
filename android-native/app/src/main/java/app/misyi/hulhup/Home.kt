@@ -243,7 +243,7 @@ import kotlin.math.pow
         if (s.me == null) PBtn(s.t("login"), { close(); go("/login") }, icon = Wi.login_rounded)
         else PBtn(s.t("logout"), { sc.launch { if (confirm(s.t("logout_q"), s.t("logout_b"), s.t("logout"), danger = true)) { close(); s.logout() } } }, icon = Wi.logout_rounded, ghost = true, fgc = Heart)
         Spacer(Modifier.height(14.dp))
-        HText("Misyi · v2.0.0", 12f, FontWeight.Bold, sub(), ls = 1.2f, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Tap(onTap = { close(); openLink("https://misyi.my.id") }) { HText("Misyi · misyi.my.id · v2.0.0", 12f, FontWeight.Bold, sub(), ls = 1.2f, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) }
     }
 }
 

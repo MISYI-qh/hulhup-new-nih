@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Screen } from './shell';
 import { Empty } from './ui';
 import { useStore } from '@/lib/store';
@@ -8,7 +8,7 @@ import legal from '@/content/legal.json';
 /** Halaman teks (Tentang, Ketentuan, Privasi). */
 export function TextScreen({ k }: { k: 'about' | 'policy' | 'privacy' | 'contact' }) {
   const s = useStore();
-  return <Screen title={s.t(k)}><div style={{ padding: '8px 24px 40px' }}><div className="rise" style={{ fontSize: 16, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{s.t(`${k}_t`)}</div></div></Screen>;
+  return <Screen title={s.t(k)}><div style={{ padding: '8px 24px 40px' }}><div className="rise" style={{ fontSize: 16, lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>{s.t(`${k}_t`).split('misyi.my.id').map((p, i) => <Fragment key={i}>{i ? <a href="https://misyi.my.id" target="_blank" rel="noopener" style={{ color: 'var(--brand)', fontWeight: 700 }}>misyi.my.id</a> : null}{p}</Fragment>)}</div></div></Screen>;
 }
 export function FaqScreen() {
   const s = useStore(); const [open, setOpen] = useState(-1);

@@ -1263,3 +1263,14 @@ test('hapus permanen: akun dan post yang dihapus tidak menyisakan data', async (
     assert.equal((await many(`select 1 from ${t} where ${c}=$1`, [id])).length, 0, t);
   assert.equal((await req('GET', '/users/hapusa', { token: b })).status, 404);
 });
+
+test('akun resmi: foto unggahan pemilik tidak ditimpa foto bawaan', async () => {
+  const { q, one } = await import('../lib/db.js');
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 7)]);
+  await reg('misyi');
+  const u = await one(`select id from users where username='misyi'`);
+  await q(`insert into photos(user_id, kind, mime, data) values ($1,'avatar','image/png',$2) on conflict (user_id, kind) do update set data=$2`, [u.id, png]);
+  await q(`update users set av_ver=123 where id=$1`, [u.id]);
+  await call('GET', '/users/misyi/avatar');
+  assert.equal(Number((await one(`select av_ver from users where id=$1`, [u.id])).av_ver), 123);
+});

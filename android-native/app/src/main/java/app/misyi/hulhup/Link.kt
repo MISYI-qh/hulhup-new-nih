@@ -17,6 +17,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.rounded.*
@@ -68,25 +80,42 @@ fun openLink(raw: String) {
     Nav.go(Screen("browser") { BrowserPage(u.toString()) })
 }
 
+/** Isi bilah alamat: alamat situs dibuka langsung, selain itu dicari di Google. */
+fun addressToUrl(t: String): String =
+    if (' ' !in t && (t.startsWith("http://", true) || t.startsWith("https://", true) || '.' in t)) linkUri(t)?.toString() ?: searchUrl(t) else searchUrl(t)
+private fun searchUrl(q: String) = "https://www.google.com/search?q=" + Uri.encode(q)
+
 /** Peramban Hulhup: kapsul alamat di atas, dermaga melayang di bawah dengan tombol "mata Hulhup" untuk membagikan halaman jadi post. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable fun BrowserPage(url: String) {
     var progress by remember { mutableIntStateOf(0) }; var title by remember { mutableStateOf("") }; var cur by remember { mutableStateOf(url) }
     var wv by remember { mutableStateOf<WebView?>(null) }
+    var editing by remember { mutableStateOf(false) }; var typed by remember { mutableStateOf(TextFieldValue("")) }
     var back by remember { mutableStateOf(false) }; var fwd by remember { mutableStateOf(false) }
     val host = (try { Uri.parse(cur).host ?: "" } catch (_: Exception) { "" }).removePrefix("www.")
     val secure = cur.startsWith("https://"); val loading = progress < 100
     val line = ink().copy(alpha = .08f)
-    BackHandler { val w = wv; if (w != null && w.canGoBack()) w.goBack() else Nav.back() }
+    BackHandler { val w = wv; if (editing) editing = false else if (w != null && w.canGoBack()) w.goBack() else Nav.back() }
     Column(Modifier.fillMaxSize().background(bgOf())) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             RoundBtn(Wi.close_rounded) { Nav.back() }
-            Row(Modifier.weight(1f).padding(horizontal = 8.dp).height(46.dp).background(soft(), RoundedCornerShape(23.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Icon(if (secure) Wi.lock_rounded else Wi.language_rounded, null, Modifier.size(13.dp), tint = if (secure) Brand else sub())
+            Row(Modifier.weight(1f).padding(horizontal = 8.dp).height(46.dp).background(soft(), RoundedCornerShape(23.dp)).then(if (editing) Modifier.border(1.5.dp, Brand, RoundedCornerShape(23.dp)) else Modifier).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Icon(if (editing) Wi.language_rounded else if (secure) Wi.lock_rounded else Wi.language_rounded, null, Modifier.size(13.dp), tint = if (secure || editing) Brand else sub())
                 Spacer(Modifier.width(7.dp))
-                Column(Modifier.weight(1f, fill = false)) {
-                    HText(host, 14f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (title.isNotEmpty() && title != host) HText(title, 11f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (editing) {
+                    val fr = remember { FocusRequester() }; var had by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) { fr.requestFocus() }
+                    BasicTextField(typed, { typed = it }, Modifier.weight(1f).focusRequester(fr).onFocusChanged { if (it.isFocused) had = true else if (had) editing = false },
+                        singleLine = true, textStyle = TextStyle(color = ink(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold), cursorBrush = SolidColor(Brand),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go, autoCorrectEnabled = false),
+                        keyboardActions = KeyboardActions(onGo = { val t = typed.text.trim(); if (t.isNotEmpty()) { val to = addressToUrl(t); cur = to; title = ""; wv?.loadUrl(to) }; editing = false }))
+                } else {
+                    Tap(Modifier.weight(1f, fill = false), onTap = { typed = TextFieldValue(cur, TextRange(0, cur.length)); editing = true }) {
+                        Column {
+                            HText(host, 14f, FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (title.isNotEmpty() && title != host) HText(title, 11f, color = sub(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
             RoundBtn(if (loading) Wi.close_rounded else Wi.refresh_rounded) { if (loading) { wv?.stopLoading(); progress = 100 } else wv?.reload() }

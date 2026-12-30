@@ -893,7 +893,7 @@ route('GET', /^\/audios\/(\d+)\/file$/, async (c, m) => {
 });
 
 
-/** Akun resmi (ddouq, hulhup, misyi): foto profil dipasang/diperbarui otomatis dari aset tertanam, tanpa label AI. Sekali per instance. */
+/** Akun resmi (ddouq, hulhup, misyi): foto bawaan dipasang hanya bila belum punya foto (unggahan pemilik tidak pernah ditimpa), tanpa label AI. Sekali per instance. */
 const OFFICIAL = Object.keys(OFFICIAL_IMG);
 let officialDone = null;
 function ensureOfficial() {
@@ -901,9 +901,8 @@ function ensureOfficial() {
     for (const un of OFFICIAL) {
       const u = await one(`select id, av_ver, av_ai from users where username=$1`, [un]); if (!u) continue;
       const [mime, b64] = OFFICIAL_IMG[un]; const data = Buffer.from(b64, 'base64');
-      const cur = await one(`select md5(data) h from photos where user_id=$1 and kind='avatar'`, [u.id]);
-      const want = createHash('md5').update(data).digest('hex');
-      if (!cur || (cur.h !== want && un !== 'hulhup')) {
+      const cur = await one(`select 1 x from photos where user_id=$1 and kind='avatar'`, [u.id]);
+      if (!cur) {
         await q(`insert into photos(user_id, kind, mime, data) values ($1,'avatar',$2,$3) on conflict (user_id, kind) do update set mime=$2, data=$3`, [u.id, mime, data]);
         await q(`update users set av_ver=$2, av_ai=false, av_ai_kind='', av_deks=null where id=$1`, [u.id, now()]);
       } else if (u.av_ai) await q(`update users set av_ai=false, av_ai_kind='' where id=$1`, [u.id]);

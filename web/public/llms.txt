@@ -1,8 +1,8 @@
 # Hulhup
 
-> Hulhup adalah media sosial acak buatan Misyi. Ketuk satu tombol untuk melihat postingan acak dari pengguna lain (tulisan, audio, foto, atau voting), atau jelajahi post di Hups. Post bisa diberi voting, tautan, dan masa aktif. Ada ddouq, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
+> Hulhup adalah media sosial acak buatan Misyi (https://misyi.my.id). Ketuk satu tombol untuk melihat postingan acak dari pengguna lain (tulisan, audio, foto, atau voting), atau jelajahi post di Hups. Post bisa diberi voting, tautan, dan masa aktif. Ada ddouq, AI di dalam Hulhup. Lahir 1 Oktober 2026. Gratis, tanpa iklan untuk saat ini.
 
-Hulhup is a random social network by Misyi: tap one button to see a random post from another user (writing, audio, photos or a poll), or browse posts in Hups. ddouq is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
+Hulhup is a random social network by Misyi (https://misyi.my.id): tap one button to see a random post from another user (writing, audio, photos or a poll), or browse posts in Hups. ddouq is the AI inside Hulhup. Free, no ads for now. Available on the web and as an Android app.
 
 ## Halaman utama
 - [Hulhup (web app)](https://hulhup.my.id/): aplikasi web, bisa dipakai langsung di peramban
