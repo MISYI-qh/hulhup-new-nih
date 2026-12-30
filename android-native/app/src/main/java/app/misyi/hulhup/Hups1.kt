@@ -96,7 +96,7 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
             if (previewing) { Store.stop(); previewing = false }
             recording = true; ms = 0; bytes = null
             val t0 = System.currentTimeMillis()
-            job = sc.launch { while (true) { delay(100); ms = (System.currentTimeMillis() - t0).toInt().coerceAtLeast(0); if (ms >= 15 * 60000) { stop(); break } } }
+            job = sc.launch { while (true) { delay(100); ms = (System.currentTimeMillis() - t0).toInt().coerceAtLeast(0); if (ms >= 5 * 60000) { stop(); break } } }
         } catch (_: Exception) { toast(s.t("e_server"), true) }
     }
     suspend fun useAudio(raw: ByteArray, rext: String, secs: Int) {
@@ -111,7 +111,12 @@ fun openPost(a: A) { if (Store.me == null) { go("/login"); return }; Nav.go(Scre
         if (r.first.size > 100 * 1024 * 1024) { toast(s.t("e_too_big"), true); return } // penjaga memori HP
         val secs = Plat.audioSecs(r.first, r.second)
         if (secs == null) { toast(s.t("e_bad_file"), true); return }
-        useAudio(r.first, r.second, secs)
+        if (secs <= 301) { useAudio(r.first, r.second, secs); return }
+        // lebih dari 5 menit: pengguna memilih bagian yang dipakai
+        val mulai = sheet<Int> { done -> PilihBagian(secs, 300, done) } ?: return
+        val potong = Kompres.audio(Store.app, r.first, mulai, 300)
+        if (potong == null) { toast(s.t("e_audio_max"), true); return }
+        Store.stop(); asli = r.first; bytes = potong; ext = "opus"; ms = 300_000; previewing = false
     }
     suspend fun preview() {
         val b = bytes ?: return
@@ -195,6 +200,19 @@ fun waveShape(seed: Int, n: Int): List<Double> {
 }
 
 /** Pemutar satu audio: tombol putar, gelombang suara, waktu, dan kecepatan (0.5×–2×). */
+/** Memilih awal potongan [len] detik dari audio yang lebih panjang. */
+@Composable private fun PilihBagian(dur: Int, len: Int, done: (Int?) -> Unit) {
+    var a by remember { mutableFloatStateOf(0f) }
+    fun t(x: Int) = "${x / 60}:${(x % 60).toString().padStart(2, '0')}"
+    Column(Modifier.fillMaxWidth()) {
+        HText(Store.t("trim_title_a"), 18f, FontWeight.ExtraBold)
+        HText(Store.t("trim_note_a").replace("{n}", t(dur)), 14f, color = sub(), modifier = Modifier.padding(top = 6.dp, bottom = 14.dp))
+        HText("${t(a.toInt())} – ${t(a.toInt() + len)}", 16f, FontWeight.Bold)
+        androidx.compose.material3.Slider(value = a, onValueChange = { a = it }, valueRange = 0f..(dur - len).toFloat())
+        Box(Modifier.padding(top = 12.dp, bottom = 8.dp)) { PBtn(Store.t("trim_use"), { done(a.toInt()) }) }
+    }
+}
+
 /** Melaporkan apakah elemen terlihat di layar (minimal 25%); dipakai agar audio/video berhenti saat di-scroll keluar. */
 fun Modifier.visTrack(on: (Boolean) -> Unit): Modifier = composed {
     val h = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * androidx.compose.ui.platform.LocalDensity.current.density

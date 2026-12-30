@@ -23,11 +23,11 @@ object Kompres {
     }
 
     /** Opus 32k mono 48 kHz. */
-    suspend fun audio(ctx: Context, src: ByteArray): ByteArray? = withContext(Dispatchers.IO) {
+    suspend fun audio(ctx: Context, src: ByteArray, mulai: Int = 0, lama: Int = 0): ByteArray? = withContext(Dispatchers.IO) {
         val inp = File(ctx.cacheDir, "ffa_${System.nanoTime()}")
         try {
             inp.writeBytes(src)
-            jalan(ctx, "opus") { out -> listOf("-i", inp.absolutePath, "-vn", "-c:a", "libopus", "-b:a", "32k", "-ac", "1", "-ar", "48000", out) }
+            jalan(ctx, "opus") { out -> (if (lama > 0) listOf("-ss", "$mulai", "-t", "$lama") else emptyList()) + listOf("-i", inp.absolutePath, "-vn", "-c:a", "libopus", "-b:a", "32k", "-ac", "1", "-ar", "48000", out) }
         } catch (_: Throwable) { null } finally { inp.delete() }
     }
 

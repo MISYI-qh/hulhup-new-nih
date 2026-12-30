@@ -145,7 +145,7 @@ export type Clip = { blob: Blob; ext: string; ms: number; secs: number; orig?: B
 /** Isi unggahan: bila dikompres, berkas asli ikut dikirim hanya untuk pemeriksaan AI di server. */
 export const clipBody = async (c: Clip) => (c.orig ? new Blob([packMeta(new Uint8Array(await c.orig.arrayBuffer()), new Uint8Array(await c.blob.arrayBuffer())) as BlobPart]) : c.blob);
 const clipSecs = (ms: number) => Math.max(1, Math.ceil(ms / 1000));
-const MAKS_BERKAS = 4 * 1024 * 1024, MAKS_REKAM_MS = 15 * 60000; // batas kiriman server, ±15 menit pada 32 kbps
+const MAKS_BERKAS = 4 * 1024 * 1024, MAKS_REKAM_MS = 5 * 60000, MAKS_DETIK = 300; // audio post dan Jeyp maksimal 5 menit
 export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
   const s = useStore(); const asli = useRef<Blob | undefined>(undefined), [sibuk, setSibuk] = useState(false);
   const [rec, setRec] = useState(false), [ms, setMs] = useState(0), [blob, setBlob] = useState<Blob | null>(null), [ext, setExt] = useState('webm'), [prev, setPrev] = useState(false);
@@ -169,8 +169,13 @@ export function RecordSheet({ close }: { close: (c?: Clip) => void }) {
     if (!f) return;
     const secs = await new Promise<number | null>((res) => { const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; a.onloadedmetadata = () => { URL.revokeObjectURL(u); res(isFinite(a.duration) ? Math.round(a.duration) : null); }; a.onerror = () => res(null); a.src = u; setTimeout(() => res(null), 4000); });
     if (secs == null) { toast(s.t('e_bad_file'), { bad: true }); return; }
-    au.current?.pause(); setPrev(false); setBlob(null); setMs(Math.max(1, secs) * 1000); setSibuk(true);
-    const kecil = await perluKompres(secs, f.size, MAKS_BERKAS) ? await prepAudio(f) : null; setSibuk(false);
+    au.current?.pause(); setPrev(false);
+    const panjang = secs > MAKS_DETIK + 1; // lebih dari 5 menit: pengguna memilih bagian yang dipakai
+    const mulai = panjang ? await sheet<number>((done) => <TrimPick dur={secs} len={MAKS_DETIK} aud close={done as any} />) : 0;
+    if (mulai == null) return;
+    setBlob(null); setMs(Math.max(1, Math.min(secs, MAKS_DETIK)) * 1000); setSibuk(true);
+    const kecil = panjang ? await prepAudio(f, mulai, MAKS_DETIK) : await perluKompres(secs, f.size, MAKS_BERKAS) ? await prepAudio(f) : null; setSibuk(false);
+    if (panjang && !kecil) { setMs(0); toast(s.t('e_audio_max'), { bad: true }); return; }
     asli.current = kecil ? f : undefined;
     setBlob(kecil?.blob ?? f); setExt(kecil?.ext ?? (f.name.split('.').pop() || 'm4a').toLowerCase());
   };

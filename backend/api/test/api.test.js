@@ -1150,7 +1150,9 @@ test('audio: durasi bebas dan ukuran sampai 4 MB; di atas itu ditolak', async ()
   const a = await reg('pjga');
   const r = await mkpost(a, 'audio panjang', {}, mp3(100));
   const p = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'besar', audios: 1 } });
-  assert.equal((await call('POST', `/posts/${p.id}/audio?secs=600`, { token: a, raw: mp3(3 * 1024 * 1024) })).ok, true);
+  assert.equal((await call('POST', `/posts/${p.id}/audio?secs=600`, { token: a, raw: mp3() })).error, 'audio_max'); // maks 5 menit
+  assert.equal((await call('POST', '/jeyp?secs=302&title=lama', { token: a, raw: mp3() })).error, 'audio_max');
+  assert.equal((await call('POST', `/posts/${p.id}/audio?secs=300`, { token: a, raw: mp3(3 * 1024 * 1024) })).ok, true);
   assert.equal((await call('GET', `/posts/${p.id}`, { token: a })).post.files[0].secs, 600);
   const p2 = await call('POST', '/posts', { token: a, body: { in_rand: true, in_hups: true, text: 'kebesaran', audios: 1 } });
   assert.equal((await call('POST', `/posts/${p2.id}/audio?secs=5`, { token: a, raw: mp3(4 * 1024 * 1024 + 10) })).error, 'too_big');

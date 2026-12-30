@@ -9,7 +9,7 @@ Hulhup (https://hulhup.my.id) adalah media sosial acak dari Misyi, lahir pada 1 
 4. Buat post sendiri: tulisan, audio, atau foto, boleh ditambah voting, tautan, dan masa aktif, lalu pilih siapa yang boleh melihatnya.
 
 ## Post
-- Satu post bisa berisi tulisan (panjang bebas; kartu hanya menampilkan beberapa baris, "Selengkapnya" membuka teks penuh), sampai 1 backsound dan 5 audio (durasi bebas, maks 4 MB per berkas setelah dikompres), dan foto, boleh digabung. Minimal tulisan atau media harus ada.
+- Satu post bisa berisi tulisan (panjang bebas; kartu hanya menampilkan beberapa baris, "Selengkapnya" membuka teks penuh), sampai 1 backsound dan 5 audio (maks 5 menit per audio), dan foto, boleh digabung. Minimal tulisan atau media harus ada.
 - Audio dipilih sebagai audio biasa (diputar dengan tombol putar) atau backsound (terputar otomatis saat post terlihat; pembaca bisa membisukannya kapan saja).
 - Foto: karena penyimpanan terbatas, tiap akun boleh memposting 3 foto per minggu (reset Minggu 00.00 WIB, maks 4 MB). Audio dan foto dikompres di perangkat; foto bisa di-zoom.
 - Post boleh ditambah tautan, voting, dan masa aktif; semuanya bisa digabung dalam satu post.

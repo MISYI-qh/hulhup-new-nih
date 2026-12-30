@@ -20,6 +20,8 @@ import { runSelfTest } from './deks/selftest.js';
 const MEDIA_WINDOW = 14 * 86400e3, MAX_MEDIA = 4 * 1024 * 1024, MAX_PHOTO = 4 * 1024 * 1024, MAX_VIDEOS = 30; // foto/video: 1 jatah per 2 minggu untuk seluruh akun, file sudah dikompres klien
 // Batas badan permintaan Vercel 4,5 MB: berkas dikompres di perangkat, yang disimpan maks 4 MB (±15 menit audio 32 kbps). Durasi bebas.
 const MAX_IMG = 4 * 1024 * 1024, MAX_AUDIO = 4 * 1024 * 1024, MAX_SECS = 6 * 3600;
+const MAKS_AUDIO_SECS = 300; // audio post dan Jeyp maksimal 5 menit (+1 detik toleransi pembulatan)
+const cekDurasi = (v) => { if (parseInt(v, 10) > MAKS_AUDIO_SECS + 1) throw new ApiErr('audio_max', 400); };
 const secsOf = (v) => Math.min(MAX_SECS, Math.max(1, parseInt(v, 10) || 1));
 /** Potongan yang diputar (ms) dari berkas berdurasi `secs`; berkas aslinya tidak diubah. null = utuh. */
 function okClip(from, to, secs) {
@@ -1365,6 +1367,7 @@ route('POST', /^\/posts\/(\d+)\/audio$/, async (c, m) => {
   if (!body.length || body.length > cap) throw new ApiErr('too_big', 413);
   const mime = kind === 'image' ? imageMime(body) : kind === 'video' ? videoMime(body) : audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
+  if (kind !== 'video') cekDurasi(c.query.secs);
   const secs = kind === 'video' ? Math.min(PL.MAX_VIDEO_SECS, Math.max(1, parseInt(c.query.secs, 10) || 10)) : secsOf(c.query.secs);
   const clip = kind ? null : okClip(c.query.from, c.query.to, secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime, perluKunci(a.rand, a.unlock_at));
@@ -1474,6 +1477,7 @@ route('POST', /^\/jeyp$/, async (c) => {
   if (!body.length || body.length > MAX_AUDIO) throw new ApiErr('too_big', 413);
   const mime = audioMime(body);
   if (!mime) throw new ApiErr('bad_file');
+  cekDurasi(c.query.secs);
   const secs = secsOf(c.query.secs), clip = okClip(c.query.from, c.query.to, secs);
   const store = storeFor(secs), key = await putAudio(store, body, mime);
   try {

@@ -10,7 +10,7 @@ Hulhup is a random social network by Misyi: tap one button to see a random post 
 - [Tentang](https://hulhup.my.id/about), [FAQ](https://hulhup.my.id/faq), [Kebijakan](https://hulhup.my.id/policy), [Privasi](https://hulhup.my.id/privacy)
 
 ## Fakta singkat
-- Post: tulisan (panjang bebas), sampai 1 backsound dan 5 audio (durasi bebas, maks 4 MB per berkas setelah dikompres), dan foto, boleh digabung; minimal tulisan atau media harus ada
+- Post: tulisan (panjang bebas), sampai 1 backsound dan 5 audio (maks 5 menit per audio), dan foto, boleh digabung; minimal tulisan atau media harus ada
 - Audio bisa dipilih sebagai audio biasa atau backsound (terputar otomatis saat post terlihat, bisa dibisukan pembaca)
 - Foto: 3 per minggu per akun (reset Minggu 00.00 WIB, maks 4 MB); audio dan foto dikompres di perangkat; foto bisa di-zoom
 - Voting: tema dan pilihan tanpa batas jumlah; pembuat mengatur jumlah pilihan per orang, boleh ganti pilihan atau tidak, hasil terlihat sebelum memilih atau tidak, dan waktu selesai; hasil sebagai persen atau jumlah beserta total pemilih; setelah selesai hasil otomatis terlihat dan pilihan terkunci
