@@ -274,6 +274,7 @@ object Store {
         "rel_req" -> t("n_rel_req").replace("{r}", relName(extra)); "rel_ok" -> t("n_rel_ok").replace("{r}", relName(extra))
         "expiring" -> t("n_expiring").replace("{r}", if (extra.isEmpty()) "" else ": $extra"); "expired" -> t("n_expired").replace("{r}", if (extra.isEmpty()) "" else ": $extra"); "posted" -> t("n_posted").replace("{r}", if (extra.isEmpty()) "" else ": $extra")
         "admin" -> try { org.json.JSONObject(extra).optString("text").ifEmpty { t("n_admin") } } catch (_: Exception) { t("n_admin") }
+        "takedown_lifted" -> t("n_td_lifted"); "appeal_rejected" -> t("appeal_rejected"); "banned" -> t("n_banned").replace("{r}", extra); "unbanned" -> t("n_unbanned")
         "takedown_post" -> t("n_td_post").replace("{r}", extra); "takedown_comment" -> t("n_td_comment").replace("{r}", extra)
         "ddouq_code" -> t("n_ddouq_code").replace("{extra}", extra)
         "ddouq_granted" -> t("n_ddouq_granted"); "ddouq_revoked" -> t("n_ddouq_revoked")

@@ -477,6 +477,7 @@ fun sidecar(b: ByteArray): ByteArray {
     Column(Modifier.fillMaxSize()) {
         TopBar(back = true, title = s.t("settings"))
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp, 0.dp, 24.dp, 40.dp)) {
+            BanNotice()
             val me = s.me
             if (me != null && (section == null || section == "account")) {
                 label(s.t("account"))
@@ -616,6 +617,7 @@ fun sidecar(b: ByteArray): ByteArray {
 // ───────── cari ─────────
 @Composable fun SearchPage() {
     val s = Store; @Suppress("UNUSED_EXPRESSION") s.rev
+    if (s.me?.banned != null) { Column(Modifier.fillMaxSize()) { TopBar(back = true); BanPane() }; return }
     var q by remember { mutableStateOf("") }; var res by remember { mutableStateOf<JSONObject?>(null) }; var busy by remember { mutableStateOf(false) }; var last by remember { mutableStateOf("") }
     val owner = remember { Any() }
     DisposableEffect(Unit) { onDispose { s.leave(owner); if (last.length >= 2) s.addSearch(last) } }

@@ -93,7 +93,7 @@ import kotlin.math.pow
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TopBar(lead = { MenuBtn { menu = true } }, center = { HBrand() }, nActions = 2, leadDp = 48, actDp = 96, actions = {
-                IconBtn(Wi.search_rounded) { if (s.needNet()) go("/search") }
+                IconBtn(Wi.search_rounded) { if (s.me?.banned != null) toast(s.t("e_banned"), true) else if (s.needNet()) go("/search") }
                 val me = s.me
                 if (me == null) IconBtn(Wi.person_outline_rounded) { go("/me") }
                 else Tap(onTap = { go("/@${me.username}") }) {
@@ -113,7 +113,8 @@ import kotlin.math.pow
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(mode, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) }, label = "mode") { m ->
-                    if (m == 0) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    if (s.me?.banned != null && m != 4) BanPane()
+                    else if (m == 0) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             TapButton { tap() }
                             Spacer(Modifier.height(20.dp))

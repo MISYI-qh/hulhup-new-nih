@@ -196,6 +196,9 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
         Column(Modifier.padding(bottom = 12.dp).shadow(9.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(.10f), spotColor = Color.Black.copy(.14f))
             .background(cardC(), RoundedCornerShape(28.dp)).border(1.dp, ink().copy(alpha = .07f), RoundedCornerShape(28.dp)).padding(16.dp, 12.dp, 8.dp, 2.dp)) {
             OwnerRow(a, more = { sc.launch { postMenu(a, onDeleted) } })
+            val td = a.takedown
+            if (td != null) { Box(Modifier.padding(end = 8.dp, bottom = 8.dp)) { TakedownCard(td, "post", a.id, s.me?.username == a.owner) } }
+            else {
             Box(Modifier.padding(top = 4.dp, end = 8.dp)) { AudChip(a.rand, a.to) }
             // Di daftar Hups dan profil, teks post tampil penuh (pemotongan + Selengkapnya hanya di popup Acak).
             if (text.isNotEmpty()) TopicChip(a.topic)
@@ -209,6 +212,7 @@ suspend fun postMenu(a: A, onDeleted: (() -> Unit)? = null) {
             else if (a.bgmGone) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.volume_off_rounded, null, Modifier.size(15.dp), tint = sub().copy(alpha = .8f)); Spacer(Modifier.width(5.dp)); HText(s.t("bgm_gone"), 14f, FontWeight.Medium, sub()) }
             if (a.pinned || a.expiresAt > 0 || a.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (a.pinned) PinTag(); UnlockChip(a); ExpiryChip(a) }
             PostActions(a)
+            }
         }
     }
 }

@@ -156,6 +156,9 @@ import org.json.JSONObject
                     item {
                         Column {
                             OwnerRow(p)
+                            val td = p.takedown
+                            if (td != null) TakedownCard(td, "post", p.id, s.me?.username == p.owner)
+                            else {
                             if (text.isNotEmpty()) Box(Modifier.padding(top = 14.dp)) { MentionText(text, TextStyle(fontSize = 17.sp, lineHeight = (17 * 1.55).sp), selectable = true, hideQuote = true, ptag = p.ptag) }
                             val qr = quoteRef(text)
                             if (qr != null) QuoteCard(qr.id)
@@ -166,6 +169,7 @@ import org.json.JSONObject
                             if (p.pinned || p.expiresAt > 0 || p.unlockAt > 0) Row(verticalAlignment = Alignment.CenterVertically) { if (p.pinned) PinTag(); UnlockChip(p); ExpiryChip(p) }
                             Spacer(Modifier.height(10.dp))
                             PostActions(p) { try { focus.requestFocus() } catch (_: Exception) {} }
+                            }
                             Box(Modifier.padding(vertical = 12.dp).fillMaxWidth().height(1.dp).background(ink().copy(alpha = .08f)))
                             HText("${s.t("comments")} (${p.comments})", 16f, FontWeight.ExtraBold)
                             Spacer(Modifier.height(10.dp))
@@ -264,6 +268,7 @@ fun flatThread(cmts: List<JSONObject>, openT: List<Int>, hl: Int?): List<Pair<JS
             }
             if (c.optBoolean("pinned")) Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Wi.push_pin_rounded, null, Modifier.size(12.dp), tint = sub()); Spacer(Modifier.width(4.dp)); HText(s.t("pinned"), 11.5f, FontWeight.Bold, sub()) }
             val ph = c.optString("ph"); val isPh = c.optString("username") == "ddouq"
+            c.optJSONObject("takedown")?.let { TakedownCard(it, "comment", c.optInt("id"), c.optBoolean("mine")) }
             if (ph.startsWith("run:") && shown.isEmpty()) Box(Modifier.padding(top = 5.dp, bottom = 3.dp)) { DdouqRunFromPh(ph) }
             else {
                 if (typed.isNotEmpty()) Box(Modifier.padding(top = 3.dp)) { MentionText(typed, TextStyle(fontSize = 15.sp, lineHeight = (15 * 1.45).sp), selectable = true, hideQuote = isPh, ptag = c.optBoolean("ptag")) }
