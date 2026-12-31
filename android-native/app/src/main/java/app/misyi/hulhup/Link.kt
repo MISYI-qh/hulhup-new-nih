@@ -25,6 +25,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +66,18 @@ import org.json.JSONObject
 val linkRe = Regex(
     "(?<![@\\w./-])((?:https?:\\/\\/)[^\\s<>\"]+|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:com|id|net|org|io|app|dev|co|me|xyz|link|site|online|tv|ai|gg|ly|info|biz|my\\.id|web\\.id|co\\.id|go\\.id|ac\\.id|sch\\.id)(?::\\d+)?(?:\\/[^\\s<>\"]*)?)",
     RegexOption.IGNORE_CASE)
+
+/** Teks dengan tautan sah yang bisa diketuk; satu gaya untuk halaman info dan chat. */
+fun linkText(body: String, color: Color = Brand, underline: Boolean = false) = buildAnnotatedString {
+    var last = 0
+    for (m in linkRe.findAll(body)) {
+        val shown = trimLink(m.value); if (shown.isEmpty() || linkUri(shown) == null) continue
+        append(body.substring(last, m.range.first))
+        withLink(LinkAnnotation.Clickable(shown, TextLinkStyles(SpanStyle(color = color, fontWeight = FontWeight.Bold, textDecoration = if (underline) TextDecoration.Underline else null))) { openLink(shown) }) { append(shown) }
+        last = m.range.first + shown.length
+    }
+    append(body.substring(last))
+}
 
 /** Pisahkan tanda baca di ujung tautan agar tidak ikut. */
 fun trimLink(s: String): String { var t = s; while (t.isNotEmpty() && ".,;:!?)]}'\"".indexOf(t.last()) >= 0) t = t.dropLast(1); return t }

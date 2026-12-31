@@ -1,4 +1,5 @@
 'use client';
+import { shareText } from './post';
 import { setClip } from '@/lib/clip';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
@@ -16,13 +17,7 @@ const fmtDate = (ms: number) => { try { return new Date(ms).toLocaleString(store
 
 export const jeypLink = (id: number) => `${ORIGIN_URL}/jeyp/${id}`;
 /** Bagikan: judul + pemilik + tautan; bila perangkat tak bisa berbagi, tautan disalin. */
-export async function shareJeyp(a: JeypItem) {
-  const url = jeypLink(a.id);
-  try { if (navigator.share) { await navigator.share({ text: `${a.title}\n${store.t('jeyp_by')} @${a.owner}\n\n${url}`, title: 'Hulhup' }); return; } throw 0; } catch (e) {
-    if ((e as any)?.name === 'AbortError') return;
-    try { await navigator.clipboard.writeText(url); } catch {} toast(store.t('link_copied'));
-  }
-}
+export const shareJeyp = (a: JeypItem) => shareText(jeypLink(a.id));
 export type JeypItem = { id: number; title: string; secs: number; fullSecs?: number; from?: number; to?: number; created: number; owner: string; name: string; mine: boolean; album: boolean; cover: boolean; saved: boolean; liked?: boolean; likes?: number; comments?: number; uses?: number; plays?: number };
 const toItem = (e: any): JeypItem => (setClip(`/jeyp/${Number(e.id)}/file`, e.from, e.to), tracks.set(`/jeyp/${Number(e.id)}/file`, { title: `${e.title ?? ''}`, artist: `@${e.owner ?? ''}`, cover: e.cover === true ? `/jeyp/${Number(e.id)}/cover` : null }), {
   fullSecs: Number(e.full_secs ?? e.secs ?? 0), from: e.from, to: e.to, id: Number(e.id), title: `${e.title ?? ''}`, secs: Number(e.secs ?? 0), created: Number(e.created ?? 0), owner: `${e.owner ?? ''}`, name: `${e.name ?? ''}`, mine: e.mine === true, album: e.album === true, cover: e.cover === true, saved: e.saved === true, liked: e.liked === true, likes: Number(e.likes ?? 0), comments: Number(e.comments ?? 0), uses: Number(e.uses ?? 0), plays: Number(e.plays ?? 0) });

@@ -38,12 +38,9 @@ class AudioClip(val bytes: ByteArray, val ext: String, val ms: Int, val orig: By
     fun paket() = orig?.let { packMeta(it, bytes) } ?: bytes
 }
 
-suspend fun shareUrl(u: String) { Plat.share(u) }
+suspend fun shareUrl(u: String) { shareText(u) }
 
-suspend fun sharePost(a: A) {
-    val head = if (a.desc.trim().isEmpty()) "" else "${a.desc.trim()}${if (a.long) "…" else ""}\n\n"
-    Plat.share("$head${postLink(a.id)}")
-}
+suspend fun sharePost(a: A) { shareText(postLink(a.id)) }
 
 suspend fun savePost(a: A) {
     val s = Store

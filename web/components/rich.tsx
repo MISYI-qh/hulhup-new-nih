@@ -34,7 +34,19 @@ export function AiTag({ label }: { label: string }) { return <div className="ait
 
 /** Buka tautan: halaman Hulhup dibuka di dalam situs, situs lain di tab baru. */
 
-/** Teks dengan @nama dan tautan yang bisa diketuk. */
+/** Teks polos (halaman Tentang, Kebijakan, dll.) dengan tautan yang bisa diketuk. */
+export function Linked({ text }: { text: string }) {
+  const out: React.ReactNode[] = []; let last = 0, k = 0;
+  for (const m of text.matchAll(linkRe())) {
+    const shown = trimLink(m[0]), u = linkUri(shown); if (!shown || !u) continue;
+    const ours = u.hostname === 'hulhup.my.id';
+    out.push(text.slice(last, m.index), <a key={k++} className="hlink" href={ours ? u.pathname : u.toString()} {...(ours ? {} : { target: '_blank', rel: 'noopener' })}>{shown}</a>);
+    last = m.index! + shown.length;
+  }
+  out.push(text.slice(last));
+  return <>{out}</>;
+}
+
 /** Tag khusus @ddouq (ala Meta AI di Threads): hanya untuk akun yang punya akses. */
 export const PhTag = () => <Link href="/@ddouq" className="phtag" onClick={(e) => e.stopPropagation()}><img src="/ddouq.png" alt="" width={18} height={18} />ddouq</Link>;
 /** Baris "ddouq lagi mikir/nyari" (animasi). label = "run:<jenis>|<teks>". */

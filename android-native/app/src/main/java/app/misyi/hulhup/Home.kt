@@ -235,7 +235,7 @@ import kotlin.math.pow
                     item(Wi.help_outline_rounded, "faq") { go("/faq") }
                     item(Wi.rule_rounded, "policy") { go("/policy") }
                     item(Wi.lock_rounded, "privacy") { go("/privacy") }
-                    item(Wi.info_outline_rounded, "contact") { go("/contact") }
+                    item(Wi.mail_outline_rounded, "contact") { go("/contact") }
                     item(Wi.language_rounded, "website") { Plat.openExternal("https://hulhup.my.id") }
                 }
             }

@@ -2,6 +2,7 @@ package app.misyi.hulhup
 
 // DIBUAT OTOMATIS oleh tool/gen_android_icons.py dari web/lib/icons.ts. Jangan diubah manual.
 
+import androidx.compose.ui.graphics.vector.PathNode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -13,14 +14,29 @@ import androidx.compose.ui.unit.dp
 private fun wi(name: String, vararg d: String, stroke: Float = 0f, vp: Float = 24f): ImageVector {
     val b = ImageVector.Builder(name, 24.dp, 24.dp, vp, vp)
     for (p in d) {
-        val nodes = PathParser().parsePathString(p).toNodes()
+        val nodes = absoluteMoves(PathParser().parsePathString(p).toNodes())
         if (stroke > 0f) b.addPath(nodes, stroke = SolidColor(Color.Black), strokeLineWidth = stroke, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
         else b.addPath(nodes, fill = SolidColor(Color.Black))
     }
     return b.build()
 }
 
+/** Compose salah menempatkan "m" relatif sesudah "z" (ikon jadi rusak): ubah jadi posisi mutlak. */
+private fun absoluteMoves(nodes: List<PathNode>): List<PathNode> {
+    var x = 0f; var y = 0f; var closed = false
+    return nodes.map { n ->
+        val out = when {
+            n is PathNode.MoveTo -> { x = n.x; y = n.y; n }
+            n is PathNode.RelativeMoveTo && closed -> { x += n.dx; y += n.dy; PathNode.MoveTo(x, y) }
+            else -> n
+        }
+        closed = n == PathNode.Close
+        out
+    }
+}
+
 object Wi {
+    val mail_outline_rounded by lazy { wi("mail_outline_rounded", "M 20 4 H 4 C 2.9 4 2 4.9 2 6 V 18 C 2 19.1 2.9 20 4 20 H 20 C 21.1 20 22 19.1 22 18 V 6 C 22 4.9 21.1 4 20 4 Z M 19 18 H 5 C 4.45 18 4 17.55 4 17 V 8 L 10.94 12.34 C 11.59 12.75 12.41 12.75 13.06 12.34 L 20 8 V 17 C 20 17.55 19.55 18 19 18 Z M 12 11 L 4 6 H 20 L 12 11 Z") }
     val add_circle_outline_rounded by lazy { wi("add_circle_outline_rounded", "M 12 7 c -.55 0 -1 .45 -1 1 v 3 H 8 c -.55 0 -1 .45 -1 1 s .45 1 1 1 h 3 v 3 c 0 .55 .45 1 1 1 s 1 -.45 1 -1 v -3 h 3 c .55 0 1 -.45 1 -1 s -.45 -1 -1 -1 h -3 V 8 c 0 -.55 -.45 -1 -1 -1 z m 0 -5 C 6.48 2 2 6.48 2 12 s 4.48 10 10 10 10 -4.48 10 -10 S 17.52 2 12 2 z m 0 18 c -4.41 0 -8 -3.59 -8 -8 s 3.59 -8 8 -8 8 3.59 8 8 -3.59 8 -8 8 z") }
     val add_rounded by lazy { wi("add_rounded", "M 18 13 h -5 v 5 c 0 .55 -.45 1 -1 1 s -1 -.45 -1 -1 v -5 H 6 c -.55 0 -1 -.45 -1 -1 s .45 -1 1 -1 h 5 V 6 c 0 -.55 .45 -1 1 -1 s 1 .45 1 1 v 5 h 5 c .55 0 1 .45 1 1 s -.45 1 -1 1 z") }
     val arrow_back_ios_new_rounded by lazy { wi("arrow_back_ios_new_rounded", "M 16.88 2.88 a 1.25 1.25 0 0 0 -1.77 0 L 6.7 11.29 a .996 .996 0 0 0 0 1.41 l 8.41 8.41 c .49 .49 1.28 .49 1.77 0 s .49 -1.28 0 -1.77 L 9.54 12 l 7.35 -7.35 c .48 -.49 .48 -1.28 -.01 -1.77 z") }

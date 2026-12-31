@@ -1067,6 +1067,8 @@
 "Ketik @ untuk menandai akun",
 "Type @ to tag an account"
 ],
+"share_chat": ["Bagikan ke chat", "Share to a chat"],
+"share_outside": ["Bagikan ke aplikasi lain", "Share to other apps"],
 "link_copied": [
 "Tautan disalin",
 "Link copied"

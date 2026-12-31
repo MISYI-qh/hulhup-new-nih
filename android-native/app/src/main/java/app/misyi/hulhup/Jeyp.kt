@@ -200,7 +200,7 @@ suspend fun loadJeyp(by: String?, q: String, off: Int, kind: String = "all", lim
 }
 
 /** Bagikan sebuah Jeyp: judul, pemilik, dan tautan ke halaman Jeyp-nya. */
-suspend fun shareJeyp(a: JeypItem) { Plat.share("${a.title}\n${Store.t("jeyp_by")} @${a.owner}\nhttps://hulhup.my.id/jeyp/${a.id}") }
+suspend fun shareJeyp(a: JeypItem) { shareText("https://hulhup.my.id/jeyp/${a.id}") }
 
 /** Satu Jeyp menurut id (tautan bagikan); null bila tidak ada. */
 suspend fun loadJeypOne(id: Int): JeypItem? = (Api.req("GET", "/jeyp?id=$id").optJSONArray("items") ?: org.json.JSONArray()).objects().firstOrNull()?.let { JeypItem(it) }

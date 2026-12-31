@@ -647,3 +647,21 @@ ALTER TABLE dm_msgs ADD COLUMN IF NOT EXISTS pruned  BOOLEAN NOT NULL DEFAULT FA
 ALTER TABLE audios ADD COLUMN IF NOT EXISTS clips JSONB;
 ALTER TABLE jeyp ADD COLUMN IF NOT EXISTS clip_from INT;
 ALTER TABLE jeyp ADD COLUMN IF NOT EXISTS clip_to INT;
+
+-- Takedown + banding + akun dibatasi (2026-12-31)
+alter table audios add column if not exists takedown_at bigint;
+alter table audios add column if not exists takedown_reason text;
+alter table comments add column if not exists takedown_at bigint;
+alter table comments add column if not exists takedown_reason text;
+alter table users add column if not exists ban_reason text;
+alter table users add column if not exists banned_at bigint;
+create table if not exists appeals (
+  id bigserial primary key,
+  user_id bigint not null references users(id) on delete cascade,
+  kind text not null,
+  target bigint not null default 0,
+  body text not null,
+  status text not null default 'open',
+  created bigint not null
+);
+create unique index if not exists appeals_open on appeals (user_id, kind, target) where status = 'open';

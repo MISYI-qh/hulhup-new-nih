@@ -15,19 +15,42 @@ import { LockedParts, UnlockChip, useUnlock } from './lock';
 export const postLink = (id: number) => `${ORIGIN_URL}/p/${postCode(id)}`;
 export const commentLink = (post: number, c: number) => `${ORIGIN_URL}/p/${postCode(post)}/c/${c}`;
 
-export async function shareUrl(u: string) {
-  try { if (navigator.share) { await navigator.share({ url: u, title: 'Hulhup' }); return; } throw 0; } catch (e) {
+async function shareOut(text: string) {
+  try { if (navigator.share) { await navigator.share({ text, title: 'Hulhup' }); return; } throw 0; } catch (e) {
     if ((e as any)?.name === 'AbortError') return;
-    try { await navigator.clipboard.writeText(u); } catch {} toast(store.t('link_copied'));
+    try { await navigator.clipboard.writeText(text); } catch {} toast(store.t('link_copied'));
   }
 }
-export async function sharePost(a: A) {
-  const head = a.desc.trim() ? `${a.desc.trim()}${a.long ? '…' : ''}\n\n` : '';
-  try { if (navigator.share) { await navigator.share({ text: `${head}${postLink(a.id)}`, title: 'Hulhup' }); return; } throw 0; } catch (e) {
-    if ((e as any)?.name === 'AbortError') return;
-    try { await navigator.clipboard.writeText(postLink(a.id)); } catch {} toast(store.t('link_copied'));
-  }
+function ShareBody({ text, chats, done }: { text: string; chats: any[]; done: () => void }) {
+  const [state, setState] = useState<Record<string, number>>({});
+  const send = async (u: string) => {
+    if (state[u]) return;
+    setState((x) => ({ ...x, [u]: 1 }));
+    try { const o = await import('@/lib/outbox'); await o.add(u, 'text', { t: 'text', text }, {}); setState((x) => ({ ...x, [u]: 2 })); }
+    catch (e) { setState((x) => ({ ...x, [u]: 0 })); toast(store.err(e), { bad: true }); }
+  };
+  return <>
+    <div style={{ fontSize: 18, fontWeight: 800, marginBottom: 10 }}>{store.t('share_chat')}</div>
+    <div style={{ maxHeight: '46vh', overflowY: 'auto' }}>
+      {chats.map((c) => <div key={c.username} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 0' }}>
+        <Avatar url={c.avatar} name={c.name} size={44} />
+        <div style={{ flex: 1, minWidth: 0 }}><div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</div><div style={{ fontSize: 13, color: 'var(--sub)' }}>{c.username}</div></div>
+        <PBtn ghost={!!state[c.username]} onClick={() => send(c.username)}>{store.t(state[c.username] === 2 ? 'sent_title' : state[c.username] ? 'chat_sending' : 'send')}</PBtn>
+      </div>)}
+    </div>
+    <div style={{ marginTop: 12 }}><PBtn ghost hk="share" onClick={() => { done(); shareOut(text); }}>{store.t('share_outside')}</PBtn></div>
+  </>;
 }
+/* Bagikan: pilih chat di Hulhup, atau ke aplikasi lain. Tamu / belum ada chat → langsung bagikan ke luar. */
+export async function shareText(text: string) {
+  if (!store.me) return shareOut(text);
+  let chats: any[] = [];
+  try { chats = ((await Api.req('GET', '/chats')).items || []).filter((x: any) => !x.blocked); } catch {}
+  if (!chats.length) return shareOut(text);
+  sheet((close) => <ShareBody text={text} chats={chats} done={() => close()} />);
+}
+export const shareUrl = (u: string) => shareText(u);
+export const sharePost = (a: A) => shareText(postLink(a.id));
 export async function savePost(a: A) {
   if (!store.me) { toast(store.t('need_login')); return; }
   try { const j = await Api.req('POST', `/audios/${a.id}/save`); a.saved = j.saved === true; store.poke(); toast(store.t(a.saved ? 'saved_post' : 'unsaved_post')); if (a.saved !== store.isOffline(a.id)) store.toggleOffline(a).catch(() => {}); /* simpan = juga tersedia offline */ } catch (e) { toast(store.err(e), { bad: true }); }

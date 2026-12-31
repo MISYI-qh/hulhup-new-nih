@@ -762,6 +762,8 @@ object Strings {
         "rec_over" to listOf("Audio terlalu besar (maks 4 MB)", "Audio is too large (4 MB max)"),
         "search_hint2" to listOf("Cari akun, audio, atau Hups", "Search accounts, audio, or Hups"),
         "tag_hint" to listOf("Ketik @ untuk menandai akun", "Type @ to tag an account"),
+        "share_chat" to listOf("Bagikan ke chat", "Share to a chat"),
+        "share_outside" to listOf("Bagikan ke aplikasi lain", "Share to other apps"),
         "link_copied" to listOf("Tautan disalin", "Link copied"),
         "rec_title" to listOf("Rekam audio", "Record audio"),
         "rec_hint" to listOf("Ketuk untuk merekam", "Tap to record"),

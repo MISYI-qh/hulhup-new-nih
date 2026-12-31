@@ -60,7 +60,7 @@ val mentionRe = Regex("${linkRe.pattern}|@([a-z0-9_]{3,20})", RegexOption.IGNORE
                 if (!isTag && m.range.first in qs) { if (m.range.first > last) append(text.substring(last, m.range.first).trimEnd()); last = m.range.first + shown.length; continue }
                 if (m.range.first > last) append(text.substring(last, m.range.first))
                 val st = length
-                withStyle(SpanStyle(color = link, fontWeight = if (isTag) FontWeight.ExtraBold else FontWeight.SemiBold, textDecoration = if (isTag) null else TextDecoration.Underline)) { append(shown) }
+                withStyle(SpanStyle(color = if (isTag) link else Brand, fontWeight = if (isTag) FontWeight.ExtraBold else FontWeight.Bold)) { append(shown) }
                 shownMap.add(Triple(st, length, if (isTag) "@" + m.groupValues[2] else shown))
                 last = m.range.first + shown.length
             }

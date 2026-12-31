@@ -47,7 +47,8 @@ export default {
       { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
       { key: 'Permissions-Policy', value: 'microphone=(self), camera=(), geolocation=(), payment=(), usb=(), interest-cohort=()' },
-      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+      // 'allow-popups': popup masuk Google harus tetap bisa membalas ke halaman ini
+      { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
       { key: 'Content-Security-Policy', value: CSP },
     ] }];
   },

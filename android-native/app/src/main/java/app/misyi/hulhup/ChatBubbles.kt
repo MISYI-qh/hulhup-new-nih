@@ -1,5 +1,6 @@
 package app.misyi.hulhup
 
+import androidx.compose.animation.core.animateFloat
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -70,7 +71,7 @@ fun emojiOnly(t: String): Boolean {
                         locked -> LockedBubble(m)
                         m.once -> OnceCard(m, selMode, onLong, onOnce)
                         b == null -> Plain(m.mine, s.t("chat_cant"), italic = true)
-                        b.t == "text" -> if (bare) HText(b.text, 40f) else Quoted(m.mine, b) { Text1(m.mine, b.text) }
+                        b.t == "text" -> if (bare) HText(b.text, 40f) else Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) { Quoted(m.mine, b) { Text1(m.mine, b.text) }; ChatEmbed(b.text) }
                         b.t == "image" -> ImageBubble(m, b, selMode, onLong, onImage)
                         b.t == "audio" || b.t == "voice" -> AudioBubble(m, b, selMode, onLong)
                         else -> Plain(m.mine, s.t("chat_cant"), italic = true)
@@ -109,7 +110,17 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     }
 }
 
-@Composable private fun Text1(mine: Boolean, t: String) = HText(t, 15.5f, color = bubbleFg(mine), lh = 1.4f)
+@Composable private fun Text1(mine: Boolean, t: String) =
+    androidx.compose.material3.Text(linkText(t, if (mine) bubbleFg(mine) else Brand, underline = mine), color = bubbleFg(mine), fontSize = 15.5.sp, lineHeight = 21.7.sp, fontFamily = Outfit)
+
+/** Kutipan post Hulhup, media, atau kartu halaman dari tautan di pesan. */
+@Composable private fun ChatEmbed(t: String) {
+    if (!linkRe.containsMatchIn(t)) return
+    Column(Modifier.padding(top = 4.dp).width(270.dp)) {
+        quoteRef(t)?.let { QuoteCard(it.id) }
+        MediaStrip(postMedia(t, emptyList()))
+    }
+}
 
 @Composable private fun Plain(mine: Boolean, t: String, italic: Boolean = false) {
     Box(Modifier.widthIn(max = 280.dp).clip(bubbleShape(mine)).background(if (mine) bubbleBg(true) else soft()).padding(14.dp, 9.dp)) {
@@ -191,9 +202,13 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
     @Suppress("UNUSED_EXPRESSION") s.rev
     val on = s.playing == pk
     var loading by remember { mutableStateOf(false) }
-    val frac = if (on && s.dur > 0) (s.posMs.toFloat() / s.dur).coerceIn(0f, 1f) else 0f
+    val total = if (s.dur > 0) s.dur else b.secs * 1000
+    val frac = if (on && total > 0) (s.posMs.toFloat() / total).coerceIn(0f, 1f) else 0f
     val bars: List<Int> = if (b.wave.size >= 8) b.wave else List(40) { i -> 6 + ((i * 7) % 13) }
     val fg = bgOf(); val dim = bgOf().copy(alpha = .35f)
+    // gelombang bergerak selama diputar; durasi memakai catatan pesan bila berkas tidak menyimpannya
+    val anim = androidx.compose.animation.core.rememberInfiniteTransition(label = "wv")
+    val phase by anim.animateFloat(0f, (2 * Math.PI).toFloat(), androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wvp")
     Row(Modifier.widthIn(max = 280.dp).clip(RoundedCornerShape(26.dp)).background(ink()).padding(8.dp, 8.dp, 16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
         val play: () -> Unit = play@{
             if (m.media.isEmpty() || loading) return@play
@@ -216,7 +231,8 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
             Canvas(Modifier.width(150.dp).height(26.dp)) {
                 val n = bars.size; val gap = 2.dp.toPx(); val w = (size.width - gap * (n - 1)) / n
                 for (i in 0 until n) {
-                    val h = (size.height * (bars[i].coerceIn(2, 31) / 31f)).coerceAtLeast(3.dp.toPx())
+                    val move = if (on) .75f + .4f * kotlin.math.sin(phase + i * .9f) else 1f
+                    val h = (size.height * (bars[i].coerceIn(2, 31) / 31f) * move).coerceIn(3.dp.toPx(), size.height)
                     drawRoundRect(if (i.toFloat() / n < frac) fg else dim, Offset(i * (w + gap), (size.height - h) / 2f), Size(w, h), CornerRadius(w / 2f))
                 }
             }

@@ -81,7 +81,7 @@ export function AudioPill({ b, mine }: { b: Extract<Body, { t: 'audio' | 'voice'
     try {
       if (!au.current) {
         setLd(true); const a = new Audio(await mediaUrl(b.media, b.key, b.mime)); au.current = a;
-        a.ontimeupdate = () => setP(a.duration ? a.currentTime / a.duration : 0); a.onended = () => { setOn(false); setP(0); }; a.onpause = () => setOn(false); a.onplay = () => setOn(true);
+        a.ontimeupdate = () => setP(Math.min(1, a.currentTime / (Number.isFinite(a.duration) && a.duration > 0 ? a.duration : b.secs || 1))); a.onended = () => { setOn(false); setP(0); }; a.onpause = () => setOn(false); a.onplay = () => setOn(true);
       }
       cur?.a !== au.current && cur?.stop(); const a = au.current; cur = { a, stop: () => a.pause() }; await a.play();
     } catch (e) { toast(cerr(s, e), { bad: true }); } finally { setLd(false); }
@@ -92,6 +92,6 @@ export function AudioPill({ b, mine }: { b: Extract<Body, { t: 'audio' | 'voice'
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
       <button className="tap" aria-label={s.t(on ? 'chat_pause' : 'chat_play')} onClick={toggle} style={{ width: 36, height: 36, borderRadius: '50%', background: fg, color: mine ? 'var(--ink)' : 'var(--bg)', display: 'grid', placeItems: 'center', flex: 'none' }}>
         {ld ? <span className="spin" style={{ width: 16, height: 16 }} /> : <Icon n={on ? 'pause_rounded' : 'play_arrow_rounded'} size={22} />}</button>
-      <div aria-hidden="true" style={{ flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', gap: 2 }}>{wave.slice(0, 40).map((v, i) => <i key={i} style={{ flex: 1, minWidth: 1.5, maxWidth: 4, height: `${14 + Math.min(31, Math.max(0, v)) * 2.6}%`, borderRadius: 2, background: fg, opacity: i / 40 < p ? 1 : .38 }} />)}</div>
+      <div aria-hidden="true" className={on ? 'wv-on' : undefined} style={{ flex: 1, minWidth: 0, height: 30, display: 'flex', alignItems: 'center', gap: 2 }}>{wave.slice(0, 40).map((v, i) => <i key={i} style={{ flex: 1, minWidth: 1.5, maxWidth: 4, height: `${14 + Math.min(31, Math.max(0, v)) * 2.6}%`, borderRadius: 2, background: fg, opacity: i / 40 < p ? 1 : .38, animationDelay: `${-(i % 7) * 110}ms` }} />)}</div>
       <span style={{ fontSize: 12.5, fontWeight: 700, flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{mmss(b.secs)}</span></div></div>;
 }

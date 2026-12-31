@@ -47,7 +47,9 @@ body{font-family:Outfit,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;bac
 .htext{font-size:15.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
 .htext.clamp{display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
 .mention{color:var(--acc);font-weight:800}
-.hlink{color:var(--acc);font-weight:600;text-decoration:underline}
+.hlink{color:var(--brand);font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+:root[data-theme=dark] .hlink{color:#9d8fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .hlink{color:#9d8fff}}
 .more{color:var(--acc);font-weight:700;font-size:14px;margin-top:4px}
 .actrow{display:flex;align-items:center}
 .act{display:flex;align-items:center;gap:6px;padding:8px;font-weight:700;font-size:13.5px;color:var(--sub)}
@@ -371,5 +373,11 @@ button:has(.avatar),button:has(.avatar):focus,button:has(.avatar):focus-visible,
 
 /* ===== Pesan (chat) ===== */
 @media(hover:none){.cb{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
-.cmine .mention,.cmine .hlink{color:inherit;text-decoration:underline}
+.cmine .mention,.cmine .hlink,:root[data-theme] .cmine .hlink,:root:not([data-theme]) .cmine .hlink{color:inherit;text-decoration:underline}
+.wv-on i{transform-origin:center;animation:hhwave .7s ease-in-out infinite alternate}
+@keyframes hhwave{from{transform:scaleY(.45)}to{transform:scaleY(1.15)}}
+@media(prefers-reduced-motion:reduce){.wv-on i{animation:none}}
 .cmsg .cb{transition:box-shadow .25s,opacity .2s}
+.cembed{margin-top:8px;width:min(270px,70vw);color:var(--ink);white-space:normal}
+.cembed .mstrip{margin:0}
+.cembed:empty{display:none}

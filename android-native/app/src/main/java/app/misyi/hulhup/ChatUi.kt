@@ -300,3 +300,44 @@ suspend fun pickChatUser(): String? = sheet<String> { done -> NewChatBody(done) 
         }
     }
 }
+
+/** Bagikan: kirim ke chat di Hulhup, atau ke aplikasi lain. Tamu / belum ada chat → langsung ke luar. */
+suspend fun shareText(text: String) {
+    if (Store.me == null) { Plat.share(text); return }
+    val chats = try { Api.req("GET", "/chats").users("items").filter { !it.optBoolean("blocked") } } catch (_: Exception) { emptyList() }
+    if (chats.isEmpty()) { Plat.share(text); return }
+    val out = sheet<Boolean> { done -> ShareBody(text, chats) { done(true) } }
+    if (out == true) Plat.share(text)
+}
+
+@Composable private fun ShareBody(text: String, chats: List<JSONObject>, outside: () -> Unit) {
+    val s = Store
+    val sc = rememberCoroutineScope()
+    val state = remember { mutableStateMapOf<String, Int>() }
+    Column {
+        HText(s.t("share_chat"), 18f, FontWeight.ExtraBold, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+        Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+            for (u in chats) {
+                val name = u.str("username"); val st = state[name] ?: 0
+                Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Avatar(u.strN("avatar"), u.str("name"), 44.dp); Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) { HText(u.str("name"), 15.5f, FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); HText(name, 13f, color = sub()) }
+                    Tap(onTap = {
+                        if (st == 0) { state[name] = 1; sc.launch {
+                            try { Outbox.add(name, "text", JSONObject().put("t", "text").put("text", text), JSONObject(), null); state[name] = 2 }
+                            catch (e: Exception) { state[name] = 0; toast(s.err(e), bad = true) }
+                        } }
+                    }) {
+                        Box(Modifier.background(if (st == 0) Brand else soft(), RoundedCornerShape(20.dp)).padding(horizontal = 18.dp, vertical = 9.dp)) {
+                            HText(s.t(if (st == 2) "sent_title" else if (st == 1) "chat_sending" else "send"), 13.5f, FontWeight.Bold, if (st == 0) Color.White else ink())
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Tap(Modifier.fillMaxWidth(), .98f, onTap = outside) {
+            Box(Modifier.fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(14.dp), contentAlignment = Alignment.Center) { HText(s.t("share_outside"), 14.5f, FontWeight.Bold) }
+        }
+    }
+}

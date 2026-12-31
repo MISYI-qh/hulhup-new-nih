@@ -119,8 +119,8 @@ async function labelId(t, uid, name) {
 }
 
 // ---------- tampilan ----------
-const avUrl = (u) => (u.av_ver > 0 ? `/users/${u.username}/avatar?v=${u.av_ver}` : null);
-const cvUrl = (u) => (u.cv_ver > 0 ? `/users/${u.username}/cover?v=${u.cv_ver}` : null);
+const avUrl = (u) => (u.av_ver > 0 && u.status !== 'banned' ? `/users/${u.username}/avatar?v=${u.av_ver}` : null);
+const cvUrl = (u) => (u.cv_ver > 0 && u.status !== 'banned' ? `/users/${u.username}/cover?v=${u.cv_ver}` : null);
 
 async function uv(u, me, today) {
   const mine = !!me && me.id === u.id;
@@ -158,12 +158,13 @@ function planOf(a) {
 }
 const kindOfPlan = (pl) => { const im = pl.filter((x) => x === 'image').length; return im && im === pl.length ? 'image' : im ? 'mixed' : 'audio'; };
 
-const AUD_SQL = `select a.plan, a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, a.clips, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by, (select tj.title from jeyp tj where tj.id=a.bgm_src) bgm_title,
+const AUD_SQL = `select a.hidden, a.takedown_at, a.takedown_reason, (select ap.status from appeals ap where ap.kind='post' and ap.target=a.id order by ap.id desc limit 1) appeal, a.plan, a.file_gone, a.bgm_gone, a.id, a.descr, a.secs, a.pprof, a.rand, a.created, a.likes, a.plays, a.views, a.owner, a.body_len, a.in_rand, a.in_hups, a.n_audio, a.comments, a.bgm, a.bgm_idx, a.in_jeyp, a.jeyp_at, a.topic, a.media, a.ai, a.ai_kind, a.ptag, a.kind, a.ai_comment, a.ai_view, a.expires_at, a.pin_until, a.sched_at, a.unlock_at, a.lock_parts, a.edited_at, a.body btext, u.username ou, u.name oname, u.av_ver oav, u.av_ai oai, u.av_ai_kind oaik, u.verified ov, u.pvis opvis, a.bgm_src, a.blur, a.clips, (select ow.username from jeyp sj join users ow on ow.id=sj.owner where sj.id=a.bgm_src) bgm_by, (select tj.title from jeyp tj where tj.id=a.bgm_src) bgm_title,
   exists(select 1 from likes l where l.audio_id=a.id and l.user_id=$1) liked, exists(select 1 from saves sv where sv.post_id=a.id and sv.user_id=$1) saved from audios a join users u on u.id=a.owner`;
 
 const av = (a) => avx(a, false); // jangan teruskan indeks map() sebagai reveal
 const LOCK_PARTS = ['text', 'audio', 'media', 'poll'];
 function avx(a, reveal) {
+  if (a.hidden && a.takedown_at) a = { ...a, descr: '', body_len: 0, n_audio: 0, plan: null, media: null, poll: null, url: '', clips: null, to_users: null, taken: { at: Number(a.takedown_at), reason: a.takedown_reason || '', appeal: a.appeal || '' } };
   const na = a.n_audio ?? 1, plan = planOf(a);
   const lk = reveal ? [] : lockedOf(a);
   const hideText = lk.includes('text'), hideMedia = lk.includes('media');
@@ -173,7 +174,7 @@ function avx(a, reveal) {
   const files = gone ? [] : Array.from({ length: na }, (_, i) => ({ k: plan[i] || 'audio', i }))  .filter((x) => !hideK(x.k) && !(bgmGone && x.k === 'bgm')).map(({ k, i }) => ({ url: `/audios/${a.id}/file${i ? `?i=${i}` : ''}`, secs: cl[i] ? clipSecs(cl[i]) : i === 0 ? a.secs : 0, ...(cl[i] ? { from: cl[i][0], to: cl[i][1] } : {}), kind: k === 'image' || k === 'video' ? k : 'audio', bgm: k === 'bgm' }));
   const hideFiles = !files.length && na > 0;
   return {
-    unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
+    takedown: a.taken, unlock_at: Number(a.unlock_at || 0), lock: String(a.lock_parts || '').split(',').filter((x) => LOCK_PARTS.includes(x)), hidden: lk,
     id: Number(a.id), gone, kind: a.plan ? kindOfPlan(plan) : (a.kind || 'audio'), ptag: a.ptag === true, ai_comment: a.ai_comment !== false, ai_view: a.ai_view !== false, desc: hideText ? '' : a.descr, secs: cl[0] ? clipSecs(cl[0]) : a.secs, popup: true, vis: 'public', url: files.length ? files[0].url : '', pprof: a.pprof, rand: a.rand,
     created: Number(a.created), edited: a.edited_at ? Number(a.edited_at) : 0, likes: a.likes, plays: a.plays || 0, views: a.views || 0, liked: a.liked, owner: a.ou, owner_name: a.oname,
     owner_avatar: a.oav > 0 ? `/users/${a.ou}/avatar?v=${a.oav}` : null, owner_avatar_ai: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou), owner_avatar_ai_kind: a.oav > 0 && a.oai === true && !OFFICIAL.includes(a.ou) ? (a.oaik || 'made') : '', ai: a.ai === true, ai_kind: a.ai === true ? (a.ai_kind || 'made') : '', owner_verified: a.ov,
@@ -243,6 +244,15 @@ function deviceOf(req) {
   return ('Web ' + br + (os ? ' · ' + os : '')).trim();
 }
 
+// Akun yang diblokir: tetap masuk dan bisa melihat, tetapi tidak bisa berbuat apa-apa selain ini.
+const BAN_TUTUP_BACA = /^\/(random|hups|search|jeyp|media-slot)(\/|$)|^\/posts\/\d+|^\/audios\//;
+const BAN_BOLEH_TULIS = /^\/(logout|appeals|clientlog|notifications\/delete)$|^\/me\/(push|password|logout-others)$|^\/me\/sessions\/|^\/me$|^\/chats\/[a-z0-9_]+\/(read|saved)$|^\/admin\//;
+function bolehDiblokir(method, path) {
+  if (method === 'GET' || method === 'HEAD') return !BAN_TUTUP_BACA.test(path);
+  if (path === '/me') return method === 'DELETE';
+  return BAN_BOLEH_TULIS.test(path);
+}
+
 async function authUser(req) {
   const h = req.headers.authorization || '';
   const t = h.startsWith('Bearer ') ? h.slice(7) : '';
@@ -250,8 +260,8 @@ async function authUser(req) {
   const u = await one(`select u.*, s.last_seen as sess_seen from sessions s join users u on u.id=s.user_id where s.token_hash=$1 and s.expires>$2`, [sha(t), now()]);
   if (!u) return null;
   if (now() - Number(u.sess_seen) > 5 * 60 * 1000) await q('update sessions set last_seen=$2 where token_hash=$1', [sha(t), now()]);
-  if (u.status !== 'active') throw new ApiErr('banned', 403);
-  return u;
+  return u; // akun diblokir tetap masuk, tetapi dibatasi (lihat bolehDiblokir)
+
 }
 
 function ipOf(req) {
@@ -439,7 +449,15 @@ async function unreadCounts(id) {
   return { unread: r.u, unread_social: r.s, unread_chat: m.n };
 }
 
-route('GET', /^\/me$/, async (c) => ({ user: await uv(c.need(), c.me, c.today), ...(await unreadCounts(c.me.id)) }));
+route('GET', /^\/me$/, async (c) => {
+  const u = c.need();
+  let banned;
+  if (u.status !== 'active') {
+    const ap = await one("select status from appeals where user_id=$1 and kind='account' order by id desc limit 1", [u.id]);
+    banned = { reason: u.ban_reason || '', at: Number(u.banned_at || 0), appeal: ap?.status || '' };
+  }
+  return { user: { ...(await uv(u, c.me, c.today)), banned }, ...(await unreadCounts(c.me.id)) };
+});
 
 route('PATCH', /^\/me\/settings$/, async (c) => {
   const u = c.need();
@@ -1152,7 +1170,7 @@ async function blobsOf(postWhere, commentWhere, params) {
 }
 
 async function accessRow(id) {
-  return one(`select a.plan, a.n_audio, a.bgm, a.bgm_idx, a.id, a.owner, a.rand, a.hidden, a.pending, a.expires_at, a.in_hups, a.in_rand, a.store, a.blob_key, a.mime, a.kind, a.unlock_at, a.lock_parts, u.pvis, u.status ostatus from audios a join users u on u.id=a.owner where a.id=$1`, [id]);
+  return one(`select a.plan, a.n_audio, a.bgm, a.bgm_idx, a.id, a.owner, a.rand, a.hidden, a.pending, a.expires_at, a.in_hups, a.in_rand, a.store, a.blob_key, a.mime, a.kind, a.unlock_at, a.lock_parts, a.takedown_at, u.pvis, u.status ostatus from audios a join users u on u.id=a.owner where a.id=$1`, [id]);
 }
 /** Boleh membuka post: pemilik, atau pemirsa yang masuk audiens post. */
 async function canOpen(a, vid) {
@@ -1174,6 +1192,7 @@ async function openable(rows, vid) {
 }
 async function openPost(id, c) {
   const a = await accessRow(id);
+  if (a && a.hidden && a.takedown_at && a.ostatus === 'active' && !(c.me && Number(c.me.id) === Number(a.owner))) throw new ApiErr('taken_down', 410);
   if (!a || !(await canOpen(a, c.me ? Number(c.me.id) : 0))) throw new ApiErr('not_found', 404);
   return a;
 }
@@ -1267,6 +1286,22 @@ async function sweep(force = false) {
     await Promise.all(bl.map((b) => delAudio(b.store, b.key).catch(() => {})));
     await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'expired',$2,$3,$4)`, [d.owner, actor, String(d.descr || '').slice(0, 80), t]);
     pushLater(Number(d.owner), 'expired', actor || 0, String(d.descr || '').slice(0, 80)); removed++;
+  }
+  // Takedown lebih dari 30 hari tanpa dicabut: hapus permanen beserta berkasnya.
+  const tua = t - 30 * 86400000;
+  for (const d of await many('select id from audios where takedown_at is not null and takedown_at < $1 limit 30', [tua])) {
+    const bl = await blobsOf('a.id=$1', 'c.post_id=$1', [d.id]);
+    if (!(await one('delete from audios where id=$1 returning id', [d.id]))) continue;
+    await q('update media_slot set started=0, owner=null, post=null where id=1 and post=$1', [d.id]);
+    await q("delete from appeals where kind='post' and target=$1", [d.id]);
+    await Promise.all(bl.map((b) => delAudio(b.store, b.key).catch(() => {}))); removed++;
+  }
+  for (const d of await many('select id, post_id from comments where takedown_at is not null and takedown_at < $1 limit 50', [tua])) {
+    const keys = await many('with recursive r as (select id, body_key from comments where id=$1 union all select c.id, c.body_key from comments c join r on c.parent=r.id) select body_key from r where body_key is not null', [d.id]);
+    if (!(await one('delete from comments where id=$1 returning id', [d.id]))) continue;
+    await q("delete from appeals where kind='comment' and target=$1", [d.id]);
+    await recount(d.post_id);
+    await Promise.all(keys.map((k) => delAudio('mongo', k.body_key).catch(() => {}))); removed++;
   }
   await bersihSisa();
   return { warned, removed };
@@ -1714,13 +1749,14 @@ function cv(r, me, files) {
   return {
     id: Number(r.id), parent: r.parent ? Number(r.parent) : 0, username: r.username, name: r.name,
     avatar: r.av_ver > 0 ? `/users/${r.username}/avatar?v=${r.av_ver}` : null, verified: r.verified,
-    text: r.body, long: !!r.body_key, audios: files || [],
-    audio: files && files.length ? files[0] : null,
+    text: r.takedown_at ? '' : r.body, long: !r.takedown_at && !!r.body_key, audios: r.takedown_at ? [] : files || [],
+    audio: !r.takedown_at && files && files.length ? files[0] : null,
+    takedown: r.takedown_at ? { at: Number(r.takedown_at), reason: me && Number(r.owner) === Number(me.id) ? r.takedown_reason || '' : '', appeal: me && Number(r.owner) === Number(me.id) ? r.appeal || '' : '' } : undefined,
     likes: r.likes, liked: r.liked === true, created: Number(r.created), mine: !!me && Number(r.owner) === Number(me.id),
     pinned: r.pinned === true, ptag: r.ptag === true, ph: r.ph_state || '',
   };
 }
-const CMT_SQL = `select c.id, c.parent, c.owner, c.body, c.body_key, c.likes, c.created, c.pinned, c.ptag, c.ph_state, u.username, u.name, u.av_ver, u.verified,
+const CMT_SQL = `select c.takedown_at, c.takedown_reason, (select ap.status from appeals ap where ap.kind='comment' and ap.target=c.id order by ap.id desc limit 1) appeal, c.id, c.parent, c.owner, c.body, c.body_key, c.likes, c.created, c.pinned, c.ptag, c.ph_state, u.username, u.name, u.av_ver, u.verified,
   exists(select 1 from comment_likes l where l.comment_id=c.id and l.user_id=$2) liked from comments c join users u on u.id=c.owner`;
 
 route('GET', /^\/posts\/(\d+)\/comments$/, async (c, m) => {
@@ -1799,10 +1835,10 @@ route('POST', /^\/comments\/(\d+)\/audio$/, async (c, m) => {
 });
 
 route('GET', /^\/comments\/(\d+)\/(file|text)$/, async (c, m) => {
-  const r = await one('select id, post_id, body, body_key, pending, owner from comments where id=$1', [m[1]]);
+  const r = await one('select id, post_id, body, body_key, pending, owner, takedown_at from comments where id=$1', [m[1]]);
   if (!r || (r.pending && (!c.me || Number(c.me.id) !== Number(r.owner)))) throw new ApiErr('not_found', 404);
   await openPost(r.post_id, c);
-  if (m[2] === 'text') return { text: await readText(r.body_key ? null : r.body, r.body_key) };
+  if (m[2] === 'text') return { text: r.takedown_at ? '' : await readText(r.body_key ? null : r.body, r.body_key) };
   const f = await one('select store, blob_key, mime from comment_audios where comment_id=$1 and idx=$2', [r.id, parseInt(c.query.i, 10) || 0]);
   if (!f) throw new ApiErr('not_found', 404);
   const b = await getAudio(f.store, f.blob_key);
@@ -1914,37 +1950,85 @@ route('POST', /^\/admin\/reports\/(\d+)\/dismiss$/, async (c, m) => { needAdmin(
 /** Takedown postingan atau komentar publik: pemiliknya otomatis diberi tahu lewat notifikasi beserta alasannya. */
 route('POST', /^\/admin\/takedown$/, async (c) => {
   const me = needAdmin(c);
+  const lift = c.body.lift === true;
   const reason = String(c.body.reason ?? '').trim().slice(0, 200);
-  if (!reason) throw new ApiErr('bad_request');
+  if (!lift && !reason) throw new ApiErr('bad_request');
   let aid = Number(c.body.audio) || 0; const cid = Number(c.body.comment) || 0;
   if (!aid && !cid && c.body.ref) aid = Number(refToId(c.body.ref)) || 0;
-  if (cid) {
-    const cm = await one('select id, owner from comments where id=$1', [cid]);
-    if (!cm) throw new ApiErr('not_found', 404);
-    await q('delete from comments where id=$1', [cid]);
-    await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'takedown_comment',$2,$3,$4)`, [cm.owner, me.id, reason, now()]);
-    pushLater(Number(cm.owner), 'takedown_comment', Number(me.id), reason);
-    await q(`update reports set status='done' where target_comment=$1`, [cid]);
-  } else if (aid) {
-    const a = await one('select id, owner from audios where id=$1', [aid]);
-    if (!a) throw new ApiErr('not_found', 404);
-    await q('update audios set hidden=true where id=$1', [aid]);
-    await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,'takedown_post',$2,$3,$4)`, [a.owner, me.id, reason, now()]);
-    pushLater(Number(a.owner), 'takedown_post', Number(me.id), reason);
-    await q(`update reports set status='done' where target_audio=$1`, [aid]);
-  } else throw new ApiErr('bad_request');
-  await q('insert into admin_log(admin, action, target_audio, reason, created) values ($1,$2,$3,$4,$5)', [me.id, cid ? 'takedown_comment' : 'takedown_post', aid || null, reason, now()]).catch(() => {});
+  if (cid) await setTakedown(me, 'comment', cid, lift ? null : reason);
+  else if (aid) await setTakedown(me, 'post', aid, lift ? null : reason);
+  else throw new ApiErr('bad_request');
   return { ok: true };
 });
+/** reason = null berarti takedown dicabut. */
+async function setTakedown(me, kind, id, reason) {
+  const table = kind === 'post' ? 'audios' : 'comments';
+  const row = await one(`select id, owner from ${table} where id=$1`, [id]);
+  if (!row) throw new ApiErr('not_found', 404);
+  const extra = kind === 'post' ? ', hidden=$4' : '';
+  await q(`update ${table} set takedown_at=$2, takedown_reason=$3${extra} where id=$1`, kind === 'post' ? [id, reason === null ? null : now(), reason, reason !== null] : [id, reason === null ? null : now(), reason]);
+  const type = reason === null ? 'takedown_lifted' : `takedown_${kind}`;
+  await q('insert into notifs(to_user, type, actor, audio, extra, created) values ($1,$2,$3,$4,$5,$6)', [row.owner, type, me.id, kind === 'post' ? id : null, reason || '', now()]);
+  pushLater(Number(row.owner), type, Number(me.id), reason || '');
+  if (reason === null) await q("update appeals set status='accepted' where kind=$1 and target=$2 and status='open'", [kind, id]);
+  else await q(`update reports set status='done' where ${kind === 'post' ? 'target_audio' : 'target_comment'}=$1`, [id]);
+  await q('insert into admin_log(admin, action, target_audio, reason, created) values ($1,$2,$3,$4,$5)', [me.id, reason === null ? 'lift_takedown' : type, kind === 'post' ? id : null, reason || '', now()]).catch(() => {});
+}
+async function setBan(me, userId, ban, reason) {
+  await q('update users set status=$2, ban_reason=$3, banned_at=$4 where id=$1', [userId, ban ? 'banned' : 'active', ban ? reason : null, ban ? now() : null]);
+  if (!ban) await q("update appeals set status='accepted' where user_id=$1 and kind='account' and status='open'", [userId]);
+  const type = ban ? 'banned' : 'unbanned';
+  await q('insert into notifs(to_user, type, actor, extra, created) values ($1,$2,$3,$4,$5)', [userId, type, me.id, ban ? reason : '', now()]);
+  pushLater(Number(userId), type, Number(me.id), ban ? reason : '');
+}
 route('POST', /^\/admin\/ban$/, async (c) => {
   const me = needAdmin(c);
   const o = await one('select id, username, role from users where username=$1', [String(c.body.username ?? '').toLowerCase()]);
   if (!o) throw new ApiErr('not_found', 404);
   if (Number(o.id) === Number(me.id) || o.role === 'admin') throw new ApiErr('forbidden', 403);
-  const unban = c.body.unban === true;
-  await q('update users set status=$2 where id=$1', [o.id, unban ? 'active' : 'banned']);
-  if (!unban) await q('delete from sessions where user_id=$1', [o.id]).catch(() => {});
-  await q('insert into admin_log(admin, action, reason, created) values ($1,$2,$3,$4)', [me.id, unban ? 'unban' : 'ban', `@${o.username}: ${String(c.body.reason ?? '').slice(0, 160)}`, now()]).catch(() => {});
+  const unban = c.body.unban === true, reason = String(c.body.reason ?? '').trim().slice(0, 200);
+  await setBan(me, o.id, !unban, reason);
+  await q('insert into admin_log(admin, action, reason, created) values ($1,$2,$3,$4)', [me.id, unban ? 'unban' : 'ban', `@${o.username}: ${reason}`, now()]).catch(() => {});
+  return { ok: true };
+});
+
+// ---------- banding ----------
+route('POST', /^\/appeals$/, async (c) => {
+  const u = c.need(); await hit(`ap:${u.id}`, 10, 3600);
+  const kind = String(c.body.kind ?? ''), target = kind === 'account' ? 0 : Number(c.body.id) || 0;
+  const text = String(c.body.text ?? '').trim().slice(0, 1000);
+  if (!text) throw new ApiErr('empty');
+  if (kind === 'account') { if (u.status === 'active') throw new ApiErr('bad_request'); }
+  else {
+    if (u.status !== 'active') throw new ApiErr('banned', 403);
+    if (kind !== 'post' && kind !== 'comment') throw new ApiErr('bad_request');
+    const r = await one(`select 1 from ${kind === 'post' ? 'audios' : 'comments'} where id=$1 and owner=$2 and takedown_at is not null`, [target, u.id]);
+    if (!r) throw new ApiErr('not_found', 404);
+  }
+  await q('insert into appeals(user_id, kind, target, body, created) values ($1,$2,$3,$4,$5) on conflict do nothing', [u.id, kind, target, text, now()]);
+  return { ok: true, status: 'open' };
+});
+route('GET', /^\/admin\/appeals$/, async (c) => {
+  needAdmin(c);
+  const r = await many(`select p.id, p.kind, p.target, p.body, p.created, u.username,
+      case p.kind when 'post' then (select takedown_reason from audios where id=p.target) when 'comment' then (select takedown_reason from comments where id=p.target) else u.ban_reason end reason,
+      case p.kind when 'post' then (select descr from audios where id=p.target) when 'comment' then (select body from comments where id=p.target) else '' end preview
+    from appeals p join users u on u.id=p.user_id where p.status='open' order by p.id asc limit 100`);
+  return { items: r.map((x) => ({ id: Number(x.id), kind: x.kind, target: Number(x.target), text: x.body, created: Number(x.created), username: x.username, reason: x.reason || '', preview: String(x.preview || '').slice(0, 200) })) };
+});
+route('POST', /^\/admin\/appeals\/(\d+)$/, async (c, m) => {
+  const me = needAdmin(c);
+  const a = await one("select * from appeals where id=$1 and status='open'", [m[1]]);
+  if (!a) throw new ApiErr('not_found', 404);
+  if (c.body.accept === true) {
+    if (a.kind === 'account') await setBan(me, a.user_id, false, '');
+    else await setTakedown(me, a.kind, Number(a.target), null);
+    await q("update appeals set status='accepted' where id=$1", [a.id]);
+  } else {
+    await q("update appeals set status='rejected' where id=$1", [a.id]);
+    await q('insert into notifs(to_user, type, actor, extra, created) values ($1,$2,$3,$4,$5)', [a.user_id, 'appeal_rejected', me.id, '', now()]);
+    pushLater(Number(a.user_id), 'appeal_rejected', Number(me.id), '');
+  }
   return { ok: true };
 });
 route('GET', /^\/admin\/content$/, async (c) => {
@@ -2088,6 +2172,7 @@ export async function handle(req, url) {
     if (method !== m0) continue;
     const m = re.exec(path);
     if (!m) continue;
+    if (me && me.status !== 'active' && !bolehDiblokir(m0, path)) throw new ApiErr('banned', 403);
     if (['POST', 'PATCH', 'PUT'].includes(m0) && String(req.headers['content-type'] || '').includes('json')) {
       const raw = await readBody(req, /^\/(posts|comments)/.test(path) ? 1024 * 1024 : 64 * 1024);
       try { ctx.body = raw.length ? JSON.parse(raw.toString('utf8')) : {}; } catch { throw new ApiErr('bad_file'); }

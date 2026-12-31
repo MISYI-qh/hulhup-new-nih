@@ -3,11 +3,6 @@
 package app.misyi.hulhup
 
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
 
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.animation.animateColorAsState
@@ -106,17 +101,9 @@ val Fire = Color(0xFFE8833A)
 fun JSONObject.users(k: String): List<JSONObject> = optJSONArray(k)?.objects() ?: emptyList()
 
 // ───────── teks ─────────
-/** "misyi.my.id" di halaman teks bisa diketuk. */
-private fun linkMisyi(body: String) = buildAnnotatedString {
-    body.split("misyi.my.id").forEachIndexed { i, part ->
-        if (i > 0) withLink(LinkAnnotation.Clickable("misyi", TextLinkStyles(SpanStyle(color = Brand, fontWeight = FontWeight.Bold))) { openLink("https://misyi.my.id") }) { append("misyi.my.id") }
-        append(part)
-    }
-}
-
 @Composable fun TextPage(title: String, body: String) = Column(Modifier.fillMaxSize()) {
     TopBar(back = true, title = title)
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp, 8.dp, 24.dp, 40.dp)) { In(0) { androidx.compose.material3.Text(linkMisyi(body), color = ink(), fontSize = 16.sp, lineHeight = 27.2.sp, fontFamily = Outfit) } }
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp, 8.dp, 24.dp, 40.dp)) { In(0) { androidx.compose.material3.Text(linkText(body), color = ink(), fontSize = 16.sp, lineHeight = 27.2.sp, fontFamily = Outfit) } }
 }
 
 // ───────── masuk / daftar ─────────

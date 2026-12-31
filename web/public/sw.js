@@ -25,7 +25,7 @@ self.addEventListener('fetch', (e) => {
     }));
     return;
   }
-  if (u.origin !== location.origin) return;
+  if (u.origin !== location.origin || u.pathname.startsWith('/__/')) return; // halaman masuk Google tidak boleh disentuh cache
   if (u.pathname.startsWith('/_next/static/') || u.pathname.startsWith('/fonts/') || u.pathname.startsWith('/icons/')) {
     e.respondWith(caches.open(V).then(async (c) => { const h = await c.match(r); if (h) return h; const n = await fetch(r); if (n.ok) c.put(r, n.clone()); return n; }));
     return;

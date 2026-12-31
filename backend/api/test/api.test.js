@@ -13,7 +13,7 @@ async function call(method, path, { token, body, raw, ip, cron } = {}) {
   const req = Readable.from(buf.length ? [buf] : []);
   if (cron) process.env.CRON_SECRET = 'tes-cron-rahasia-123';
   req.method = method; req.socket = {};
-  req.headers = { 'x-forwarded-for': ip || '1.1.1.1', ...(cron ? { authorization: 'Bearer tes-cron-rahasia-123' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}), ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}) };
+  req.headers = { 'x-forwarded-for': ip || (token ? 't-' + String(token).slice(0, 8) : '1.1.1.1'), ...(cron ? { authorization: 'Bearer tes-cron-rahasia-123' } : {}), ...(token ? { authorization: 'Bearer ' + token } : {}), ...(raw ? { 'content-type': 'application/octet-stream' } : body ? { 'content-type': 'application/json' } : {}) };
   try { return { ok: true, ...(await handle(req, new URL(path, 'http://x'))) }; }
   catch (e) { if (e instanceof ApiErr) return { ok: false, error: e.code, status: e.status }; throw e; }
 }
@@ -125,12 +125,6 @@ test('ddouq: izin dari admin, tag dikunci tanpa izin, balas komentar, notifikasi
   delete globalThis.__ddouqGen;
 });
 
-test('akun dibanned diblokir', async () => {
-  const t = await reg('dave');
-  const { q } = await import('../lib/db.js');
-  await q(`update users set status='banned' where username='dave'`);
-  assert.equal((await call('GET', '/me', { token: t })).error, 'banned');
-});
 
 test('laporan, keluar perangkat lain, spasi sandi', async () => {
   assert.equal((await call('POST', '/register', { body: { name: 'x', username: 'spasi', password: 'a b c d e', birth: '2000-01-01', email: 'a@mail.test' }, ip: '7.7.7.7' })).error, 'bad_password');
@@ -1096,14 +1090,14 @@ test('telepon & VC: mulai, sinyal, tolak, sibuk, blokir, auto-missed, ice', asyn
   assert.equal((await call('GET', '/calls/history', { token: d })).items.length, 0);
   assert.equal((await call('GET', '/calls/history')).ok, false);
   // hapus riwayat: hanya hilang di sisi yang menghapus
-  assert.equal((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', body: { ids: [s7.id] } })).ok, false);
-  assert.equal((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', token: d, body: { ids: [s7.id] } })).n, 0);
-  assert.equal((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', token: a, body: { ids: [s7.id] } })).n, 1);
-  assert.equal((await call('GET', '/calls/history', { ip: '7.7.7.7', token: a })).items[0].id, s6.id);
-  assert.equal((await call('GET', '/calls/history', { ip: '7.7.7.7', token: b })).items[0].id, s7.id);
-  assert.ok((await call('POST', '/calls/history/delete', { ip: '7.7.7.7', token: a, body: { all: true } })).n >= 1);
-  assert.equal((await call('GET', '/calls/history', { ip: '7.7.7.7', token: a })).items.length, 0);
-  assert.ok((await call('GET', '/calls/history', { ip: '7.7.7.7', token: b })).items.length > 0);
+  assert.equal((await call('POST', '/calls/history/delete', { body: { ids: [s7.id] } })).ok, false);
+  assert.equal((await call('POST', '/calls/history/delete', { token: d, body: { ids: [s7.id] } })).n, 0);
+  assert.equal((await call('POST', '/calls/history/delete', { token: a, body: { ids: [s7.id] } })).n, 1);
+  assert.equal((await call('GET', '/calls/history', { token: a })).items[0].id, s6.id);
+  assert.equal((await call('GET', '/calls/history', { token: b })).items[0].id, s7.id);
+  assert.ok((await call('POST', '/calls/history/delete', { token: a, body: { all: true } })).n >= 1);
+  assert.equal((await call('GET', '/calls/history', { token: a })).items.length, 0);
+  assert.ok((await call('GET', '/calls/history', { token: b })).items.length > 0);
   // riwayat disimpan 90 hari
   await q('update calls set created=created-172800000 where id=$1', [s5.id]);
   await (await import('../lib/app.js')).chatSweep();
@@ -1273,4 +1267,55 @@ test('akun resmi: foto unggahan pemilik tidak ditimpa foto bawaan', async () => 
   await q(`update users set av_ver=123 where id=$1`, [u.id]);
   await call('GET', '/users/misyi/avatar');
   assert.equal(Number((await one(`select av_ver from users where id=$1`, [u.id])).av_ver), 123);
+});
+
+test('akun diblokir: tetap masuk tapi dibatasi, bisa banding', async () => {
+  const t = await reg('dave');
+  const { q } = await import('../lib/db.js');
+  await q(`update users set status='banned', ban_reason='spam', banned_at=1 where username='dave'`);
+  const me = await call('GET', '/me', { token: t });
+  assert.equal(me.user.banned.reason, 'spam');
+  assert.equal(me.user.avatar, null);
+  for (const p of ['/random', '/hups', '/search?q=a', '/jeyp']) assert.equal((await call('GET', p, { token: t })).error, 'banned', p);
+  assert.equal((await call('POST', '/posts', { token: t, body: { text: 'x' } })).error, 'banned');
+  assert.equal((await call('GET', '/notifications', { token: t })).ok, true);
+  assert.equal((await call('POST', '/appeals', { token: t, body: { kind: 'account', text: 'maaf' } })).ok, true);
+  assert.equal((await call('GET', '/me', { token: t })).user.banned.appeal, 'open');
+});
+
+test('takedown: isi disembunyikan, banding, cabut, hapus permanen 30 hari', async () => {
+  const t = await reg('tdown'), o = await reg('tother');
+  const { q, one } = await import('../lib/db.js');
+  const p = await mkpost(t, 'halo dunia');
+  const id = p.id ?? p.audio?.id;
+  const cm = await call('POST', `/posts/${id}/comments`, { token: t, body: { text: 'komen saya' } });
+  assert.equal(cm.ok, true);
+  await q(`update comments set takedown_at=$1, takedown_reason='kasar' where owner=(select id from users where username='tdown')`, [Date.now()]);
+  const list = await call('GET', `/posts/${id}/comments`, { token: t });
+  assert.equal(list.items[0].text, '');
+  assert.equal(list.items[0].takedown.reason, 'kasar');
+  assert.equal((await call('POST', '/appeals', { token: t, body: { kind: 'comment', id: list.items[0].id, text: 'tolong' } })).ok, true);
+  await q(`update audios set hidden=true, takedown_at=$2, takedown_reason='melanggar' where id=$1`, [id, Date.now()]);
+  const own = await call('GET', `/posts/${id}`, { token: t });
+  assert.equal(own.ok, true);
+  const post = own.post ?? own.audio ?? own;
+  assert.equal(post.takedown.reason, 'melanggar');
+  assert.equal(post.desc, '');
+  assert.equal((await call('GET', `/posts/${id}`, { token: o })).error, 'taken_down');
+  assert.equal((await call('POST', '/appeals', { token: o, body: { kind: 'post', id, text: 'x' } })).error, 'not_found');
+  assert.equal((await call('POST', '/appeals', { token: t, body: { kind: 'post', id, text: 'x' } })).ok, true);
+  const adm = await reg('tdadm'); await q("update users set role='admin' where username='tdadm'");
+  const ap = (await call('GET', '/admin/appeals', { token: adm })).items.find((x) => x.kind === 'post');
+  assert.equal((await call('POST', `/admin/appeals/${ap.id}`, { token: adm, body: { accept: true } })).ok, true);
+  assert.equal((await call('GET', `/posts/${id}`, { token: o })).ok, true);
+  assert.equal((await call('POST', '/admin/takedown', { token: adm, body: { audio: id, reason: 'lagi' } })).ok, true);
+  assert.equal((await call('POST', '/admin/takedown', { token: adm, body: { audio: id, lift: true } })).ok, true);
+  assert.equal((await call('POST', '/admin/takedown', { token: adm, body: { audio: id, reason: 'lagi' } })).ok, true);
+  assert.equal((await call('POST', '/admin/ban', { token: adm, body: { username: 'tother', reason: 'spam' } })).ok, true);
+  assert.equal((await call('GET', '/me', { token: o })).user.banned.reason, 'spam');
+  assert.equal((await call('POST', '/admin/ban', { token: adm, body: { username: 'tother', unban: true } })).ok, true);
+  assert.equal((await call('GET', '/me', { token: o })).user.banned, undefined);
+  await q(`update audios set takedown_at=$2 where id=$1`, [id, Date.now() - 31 * 86400000]);
+  await call('GET', '/cron/sweep', { cron: true });
+  assert.equal(await one('select 1 x from audios where id=$1', [id]), null);
 });
