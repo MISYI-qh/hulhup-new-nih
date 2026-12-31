@@ -290,6 +290,7 @@ export function SettingsScreen({ section }: { section?: string }) {
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}
       {row('lock_rounded', s.t('chat_pw_change'), () => n.push('/settings/chatpw'))}
       {row('shield_rounded', s.t('chat_blocked_title'), () => n.push('/settings/blocked'))}
+      <button className="tap srow" onClick={() => n.push('/settings/ai')}><img src="/ddouq.png" alt="" width={22} height={22} style={{ borderRadius: 11 }} /><span style={{ flex: 1 }}>{s.t('ai_title')}</span><Icon n="chevron_right_rounded" color="var(--sub)" /></button>
       <GoogleRow />
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
       <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}

@@ -490,6 +490,12 @@ fun sidecar(b: ByteArray): ByteArray {
                 row(Wi.key_rounded, s.t("change_pw")) { go("/settings/password") }
                 row(Wi.key_rounded, s.t("chat_change_pass")) { go("/settings/chatpass") }
                 row(Wi.block_line, s.t("chat_blocked_title")) { go("/settings/blocked") }
+                Tap(Modifier.fillMaxWidth(), .98f, onTap = { go("/settings/ai") }) {
+                    Row(Modifier.padding(bottom = 10.dp).fillMaxWidth().background(soft(), RoundedCornerShape(24.dp)).padding(18.dp, 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.ddouq_logo), null, Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape))
+                        Spacer(Modifier.width(14.dp)); HText(s.t("ai_title"), 16f, FontWeight.SemiBold, modifier = Modifier.weight(1f)); Icon(Wi.chevron_right_rounded, null, tint = sub())
+                    }
+                }
                 run {
                     var g by remember { mutableStateOf<JSONObject?>(null) }
                     LaunchedEffect(Unit) { g = try { Api.req("GET", "/me/google") } catch (_: Exception) { JSONObject().put("linked", false) } }

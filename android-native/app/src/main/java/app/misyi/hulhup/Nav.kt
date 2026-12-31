@@ -69,6 +69,7 @@ fun pageFor(name: String): Screen? {
             seg.getOrNull(1) == "profile" -> Screen("/settings/profile") { EditProfilePage() }
             seg.getOrNull(1) == "sessions" -> Screen("/settings/sessions") { SessionsPage() }
             seg.getOrNull(1) == "password" -> Screen("/settings/password") { PwPage() }
+            seg.getOrNull(1) == "ai" -> Screen("/settings/ai") { AiPage() }
             seg.getOrNull(1) == "blocked" -> Screen("/settings/blocked") { BlockedPage() }
             seg.getOrNull(1) == "chatpass" -> Screen("/settings/chatpass") { ChatPassPage() }
             seg.getOrNull(1) in listOf("account", "notifications", "language", "appearance", "security") -> Screen("/settings/${seg[1]}") { SettingsPage(seg[1]) }

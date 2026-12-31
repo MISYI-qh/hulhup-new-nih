@@ -3040,5 +3040,89 @@
 "rel_wait_short": [
 "Menunggu",
 "Pending"
+],
+"ai_title": [
+"AI ddouq",
+"ddouq AI"
+],
+"ai_access": [
+"Izin akses",
+"Access"
+],
+"ai_yes": [
+"Sudah diizinkan",
+"Granted"
+],
+"ai_no": [
+"Belum punya izin",
+"No access yet"
+],
+"ai_wait": [
+"Menunggu persetujuan",
+"Waiting for approval"
+],
+"ai_wait_note": [
+"Permintaanmu sudah terkirim. Kamu akan dapat notifikasi kalau disetujui.",
+"Your request was sent. You will be notified once approved."
+],
+"ai_quota": [
+"Batas jatah",
+"Quota limit"
+],
+"ai_used": [
+"Terpakai",
+"Used"
+],
+"ai_left": [
+"Sisa",
+"Left"
+],
+"ai_reset": [
+"Reset",
+"Resets"
+],
+"ai_reset_idle": [
+"Dihitung sejak pertanyaan pertama",
+"Starts with your first question"
+],
+"ai_unlimited": [
+"Tanpa batas",
+"Unlimited"
+],
+"ai_why": [
+"Alasan minta izin",
+"Why do you want access"
+],
+"ai_ask": [
+"Ajukan izin ddouq",
+"Request ddouq access"
+],
+"ai_sent": [
+"Permintaan terkirim",
+"Request sent"
+],
+"ph_persona": [
+"Kepribadian",
+"Personality"
+],
+"ph_p_penjilat": [
+"Penjilat",
+"Sycophant"
+],
+"ph_p_jujur": [
+"Jujur",
+"Honest"
+],
+"ph_p_normal": [
+"Normal",
+"Normal"
+],
+"ph_p_negatif": [
+"Negatif",
+"Negative"
+],
+"ph_p_brutal": [
+"Brutal",
+"Brutal"
 ]
 }

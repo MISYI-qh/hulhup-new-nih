@@ -1914,9 +1914,26 @@ route('POST', /^\/comments\/(\d+)\/like$/, async (c, m) => {
 
 // ---------- ddouq (AI) ----------
 const needAdmin = (c) => { const u = c.need(); if (u.role !== 'admin') throw new ApiErr('forbidden', 403); return u; };
-const phStatus = async (u) => ({ ...PH.statusOf(await PH.accessOf(u.id), null), admin: u.role === 'admin' });
+const phReq = (uid) => one(`select id from ddouq_requests where user_id=$1 and status='pending' limit 1`, [uid]);
+const phStatus = async (u) => { const a = await PH.accessOf(u.id); return { ...PH.statusOf(a, a ? null : await phReq(u.id)), persona: PH.PERSONA_KEYS.includes(a?.persona) ? a.persona : 'brutal', admin: u.role === 'admin' }; };
 
 route('GET', /^\/ddouq\/status$/, async (c) => ({ ok: true, ...(await phStatus(c.need())) }));
+route('POST', /^\/ddouq\/request$/, async (c) => {
+  const u = c.need(); await hit(`dqreq:${u.id}`, 5, 3600);
+  if (await PH.accessOf(u.id)) return { ok: true, ...(await phStatus(u)) };
+  const why = String(c.body.why ?? '').trim().slice(0, 600);
+  if (!why) throw new ApiErr('bad_request');
+  if (!(await phReq(u.id))) await q('insert into ddouq_requests(user_id, why, created) values ($1,$2,$3)', [u.id, why, now()]);
+  return { ok: true, ...(await phStatus(u)) };
+});
+route('POST', /^\/ddouq\/persona$/, async (c) => {
+  const u = c.need(); await hit(`dqper:${u.id}`, 30, 600);
+  const p = String(c.body.persona ?? '');
+  if (!PH.PERSONA_KEYS.includes(p)) throw new ApiErr('bad_request');
+  if (!(await PH.accessOf(u.id))) throw new ApiErr('ddouq_locked', 403);
+  await q('update ddouq_access set persona=$2 where user_id=$1', [u.id, p]);
+  return { ok: true, ...(await phStatus(u)) };
+});
 
 
 
@@ -1932,7 +1949,8 @@ route('POST', /^\/clientlog$/, async (c) => { // laporan error dari browser, sup
 route('GET', /^\/ddouq\/admin$/, async (c) => {
   needAdmin(c);
   const acc = await many(`select u.username, u.name, a.exempt, a.lim, a.used, a.win_start from ddouq_access a join users u on u.id=a.user_id order by a.granted desc limit 300`);
-  return { access: acc.map((a) => ({ username: a.username, name: a.name, exempt: !!a.exempt, lim: a.lim, used: PH.statusOf(a, null).used })), window_hours: PH.PH_WINDOW / 3600000, default_limit: PH.PH_LIMIT };
+  const rq = await many(`select u.username, u.name, r.why, r.created from ddouq_requests r join users u on u.id=r.user_id where r.status='pending' and u.status='active' order by r.id limit 200`);
+  return { requests: rq.map((r) => ({ username: r.username, name: r.name, why: r.why, created: Number(r.created) })), access: acc.map((a) => ({ username: a.username, name: a.name, exempt: !!a.exempt, lim: a.lim, used: PH.statusOf(a, null).used })), window_hours: PH.PH_WINDOW / 3600000, default_limit: PH.PH_LIMIT };
 });
 // ---------- centang & dasbor admin (akun hulhup) ----------
 const BADGES = ['blue', 'purple', 'orange'];
@@ -2095,10 +2113,12 @@ route('POST', /^\/ddouq\/admin\/grant$/, async (c) => {
   if (!o) throw new ApiErr('not_found', 404);
   const ph = await PH.ddouqUser();
   const told = async (type) => { if (!ph) return; await q(`insert into notifs(to_user, type, actor, extra, created) values ($1,$2,$3,'',$4)`, [o.id, type, ph.id, now()]); pushLater(Number(o.id), type, Number(ph.id), ''); };
+  if (c.body.reject === true) { await q(`update ddouq_requests set status='rejected' where user_id=$1 and status='pending'`, [o.id]); return { ok: true }; }
   if (c.body.revoke === true) { const had = await PH.accessOf(o.id); await q('delete from ddouq_access where user_id=$1', [o.id]); if (had) await told('ddouq_revoked'); return { ok: true }; }
   const had0 = await PH.accessOf(o.id);
   const lim = c.body.lim === null || c.body.lim === undefined || c.body.lim === '' ? null : Math.max(1, Math.min(10000, Number(c.body.lim) | 0));
   await q(`insert into ddouq_access(user_id, granted, exempt, lim) values ($1,$2,$3,$4) on conflict (user_id) do update set exempt=$3, lim=$4`, [o.id, now(), c.body.exempt === true, lim]);
+  await q(`update ddouq_requests set status='sent' where user_id=$1 and status='pending'`, [o.id]);
   if (!had0) await told('ddouq_granted');
   return { ok: true };
 });
