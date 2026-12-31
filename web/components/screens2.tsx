@@ -209,7 +209,7 @@ export function packAvatar(orig: Uint8Array, stored: Uint8Array): Uint8Array {
 }
 /** Perkecil foto profil ke sisi terpanjang 720 px, simpan sebagai JPEG (metadata/GPS tidak ikut). */
 async function shrinkAvatar(file: Blob, maxSide = 720): Promise<Uint8Array> {
-  const bmp = await createImageBitmap(file); const k = maxSide / Math.max(bmp.width, bmp.height);
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); const k = maxSide / Math.max(bmp.width, bmp.height);
   const w = k < 1 ? Math.max(1, Math.round(bmp.width * k)) : bmp.width, h = k < 1 ? Math.max(1, Math.round(bmp.height * k)) : bmp.height;
   const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d')!; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(bmp, 0, 0, w, h); bmp.close?.();
   const blob: Blob = await new Promise((r, j) => c.toBlob((b) => (b ? r(b) : j(new Error('img'))), 'image/jpeg', .85));

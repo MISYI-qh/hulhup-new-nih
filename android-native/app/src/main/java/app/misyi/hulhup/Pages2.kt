@@ -325,11 +325,16 @@ fun shrinkAvatar(orig: ByteArray, maxSide: Int = 720): ByteArray {
     android.graphics.BitmapFactory.decodeByteArray(orig, 0, orig.size, bo)
     var sample = 1; while (maxOf(bo.outWidth, bo.outHeight) / (sample * 2) >= maxSide) sample *= 2
     val bm = android.graphics.BitmapFactory.decodeByteArray(orig, 0, orig.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }) ?: throw ApiErr("bad_file")
-    val k = maxSide.toFloat() / maxOf(bm.width, bm.height)
-    val w = if (k < 1) maxOf(1, Math.round(bm.width * k)) else bm.width; val h = if (k < 1) maxOf(1, Math.round(bm.height * k)) else bm.height
+    // Putar sesuai EXIF: foto kamera sering disimpan miring + penanda rotasi, yang hilang saat dikompres ulang.
+    val rot = try { androidx.exifinterface.media.ExifInterface(java.io.ByteArrayInputStream(orig)).getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1) } catch (_: Throwable) { 1 }
+    val m = android.graphics.Matrix()
+    when (rot) { 2 -> m.postScale(-1f, 1f); 3 -> m.postRotate(180f); 4 -> m.postScale(1f, -1f); 5 -> { m.postRotate(90f); m.postScale(-1f, 1f) }; 6 -> m.postRotate(90f); 7 -> { m.postRotate(270f); m.postScale(-1f, 1f) }; 8 -> m.postRotate(270f) }
+    val up = if (m.isIdentity) bm else android.graphics.Bitmap.createBitmap(bm, 0, 0, bm.width, bm.height, m, true)
+    val k = maxSide.toFloat() / maxOf(up.width, up.height)
+    val w = if (k < 1) maxOf(1, Math.round(up.width * k)) else up.width; val h = if (k < 1) maxOf(1, Math.round(up.height * k)) else up.height
     val out = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
     val c = android.graphics.Canvas(out); c.drawColor(android.graphics.Color.WHITE)
-    c.drawBitmap(bm, null, android.graphics.Rect(0, 0, w, h), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    c.drawBitmap(up, null, android.graphics.Rect(0, 0, w, h), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
     val bs = java.io.ByteArrayOutputStream(); out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bs)
     return bs.toByteArray()
 }
