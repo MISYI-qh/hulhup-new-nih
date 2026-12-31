@@ -26,8 +26,9 @@ export class U {
   username: string; name: string; bio: string; birth: string; email: string; pvis: string; rvis: string;
   avatar: string | null; cover: string | null; age: number; audios: number; streak: number; days: number; taps: number; rels: number;
   followers: number; following: number; isFollowing: boolean; isMe: boolean; verified: boolean; avatarAi: boolean; avatarAiKind: string;
-  labels: Record<number, string>;
+  labels: Record<number, string>; banned: { reason: string; appeal: string } | null;
   constructor(j: any) {
+    this.banned = j.banned ?? null;
     this.username = j.username; this.name = j.name; this.bio = j.bio ?? ''; this.birth = j.birth ?? ''; this.email = j.email ?? ''; this.avatar = j.avatar ?? null; this.cover = j.cover ?? null;
     this.pvis = j.pvis ?? 'public'; this.rvis = j.rvis ?? 'public'; this.streak = j.streak ?? 0; this.days = j.days ?? 0; this.taps = j.taps ?? 0;
     this.age = j.age ?? 0; this.rels = j.rels ?? 0; this.audios = j.audios ?? 0; this.followers = j.followers ?? 0; this.following = j.following ?? 0;
@@ -44,6 +45,7 @@ export class A {
   ownerAvatar: string | null; popup: boolean; pprof: boolean; gone: boolean; ownerVerified: boolean; long: boolean; inRand: boolean; inHups: boolean; bgm: boolean; ai: boolean; ownerAvatarAi: boolean;
   inJeyp = false; jeypAt = 0; topic = ''; bgmBy = ''; bgmTitle = ''; bgmSrc = 0; blur = '';
   aiKind: string; ownerAvatarAiKind: string; bgmIdx: number; bgmGone: boolean; text: string | null; files: File[]; likes: number; plays: number; views: number; liked: boolean; saved: boolean; media: string[]; ptag: boolean; kind: string; poll: Poll | null; expiresAt: number; pinned: boolean; pinUntil: number; unlockAt: number; hidden: string[]; lock: string[];
+  takedown: { at: number; reason: string; appeal: string } | null;
   constructor(j: any) {
     this.id = j.id; this.secs = j.secs ?? 0; this.created = j.created ?? 0; this.edited = j.edited ?? 0; this.desc = j.desc ?? ''; this.url = j.url ?? ''; this.vis = j.vis ?? 'public'; this.rand = j.rand ?? 'public';
     this.owner = j.owner; this.ownerName = j.owner_name; this.ownerAvatar = j.owner_avatar ?? null; this.ownerVerified = j.owner_verified === true; this.popup = j.popup === true; this.pprof = j.pprof !== false;
@@ -53,6 +55,7 @@ export class A {
     this.inJeyp = j.in_jeyp === true; this.jeypAt = Number(j.jeyp_at ?? 0); this.topic = `${j.topic ?? ''}`; this.bgmBy = `${j.bgm_by ?? ''}`; this.bgmTitle = `${j.bgm_title ?? ''}`; this.bgmSrc = Number(j.bgm_src ?? 0); this.blur = `${j.blur ?? ''}`;
     this.bgmIdx = Number(j.bgm_idx ?? 0); this.bgmGone = j.bgm_gone === true; this.text = j.text ?? null; this.to = arr(j.to).map((e) => `${e?.username}`);
     this.media = Array.isArray(j.media) ? j.media.map((x: any) => `${x}`) : []; this.ptag = j.ptag === true; this.kind = `${j.kind ?? 'audio'}`; this.gone = j.gone === true; this.poll = j.poll ?? null; this.expiresAt = Number(j.expires_at ?? 0); this.pinned = j.pinned === true; this.pinUntil = Number(j.pin_until ?? 0);
+    this.takedown = j.takedown ?? null;
     this.unlockAt = Number(j.unlock_at ?? 0); this.hidden = Array.isArray(j.hidden) ? j.hidden.map(String) : []; this.lock = Array.isArray(j.lock) ? j.lock.map(String) : [];
     // tiap berkas membawa jenis & penanda backsound; data lama (tanpa kind/bgm) dilengkapi dari kind & bgm_idx post
     this.files = (Array.isArray(j.files) ? j.files : (j.url ?? '') === '' ? [] : [{ url: j.url, secs: j.secs ?? 0 }]).map((f: any, i: number) => ({ ...f, kind: f.kind ?? (this.kind === 'image' || this.kind === 'video' ? this.kind : 'audio'), bgm: f.bgm ?? (this.bgm && i === this.bgmIdx) }));
@@ -64,7 +67,7 @@ export class A {
     if (this.kind === 'mixed') this.url = this.files.find((f) => f.kind !== 'image')?.url ?? ''; // pemutar (Acak, daftar) hanya untuk audio, bukan foto
   }
   toJson() {
-    return { media: this.media, id: this.id, secs: this.secs, created: this.created, edited: this.edited, desc: this.desc, url: this.url, vis: this.vis, rand: this.rand, owner: this.owner, owner_name: this.ownerName, owner_avatar: this.ownerAvatar, owner_verified: this.ownerVerified, popup: this.popup, pprof: this.pprof, likes: this.likes, plays: this.plays, views: this.views, liked: this.liked, long: this.long, in_rand: this.inRand, in_hups: this.inHups, comments: this.comments, saved: this.saved, files: this.files, bgm: this.bgm, ai: this.ai, ai_kind: this.aiKind, owner_avatar_ai: this.ownerAvatarAi, owner_avatar_ai_kind: this.ownerAvatarAiKind, bgm_idx: this.bgmIdx, text: this.text, poll: this.poll, expires_at: this.expiresAt, pinned: this.pinned, pin_until: this.pinUntil, unlock_at: this.unlockAt, hidden: this.hidden, lock: this.lock, kind: this.kind, to: this.to.map((u) => ({ username: u })) };
+    return { media: this.media, id: this.id, secs: this.secs, created: this.created, edited: this.edited, desc: this.desc, url: this.url, vis: this.vis, rand: this.rand, owner: this.owner, owner_name: this.ownerName, owner_avatar: this.ownerAvatar, owner_verified: this.ownerVerified, popup: this.popup, pprof: this.pprof, likes: this.likes, plays: this.plays, views: this.views, liked: this.liked, long: this.long, in_rand: this.inRand, in_hups: this.inHups, comments: this.comments, saved: this.saved, files: this.files, bgm: this.bgm, ai: this.ai, ai_kind: this.aiKind, owner_avatar_ai: this.ownerAvatarAi, owner_avatar_ai_kind: this.ownerAvatarAiKind, bgm_idx: this.bgmIdx, text: this.text, poll: this.poll, expires_at: this.expiresAt, pinned: this.pinned, pin_until: this.pinUntil, unlock_at: this.unlockAt, takedown: this.takedown, hidden: this.hidden, lock: this.lock, kind: this.kind, to: this.to.map((u) => ({ username: u })) };
   }
 }
 /** Keterangan audio untuk notifikasi media peramban: judul, pembuat, sampul. */
@@ -331,6 +334,8 @@ export class Store {
       case 'admin': { try { const j = JSON.parse(extra); return String(j.text || this.t('n_admin')); } catch { return this.t('n_admin'); } }
       case 'ddouq_code': return this.t('n_ddouq_code').replace('{c}', extra);
       case 'ddouq_granted': return this.t('n_ddouq_granted'); case 'ddouq_revoked': return this.t('n_ddouq_revoked');
+      case 'takedown_lifted': return this.t('n_td_lifted'); case 'appeal_rejected': return this.t('appeal_rejected');
+      case 'banned': return this.t('n_banned').replace('{r}', extra); case 'unbanned': return this.t('n_unbanned');
       case 'takedown_post': return this.t('n_td_post').replace('{r}', extra); case 'takedown_comment': return this.t('n_td_comment').replace('{r}', extra);
       case 'expiring': return this.t('n_expiring').replace('{r}', extra ? `: ${extra}` : ''); case 'expired': return this.t('n_expired').replace('{r}', extra ? `: ${extra}` : ''); case 'posted': return this.t('n_posted').replace('{r}', extra ? `: ${extra}` : '');
       default: return this.t('n_follow');

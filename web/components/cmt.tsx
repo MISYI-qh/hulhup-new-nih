@@ -1,4 +1,5 @@
 'use client';
+import { TakedownCard } from './banned';
 import { useState, useRef } from 'react';
 import { Icon } from './Icon';
 import { useNav } from './shell';
@@ -26,6 +27,7 @@ export function CommentTile({ c, depth, postOwner, scope, onReply, onLike, onDel
         {isAuthor ? <span style={{ marginLeft: 6, padding: '2px 7px', borderRadius: 8, background: 'var(--ink)', color: 'var(--bg)', fontSize: 10.5, fontWeight: 800 }}>{s.t('author')}</span> : null}
         <span style={{ marginLeft: 8, color: 'var(--sub)', fontSize: 12 }}>{s.when(Number(c.created))}</span></div>
       {c.pinned ? <div className="row2" style={{ gap: 4, marginTop: 2, color: 'var(--sub)', fontSize: 11.5, fontWeight: 700 }}><Icon n="push_pin_rounded" size={12} />{s.t('pinned')}</div> : null}
+      {c.takedown ? <TakedownCard td={c.takedown} kind="comment" id={c.id} mine={c.mine === true} /> : null}
       {c.ph && !shown ? <PhRun label={`${c.ph}`} /> : null}
       {shown ? <div style={{ marginTop: 3 }}>{c.username === 'ddouq' ? <Typed text={shown} from0={wasRun.current} ptag={c.ptag === true} hideQuote style={{ fontSize: 15, lineHeight: 1.45 }} /> : <MentionText text={shown} ptag={c.ptag === true} hideQuote={false} style={{ fontSize: 15, lineHeight: 1.45 }} />}</div> : null}
       {!c.ph && c.username === 'ddouq' && shown ? <div style={{ marginTop: 6 }}><PostMedia text={shown} /></div> : null}

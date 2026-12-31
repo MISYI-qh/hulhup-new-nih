@@ -1,4 +1,5 @@
 'use client';
+import { TakedownCard } from './banned';
 import { pickJeyp, type JeypItem } from './jeyp';
 import { useEffect, useRef, useState } from 'react';
 import { GuestCover } from './guest';
@@ -115,6 +116,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
       <div style={{ display: 'flex' }}>{p ? <IconBtn n="more_horiz_rounded" label="Menu" onClick={() => postMenu(p, () => n.back())} /> : null}</div></div>
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', overscrollBehavior: 'contain', minHeight: 0 }}>{loading && !p ? <Loader k="post" /> : err && !p ? <Empty icon="lock_outline_rounded" text={err} /> : p ? <div style={{ padding: '4px 18px 24px' }}>
       <OwnerRow a={p} />
+      {p.takedown ? <TakedownCard td={p.takedown} kind="post" id={p.id} mine={s.me?.username === p.owner} /> : <>
       <TopicTag t={p.topic} />
       {shown ? <div style={{ paddingTop: 14, userSelect: 'text' }}><MentionText text={shown} hideQuote ptag={p.ptag} style={{ fontSize: 17, lineHeight: 1.55 }} /></div> : null}
       <PostMedia text={shown} media={p.media} />
@@ -123,6 +125,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
       {p.files.length ? <div style={{ paddingTop: 6 }}><PostFiles a={p} scope={scope.current} /></div> : null}
       <div style={{ display: 'flex', flexWrap: 'wrap' }}>{p.pinned ? <PinTag /> : null}<UnlockChip a={p} /><ExpiryChip a={p} /></div>
       <div style={{ height: 10 }} /><PostActions a={p} onComments={() => ta.current?.focus()} />
+      </>}
       <hr style={{ border: 0, borderTop: '1px solid var(--hair)', margin: '12px 0' }} />
       <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 10 }}>{s.t('comments')} ({p.comments})</div>
       {!cmts.length ? <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--sub)' }}>{s.t('empty_cmt')}</div> : null}

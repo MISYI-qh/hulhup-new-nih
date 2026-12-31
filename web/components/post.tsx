@@ -11,6 +11,7 @@ import { Avatar, AiTag, ImageEmbed, VideoEmbed, PostMedia, MentionText, Verified
 import { postCode, ORIGIN_URL } from '@/lib/links';
 import { PollView, ExpiryChip, PinTag } from './pollx';
 import { LockedParts, UnlockChip, useUnlock } from './lock';
+import { TakedownCard } from './banned';
 
 export const postLink = (id: number) => `${ORIGIN_URL}/p/${postCode(id)}`;
 export const commentLink = (post: number, c: number) => `${ORIGIN_URL}/p/${postCode(post)}/c/${c}`;
@@ -274,6 +275,7 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
   return <article ref={ref} className="hcard tap" style={{ display: 'block', cursor: 'pointer', textAlign: 'left' }} data-id={a.id} onClick={() => r.push(guest ? '/login' : `/p/${postCode(a.id)}`)}
     itemScope itemType="https://schema.org/SocialMediaPosting">
     <OwnerRow a={a} more={() => postMenu(a, onDeleted)} />
+    {a.takedown ? <TakedownCard td={a.takedown} kind="post" id={a.id} mine={s.me?.username === a.owner} /> : <>
     <div style={{ padding: '8px 8px 0 0' }}><AudChip rand={a.rand} to={a.to} /></div>
     <TopicTag t={a.topic} />
     {text ? <div style={{ padding: '10px 8px 0 0' }}><MentionText text={text} hideQuote ptag={a.ptag} /></div> : null}
@@ -284,6 +286,7 @@ export function PostCard({ a, scope, onDeleted }: { a: A; scope?: unknown; onDel
     <div style={{ display: 'flex', flexWrap: 'wrap', paddingTop: 2 }}>{a.pinned ? <PinTag /> : null}<UnlockChip a={a} /><ExpiryChip a={a} /></div>
     <div style={{ height: 4 }} />
     <PostActions a={a} />
+    </>}
   </article>;
 }
 

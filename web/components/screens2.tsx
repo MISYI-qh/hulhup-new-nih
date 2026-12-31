@@ -1,5 +1,6 @@
 'use client';
 import { shareUrl } from './post';
+import { BanNotice } from './banned';
 import { googleToken, gErr, warmGoogle, googleRedirectResult } from '../lib/google';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -283,6 +284,7 @@ export function SettingsScreen({ section }: { section?: string }) {
   const row = (icon: string, t: string, f: () => void, c?: string) => <button key={t} className="tap srow" onClick={f} style={c ? { color: c } : undefined}><Icon n={icon} size={22} color={c} /><span style={{ flex: 1 }}>{t}</span><Icon n="chevron_right_rounded" color="var(--sub)" /></button>;
   const save = (f: () => Promise<void>) => async () => { try { await f(); toast(s.t('saved')); } catch (e) { toast(s.err(e), { bad: true }); } };
   return <Screen title={s.t('settings')}><div className="pad" style={{ paddingBottom: 40}}>
+    <BanNotice />
     {s.me && (!section || section === 'account') ? <>{label(s.t('account'))}
       {row('edit_outlined', s.t('edit_profile'), () => { if (s.needNet()) n.push('/settings/profile'); })}
       {row('key_rounded', s.t('change_pw'), () => n.push('/settings/password'))}

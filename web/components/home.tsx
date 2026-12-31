@@ -1,4 +1,5 @@
 'use client';
+import { BanNotice } from './banned';
 import { LockedParts, useUnlock } from './lock';
 import { GuestCover } from './guest';
 import { useEffect, useRef, useState } from 'react';
@@ -134,9 +135,9 @@ export function HomeScreen({ mode0 = 0, initial }: { mode0?: 0 | 1 | 2 | 4; init
 
   return <div className="app" style={{ position: 'fixed', top: 0, bottom: 0, left: 0, right: 0, minHeight: 0, height: 'auto' }}>
     <TopBar lead={<button className="tap ibtn" onClick={() => setMenu(true)} aria-label="Menu"><HIcon k="menu" size={26} /></button>} center={<Brand />}
-      actions={<><IconBtn n="search_rounded" label="Cari" onClick={() => { if (s.needNet()) n.push('/search'); }} />{s.me ? <button className="tap ibtn" aria-label="Profil" onClick={() => n.push(`/@${s.me!.username}`)} style={{ position: 'relative' }}><Avatar url={s.me.avatar} name={s.me.name} size={30} />{s.unread > 0 ? <i style={{ position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: '50%', background: 'var(--heart)', border: '1.5px solid var(--bg)' }} /> : null}</button> : <IconBtn n="person_outline_rounded" label="Profil" onClick={() => n.push('/me')} />}</>} />
+      actions={<><IconBtn n="search_rounded" label="Cari" onClick={() => { if (s.me?.banned) toast(s.t('e_banned'), { bad: true }); else if (s.needNet()) n.push('/search'); }} />{s.me ? <button className="tap ibtn" aria-label="Profil" onClick={() => n.push(`/@${s.me!.username}`)} style={{ position: 'relative' }}><Avatar url={s.me.avatar} name={s.me.name} size={30} />{s.unread > 0 ? <i style={{ position: 'absolute', top: 8, right: 8, width: 10, height: 10, borderRadius: '50%', background: 'var(--heart)', border: '1.5px solid var(--bg)' }} /> : null}</button> : <IconBtn n="person_outline_rounded" label="Profil" onClick={() => n.push('/me')} />}</>} />
     <div style={{ flex: 1, minHeight: 0, overflow: mode >= 1 ? 'auto' : 'hidden', position: 'relative', display: 'flex', flexDirection: 'column' }}>
-      {mode === 0 ? <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+      {s.me?.banned && mode !== 4 ? <div style={{ padding: '24px 18px' }}><BanNotice /></div> : mode === 0 ? <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         <TapButton onTap={tap} />
         <div key={s.taps} className="bignum rise" style={{ marginTop: 20 }}>{s.fmt(s.taps)}</div>
         <div style={{ marginTop: 16 }}><FilterChip /></div>
