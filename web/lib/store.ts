@@ -113,7 +113,12 @@ export const Api = {
     if (ck && typeof navigator !== 'undefined' && navigator.onLine === false) { const c = await local(); if (c !== undefined) return c; }
     const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), ms);
     try {
-      const r = await fetch(API + p, { method: m, headers: this.headers(body == null ? undefined : 'application/json'), body: body == null ? undefined : JSON.stringify(body), signal: ctl.signal });
+      // Gangguan sesaat (koneksi lama ditutup, pindah jaringan) dicoba ulang dulu sebelum dianggap gagal. Hanya GET.
+      let r: Response; const t0 = Date.now();
+      for (let coba = 0; ; coba++) {
+        try { r = await fetch(API + p, { method: m, headers: this.headers(body == null ? undefined : 'application/json'), body: body == null ? undefined : JSON.stringify(body), signal: ctl.signal }); break; }
+        catch (e) { if (m !== 'GET' || coba >= 2 || Date.now() - t0 > 8000 || ctl.signal.aborted || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw e; await new Promise((ok) => setTimeout(ok, 500 * (coba + 1))); }
+      }
       const j = await this.out(r).catch((e) => { if (ck && e instanceof ApiErr && e.code === 'not_found') Cache.del(ck); throw e; });
       if (ck) { const ids = new Set(store.offline.map((o) => o.id)); const pm = /^\/posts\/(\d+)/.exec(p); if (!pm || ids.has(Number(pm[1])) || j?.post?.saved === true) Cache.put(ck, strip(j, (o) => ids.has(o.id) || o.saved === true)); }
       if ((p === '/login' || p === '/register' || p === '/auth/google') && typeof j?.token === 'string') this.setSession(j.token);

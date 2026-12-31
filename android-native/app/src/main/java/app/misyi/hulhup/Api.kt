@@ -21,7 +21,7 @@ object Api {
     val base: String = BuildConfig.API_URL
     var token: String? = null
     private lateinit var sp: SharedPreferences
-    private val client = OkHttpClient.Builder().connectTimeout(25, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder().connectTimeout(25, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
     private val media = LinkedHashMap<String, ByteArray>()
 
     fun init(c: Context) { ApiCache.init(c); sp = c.getSharedPreferences("hulhup", Context.MODE_PRIVATE); token = sp.getString("token", null) }
@@ -55,8 +55,15 @@ object Api {
     }
 
     private fun exec(rq: Request): Pair<Int, ByteArray> {
-        try { client.newCall(rq).execute().use { return it.code to (it.body?.bytes() ?: ByteArray(0)) } }
-        catch (e: ApiErr) { throw e } catch (e: Exception) { throw ApiErr("network", rq.method + " " + rq.url.toString().removePrefix(base)) }
+        // Gangguan sesaat (koneksi lama sudah ditutup, pindah jaringan) dicoba ulang dulu. Hanya GET.
+        val t0 = System.currentTimeMillis(); var coba = 0
+        while (true) {
+            try { client.newCall(rq).execute().use { return it.code to (it.body?.bytes() ?: ByteArray(0)) } }
+            catch (e: ApiErr) { throw e } catch (e: Exception) {
+                if (rq.method != "GET" || coba >= 2 || System.currentTimeMillis() - t0 > 8000) throw ApiErr("network", rq.method + " " + rq.url.toString().removePrefix(base))
+                coba++; client.connectionPool.evictAll(); Thread.sleep(500L * coba)
+            }
+        }
     }
 
     private fun d2(v: Int) = v.toString().padStart(2, '0')
