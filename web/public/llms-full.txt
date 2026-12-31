@@ -61,7 +61,7 @@ Daftar memakai kode email; masuk dengan kata sandi atau Google; lupa sandi lewat
 Laporan konten/akun masuk ke server dan ditinjau manual oleh tim; tidak ada tindakan otomatis.
 
 ## Teknis
-Web dibuat dengan Next.js, Android dengan Kotlin (Jetpack Compose). Server Node.js di Vercel, database Postgres, audio/foto di penyimpanan cloud. Aplikasi Android memeriksa dan memasang pembaruan sendiri bila diizinkan. Tidak ada API publik untuk pihak ketiga.
+Web dibuat dengan Next.js, Android dengan Kotlin (Jetpack Compose). Data disimpan di server dan database Hulhup. Aplikasi Android memeriksa dan memasang pembaruan sendiri bila diizinkan. Tidak ada API publik untuk pihak ketiga.
 
 ## Kontak
 Misyi — https://misyi.my.id
