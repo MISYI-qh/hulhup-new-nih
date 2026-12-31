@@ -665,3 +665,6 @@ create table if not exists appeals (
   created bigint not null
 );
 create unique index if not exists appeals_open on appeals (user_id, kind, target) where status = 'open';
+
+create table if not exists web_push (endpoint text primary key, user_id bigint not null references users(id) on delete cascade, p256dh text not null, auth text not null, lang text default 'id', remind boolean default true, created bigint);
+create index if not exists web_push_user on web_push (user_id);

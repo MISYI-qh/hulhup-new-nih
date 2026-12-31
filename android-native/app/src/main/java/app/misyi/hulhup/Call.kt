@@ -307,16 +307,24 @@ object Calls {
                 CallService.refresh(Store.app)
                 askExtraPerms()
             }
-        } else if (c == PeerConnection.PeerConnectionState.FAILED || i == PeerConnection.IceConnectionState.FAILED) hangup("ended")
+        } else if (c == PeerConnection.PeerConnectionState.FAILED || i == PeerConnection.IceConnectionState.FAILED) lost()
         else if (c == PeerConnection.PeerConnectionState.DISCONNECTED || i == PeerConnection.IceConnectionState.DISCONNECTED) {
             discJob?.cancel()
             val g = gen
             discJob = scope.launch {
                 delay(8000)
                 val q = pc
-                if (g == gen && q != null && q === p && (q.connectionState() == PeerConnection.PeerConnectionState.DISCONNECTED || q.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED)) hangup("ended")
+                if (g == gen && q != null && q === p && (q.connectionState() == PeerConnection.PeerConnectionState.DISCONNECTED || q.iceConnectionState() == PeerConnection.IceConnectionState.DISCONNECTED)) lost()
             }
         }
+    }
+
+    /** Sambungan suara gagal/putus: akhiri, tetapi tampilkan sebagai masalah koneksi (bukan seolah dimatikan). */
+    private fun lost() {
+        val s = st ?: return
+        if (!s.live) return
+        if (s.id.isNotEmpty()) { val c = Store.app; Thread { endDirect(c, s.id, "ended") }.start() }
+        finish("network", 3500)
     }
 
     private suspend fun makeSdp(offer: Boolean): SessionDescription {
@@ -374,6 +382,7 @@ object Calls {
     // ── polling sinyal ──
     private suspend fun handle(kind: String, blob: String, g: Int) {
         if (kind == "end" || kind == "offer") return
+        if (Chat.priv == null) Chat.loadKey() // kunci belum termuat: jangan buang kandidat koneksi
         val priv = Chat.priv ?: return
         val o = try { JSONObject(withContext(Dispatchers.Default) { E2e.open(blob, priv) }) } catch (_: Exception) { return }
         val s = st

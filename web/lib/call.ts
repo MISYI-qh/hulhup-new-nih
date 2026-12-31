@@ -79,8 +79,8 @@ function makePc(servers: RTCIceServer[], stream: MediaStream) {
   const chk = () => {
     if (pc !== p) return; const c = p.connectionState, i = p.iceConnectionState;
     if (c === 'connected' || i === 'connected' || i === 'completed') { clearTimeout(discTimer); if (st && st.phase !== 'active' && st.phase !== 'ended') set({ phase: 'active', since: Date.now() }); }
-    else if (c === 'failed' || i === 'failed') hangup('ended');
-    else if (c === 'disconnected' || i === 'disconnected') { clearTimeout(discTimer); discTimer = window.setTimeout(() => { if (pc === p && (p.connectionState === 'disconnected' || p.iceConnectionState === 'disconnected')) hangup('ended'); }, 8000); }
+    else if (c === 'failed' || i === 'failed') lost();
+    else if (c === 'disconnected' || i === 'disconnected') { clearTimeout(discTimer); discTimer = window.setTimeout(() => { if (pc === p && (p.connectionState === 'disconnected' || p.iceConnectionState === 'disconnected')) lost(); }, 8000); }
   };
   p.onconnectionstatechange = chk; p.oniceconnectionstatechange = chk;
 }
@@ -88,6 +88,7 @@ function makePc(servers: RTCIceServer[], stream: MediaStream) {
 // ---------- polling sinyal ----------
 async function handle(it: { id: number; kind: string; blob: string }, g: number) {
   if (it.kind === 'end' || it.kind === 'offer') return; // end diputuskan dari status panggilan; offer sudah dipegang
+  if (!keyPriv()) await loadKey().catch(() => {}); // kunci belum termuat: jangan buang kandidat koneksi
   const priv = keyPriv(); if (!priv) return;
   let o: any; try { o = JSON.parse(await E.open(it.blob, priv)); } catch { return; }
   if (g !== gen || !st) return;
@@ -174,6 +175,13 @@ export function hangup(reason: 'ended' | 'rejected' = 'ended') {
   if (s.id) Api.req('POST', `/calls/${cu(s.id)}/end`, { reason }).catch(() => {});
   if (!s.id) { clear(); return; }
   finish(reason === 'rejected' ? 'self_rejected' : 'self_ended', s.phase === 'active' ? 1200 : 400);
+}
+
+/** Sambungan suara gagal/putus: akhiri, tetapi tampilkan sebagai masalah koneksi (bukan seolah dimatikan). */
+function lost() {
+  const s = st; if (!s || s.phase === 'ended') return;
+  if (s.id) Api.req('POST', `/calls/${cu(s.id)}/end`, { reason: 'ended' }).catch(() => {});
+  finish('network', 3500);
 }
 
 export function toggleMute() { const s = st; if (!s || !local) return; const m = !s.muted; local.getAudioTracks().forEach((t) => { t.enabled = !m; }); set({ muted: m }); }

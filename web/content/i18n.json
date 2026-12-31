@@ -1364,6 +1364,10 @@
 "Kamu tidak masuk {n} hari. Rangkaianmu dimulai lagi dari awal.",
 "You missed {n} day(s). Your streak starts over."
 ],
+"notif_ask": [
+"Nyalakan notifikasi supaya pesan dan telepon langsung kelihatan",
+"Turn on notifications so messages and calls reach you right away"
+],
 "push_unread": [
 "{n} notifikasi baru",
 "{n} new notifications"

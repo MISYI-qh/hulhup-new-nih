@@ -10,7 +10,7 @@ import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import * as PH from './ddouq.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
-import { pushLater, pushDiag, pushReminders } from './push.js';
+import { pushLater, pushDiag, pushReminders, vapid } from './push.js';
 import { deksImage, deksAudio, deksVideo, brief } from './deks/index.js';
 import * as PL from './quota.js';
 import { streakOf, checkinStreak, parseAud, audPlan, relAllows, followAllows, place, hasToken, isPub, openGate, hupsScore, kocok, perluKunci } from './filter.js';
@@ -557,6 +557,23 @@ route('POST', /^\/me\/push$/, async (c) => {
   if (!/^[\w:\-]{20,400}$/.test(t)) throw new ApiErr('bad_request');
   if (c.body.on === false) { await q('delete from push_tokens where token=$1 and user_id=$2', [t, u.id]); return { ok: true }; }
   await q(`insert into push_tokens(token, user_id, lang, created, remind) values ($1,$2,$3,$4,$5) on conflict (token) do update set user_id=$2, lang=$3, remind=$5`, [t, u.id, c.body.lang === 'en' ? 'en' : 'id', now(), c.body.remind !== false]);
+  return { ok: true };
+});
+
+route('GET', /^\/push\/key$/, async () => ({ key: vapid()?.publicKey || null }));
+
+// Alamat langganan hanya boleh milik layanan push browser resmi, supaya server tidak bisa disuruh memanggil alamat sembarang.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*notify\.windows\.com)$/;
+route('POST', /^\/me\/push\/web$/, async (c) => {
+  const u = c.need();
+  await hit(`wpush:${u.id}`, 30, 600);
+  const endpoint = String(c.body.endpoint || '').slice(0, 800);
+  let url; try { url = new URL(endpoint); } catch { throw new ApiErr('bad_request'); }
+  if (url.protocol !== 'https:' || url.port || !PUSH_HOSTS.test(url.hostname)) throw new ApiErr('bad_request');
+  if (c.body.on === false) { await q('delete from web_push where endpoint=$1 and user_id=$2', [endpoint, u.id]); return { ok: true }; }
+  const p256dh = String(c.body.p256dh || ''), auth = String(c.body.auth || '');
+  if (!/^[\w-]{80,100}$/.test(p256dh) || !/^[\w-]{16,40}$/.test(auth)) throw new ApiErr('bad_request');
+  await q(`insert into web_push(endpoint, user_id, p256dh, auth, lang, remind, created) values ($1,$2,$3,$4,$5,$6,$7) on conflict (endpoint) do update set user_id=$2, p256dh=$3, auth=$4, lang=$5, remind=$6`, [endpoint, u.id, p256dh, auth, c.body.lang === 'en' ? 'en' : 'id', c.body.remind !== false, now()]);
   return { ok: true };
 });
 
@@ -2546,6 +2563,9 @@ route('GET', /^\/calls\/ice$/, async (c) => {
   const u = c.need(); await hit(`ice:${u.id}`, 60, 3600);
   const id = process.env.CF_TURN_KEY_ID, tk = process.env.CF_TURN_KEY_TOKEN;
   const stun = { iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }], turn: false };
+  // TURN dari penyedia mana pun: TURN_URLS (dipisah koma), TURN_USERNAME, TURN_CREDENTIAL.
+  const urls = String(process.env.TURN_URLS || '').split(',').map((x) => x.trim()).filter((x) => /^turns?:/.test(x));
+  if (urls.length && process.env.TURN_USERNAME && process.env.TURN_CREDENTIAL) return { iceServers: [...stun.iceServers, { urls, username: process.env.TURN_USERNAME, credential: process.env.TURN_CREDENTIAL }], turn: true };
   if (!id || !tk) return stun;
   try {
     const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(id)}/credentials/generate-ice-servers`, {

@@ -51,3 +51,22 @@ self.addEventListener('fetch', (e) => {
     })());
   }
 });
+
+// Notifikasi dorong. Kalau halaman pesan sedang terbuka di depan, pesan baru tidak perlu ditampilkan lagi.
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data.json(); } catch {}
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (d.type === 'dm' && open.some((c) => c.focused && new URL(c.url).pathname.startsWith('/chat'))) return;
+    await self.registration.showNotification(d.title || 'Hulhup', { body: d.body || '', icon: '/icons/Icon-192.png', badge: '/icons/Icon-192.png', tag: 'hh-' + (d.type || 'x'), renotify: true, data: { path: d.path || '/' }, requireInteraction: d.type === 'call' });
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const path = e.notification.data?.path || '/';
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (open.length) { const c = open[0]; await c.focus().catch(() => {}); return c.navigate(path).catch(() => {}); }
+    return self.clients.openWindow(path);
+  })());
+});

@@ -307,6 +307,7 @@ export class Store {
         await this.refresh();
         if (this.unreadSocial > this.pushed) this.banner?.(this.t('push_unread').replace('{n}', `${this.unreadSocial}`));
         this.pushed = this.unreadSocial;
+        import('./webpush').then((m) => m.syncPush(this.lang, this.remind)).catch(() => {});
         setTimeout(() => import('./offlinesync').then((m) => m.syncOffline()).catch(() => {}), 4000);
       }
     } catch {} finally { this.starting = false; }
@@ -320,7 +321,7 @@ export class Store {
   private clear() { Api.setSession(null); this.me = null; this.offline = []; this.offUser = ''; this.loadFilters(); this.unread = 0; this.unreadSocial = 0; this.unreadChat = 0; this.pushed = 0; import('./chatlib').then((m) => m.chatWipe()).catch(() => {}); }
   async auth(path: string, body: any) { const j = await Api.req('POST', path, body); this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); return j; }
   async authG(body: any) { const j = await Api.req('POST', '/auth/google', body); if (j?.user) { this.me = new U(j.user); this.loadFilters(); this.notify(); this.start(); } return j; }
-  async logout() { try { await Api.req('POST', '/logout'); } catch {} this.clear(); await this.refresh(); }
+  async logout() { await import('./webpush').then((m) => m.stopPush()).catch(() => {}); try { await Api.req('POST', '/logout'); } catch {} this.clear(); await this.refresh(); }
   async deleteAccount() {
     await Api.req('DELETE', '/me');
     for (const a of [...this.offline]) await this.toggleOffline(a).catch(() => {});
@@ -328,7 +329,7 @@ export class Store {
   }
   setLang(l: 'id' | 'en') { this.lang = l; ls.set('lang', l); document.documentElement.lang = l; this.notify(); }
   setMode(m: 0 | 1 | 2) { this.mode = m; ls.set('mode', `${m}`); document.documentElement.dataset.theme = ['', 'light', 'dark'][m]; this.notify(); }
-  setRemind(v: boolean) { this.remind = v; ls.set('remind', v ? '1' : '0'); this.notify(); if (v && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {}); }
+  setRemind(v: boolean) { this.remind = v; ls.set('remind', v ? '1' : '0'); this.notify(); if (v) import('./webpush').then((m) => m.enablePush(this.lang, v)).catch(() => {}); else import('./webpush').then((m) => m.syncPush(this.lang, v)).catch(() => {}); }
 
   relName(x: string) { return ['friend', 'best', 'partner', 'family', 'custom'].includes(x) ? this.t(`a_${x}`).toLowerCase() : x; }
   labelName(id: number) { return this.me?.labels[id] ?? this.t('a_custom'); }

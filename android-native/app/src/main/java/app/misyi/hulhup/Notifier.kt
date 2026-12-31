@@ -127,7 +127,14 @@ class NotifWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
             val rq = okhttp3.Request.Builder().url(BuildConfig.API_URL + "/me").header("Authorization", "Bearer $tok").build()
             val r = okhttp3.OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build().newCall(rq).execute()
             if (r.code != 200) return Result.success()
-            val n = JSONObject(r.body!!.string()).optInt("unread_social", 0)
+            val me = JSONObject(r.body!!.string())
+            val n = me.optInt("unread_social", 0)
+            val chat = me.optInt("unread_chat", 0)
+            if (chat > sp.getInt("pushed_chat", 0) && (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)) {
+                val id = sp.getString("lang", "id") != "en"
+                NotificationManagerCompat.from(applicationContext).notify(3, Notifier.build(applicationContext, "Hulhup", if (id) "Kamu punya $chat pesan baru" else "You have $chat new messages", "", "/chat").build())
+            }
+            sp.edit().putInt("pushed_chat", chat).apply()
             val last = sp.getInt("pushed", 0)
             if (n > last && Build.VERSION.SDK_INT >= 0) {
                 val en = sp.getString("lang", "id") == "en"

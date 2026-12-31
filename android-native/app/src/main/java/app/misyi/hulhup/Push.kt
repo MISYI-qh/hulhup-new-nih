@@ -69,7 +69,15 @@ class PushService : FirebaseMessagingService() {
             Calls.onPush(this, d["call_id"] ?: "", d["from_name"] ?: "", d["from_username"] ?: "")
             return
         }
-        if (n != null) return
+        // Aplikasi sedang tampil: sistem tidak menampilkan apa pun, jadi ditampilkan di sini (kecuali halaman pesan sedang dibuka).
+        if (n != null) {
+            val type = d["type"] ?: ""
+            if (type == "dm" && Nav.stack.lastOrNull()?.path?.startsWith("/chat") == true) return
+            Notifier.ensureChannel(this)
+            val text = n.body ?: return
+            try { androidx.core.app.NotificationManagerCompat.from(this).notify(if (type == "dm") 3 else (System.currentTimeMillis() % 100000).toInt(), Notifier.build(this, n.title ?: "Hulhup", text, "", d["path"]).build()) } catch (_: SecurityException) {}
+            return
+        }
         val title = d["title"] ?: "Hulhup"; val body = d["body"] ?: return
         Notifier.ensureChannel(this)
         try { androidx.core.app.NotificationManagerCompat.from(this).notify((System.currentTimeMillis() % 100000).toInt(), Notifier.build(this, title, body, "").build()) } catch (_: SecurityException) {}

@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(i)
         Calls.handleIntent(i)
         if (i.getStringExtra("type") == "missed_call") { pageFor("/calls")?.let { Nav.go(it) }; return }
+        if (i.data == null) i.getStringExtra("path")?.takeIf { it.startsWith("/") && it != "/" }?.let { x -> pageFor(x)?.let { Nav.go(it) }; return }
         if (i.data?.scheme == "hulhup" && i.data?.host == "google") { Plat.googleCode(i.data?.getQueryParameter("code")); return }
         val p = i.data?.let { u -> if (u.host == "hulhup.my.id" || u.host == "www.hulhup.my.id") (u.encodedPath ?: "/") else null } ?: return
         pageFor(p)?.let { Nav.go(it) }
@@ -119,7 +120,7 @@ class MainActivity : ComponentActivity() {
 
     private fun initial(i: Intent?): Array<Screen> {
         val home = Screen("/") { HomePage() }
-        val p = i?.data?.takeIf { it.host == "hulhup.my.id" || it.host == "www.hulhup.my.id" }?.encodedPath
+        val p = i?.data?.takeIf { it.host == "hulhup.my.id" || it.host == "www.hulhup.my.id" }?.encodedPath ?: i?.getStringExtra("path")?.takeIf { it.startsWith("/") }
         val t = if (i?.getStringExtra("type") == "missed_call") pageFor("/calls") else if (p != null && p != "/") pageFor(p) else null
         return if (t == null) arrayOf(home) else arrayOf(home, t)
     }

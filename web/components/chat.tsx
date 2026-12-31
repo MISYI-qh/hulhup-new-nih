@@ -1,5 +1,6 @@
 'use client';
 // Pesan: tab daftar percakapan + layar percakapan (E2EE). Desain: docs/chat-design.md, protokol: docs/chat-e2e.md.
+import { enablePush, pushSupported } from '@/lib/webpush';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -117,7 +118,15 @@ function List() {
     })}</div>
     {sel ? null : fab}</div>;
 }
-export function ChatTab() { return <KeyGate><List /></KeyGate>; }
+/** Ajakan menyalakan notifikasi: browser hanya mengizinkan permintaan izin dari ketukan. */
+function NotifAsk() {
+  const s = useStore(); const [show, setShow] = useState(false);
+  useEffect(() => { setShow(pushSupported() && Notification.permission === 'default'); }, []);
+  if (!show) return null;
+  return <div className="pad" style={{ paddingBottom: 8 }}><button className="tap row2" onClick={async () => { await enablePush(s.lang, s.remind); setShow(false); }} style={{ width: '100%', gap: 10, padding: '12px 14px', borderRadius: 18, background: 'color-mix(in srgb, var(--brand) 10%, transparent)', border: 0, color: 'inherit', textAlign: 'left', fontSize: 14, fontWeight: 700 }}>
+    <Icon n="notifications_rounded" size={22} color="var(--brand)" /><span style={{ flex: 1 }}>{s.t('notif_ask')}</span></button></div>;
+}
+export function ChatTab() { return <KeyGate><NotifAsk /><List /></KeyGate>; }
 
 // ---------- layar percakapan ----------
 type Chips = { ttl: number; lock: number; at: number; once: boolean };
