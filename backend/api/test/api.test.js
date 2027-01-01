@@ -261,6 +261,16 @@ test('algoritma Hups: sorot + komentar + waktu', async () => {
   assert.ok(ids.indexOf(fresh.id) < ids.indexOf(old.id));
 });
 
+test('algoritma Hups: minat tiap akun beda', async () => {
+  const p1 = await reg('minp1'), p2 = await reg('minp2'), suka1 = await reg('mina'), suka2 = await reg('minb');
+  const kucing = await mkpost(p1, 'tanaman hias di teras'), motor = await mkpost(p2, 'modifikasi motor klasik');
+  await call('POST', '/users/minp1/follow', { token: suka1 });
+  await call('POST', '/users/minp2/follow', { token: suka2 });
+  const urut = async (t) => { const ids = (await call('GET', '/hups?f=public', { token: t })).items.map((x) => x.id); return ids.indexOf(kucing.id) - ids.indexOf(motor.id); };
+  assert.ok((await urut(suka1)) < 0);
+  assert.ok((await urut(suka2)) > 0);
+});
+
 test('notifikasi bisa dihapus semua atau dipilih; terkirim; lupa sandi', async () => {
   const a = await reg('notia'), b = await reg('notib');
   await call('POST', '/users/notia/follow', { token: b });

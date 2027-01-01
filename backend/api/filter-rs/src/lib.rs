@@ -200,21 +200,28 @@ const T1: u64 = 3_600_000;
 /// Skor urutan Hups. `now` = ms; `seed` hanya huruf/angka (maks 16) supaya aman masuk SQL.
 pub fn hups_score(now: u64, seed: &str) -> String {
     let seed: String = seed.chars().filter(char::is_ascii_alphanumeric).take(16).collect();
-    let jitter = if seed.is_empty() { "1".to_string() } else { format!("(0.7 + 0.6 * (abs(hashtext(a.id::text || '{seed}' || $1::text)) % 1000) / 1000.0)") };
+    // Variasi kecil yang beda tiap akun ($1) dan tiap muat ulang (seed).
+    let jitter = if seed.is_empty() { "1".to_string() } else { format!("(0.85 + 0.3 * (abs(hashtext(a.id::text || '{seed}' || $1::text)) % 1000) / 1000.0)") };
     let since = now.saturating_sub(T1);
-    format!(r#"((2.0 * ln(1 + 3 * (select count(*) from comments c where c.post_id=a.id and c.created - a.created < {T1}) + (select count(*) from saves sv where sv.post_id=a.id and sv.created - a.created < {T1}))
-    + 2.5 * ln(1 + 2 * (select count(*) from comments c where c.post_id=a.id and exists(select 1 from comments d where d.parent=c.id)))
-    + 0.8 * least(a.plays::float / greatest(a.views, 1), 1)
-    + 0.4 * ln(1 + a.likes)
-    + (case when exists(select 1 from follows fw where fw.src=$1 and fw.dst=a.owner) then 1.5 else 0 end)
-    + (case when a.owner <> $1 then 1.0 * ln(1 + (select count(*) from likes l join audios z on z.id=l.audio_id where l.user_id=$1 and z.owner=a.owner)
+    // Umur post dalam jam, dibatasi supaya exp() tidak underflow.
+    let age = format!("least(greatest(({now} - a.created) / {T1}.0, 0), 2000)");
+    // Minat akun ini: ikuti penulis, pernah sorot/komentari/simpan post penulis atau topik yang sama, kata yang sering disukai, pencarian.
+    let minat = r#"(case when exists(select 1 from follows fw where fw.src=$1 and fw.dst=a.owner) then 2.0 else 0 end)
+    + (case when a.owner <> $1 then least(4, ln(1 + (select count(*) from likes l join audios z on z.id=l.audio_id where l.user_id=$1 and z.owner=a.owner)
         + 2 * (select count(*) from comments cm join audios z on z.id=cm.post_id where cm.owner=$1 and z.owner=a.owner)
-        + 2 * (select count(*) from saves s2 join audios z on z.id=s2.post_id where s2.user_id=$1 and z.owner=a.owner)) else 0 end)
-    + 0.25 * least(3, (select count(*) from unnest($2::text[]) k where position(k in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,''))) > 0))
-    + (case when exists(select 1 from (select sq from search_log where user_id=$1 order by id desc limit 20) z where position(z.sq in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,'') || ' ' || u.username || ' ' || coalesce(u.name,''))) > 0) then 0.8 else 0 end)
-    + 2.5 * exp(-(({now} - a.created) / {T1}.0) / 12.0))
-    * (case when jsonb_array_length(coalesce(a.media, '[]'::jsonb)) > 0 then 0.75 else 1 end)
-    * (case when a.owner <> $1 and exists(select 1 from post_views pv where pv.post_id=a.id and pv.user_id=$1) then 0.4 else 1 end)
+        + 2 * (select count(*) from saves s2 join audios z on z.id=s2.post_id where s2.user_id=$1 and z.owner=a.owner))) else 0 end)
+    + (case when coalesce(a.topic, '') <> '' and exists(select 1 from likes l join audios z on z.id=l.audio_id where l.user_id=$1 and lower(z.topic)=lower(a.topic)) then 2.0 else 0 end)
+    + 0.9 * least(4, (select count(*) from unnest($2::text[]) k where position(k in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,''))) > 0))
+    + (case when exists(select 1 from (select sq from search_log where user_id=$1 order by id desc limit 20) z where position(z.sq in lower(coalesce(a.descr,'') || ' ' || coalesce(a.body,'') || ' ' || u.username || ' ' || coalesce(u.name,''))) > 0) then 1.2 else 0 end)"#;
+    // Ramai tidaknya: bobot kecil, supaya tidak mengalahkan waktu dan minat.
+    let ramai = format!(r#"ln(1 + 3 * (select count(*) from comments c where c.post_id=a.id and c.created - a.created < {T1}) + (select count(*) from saves sv where sv.post_id=a.id and sv.created - a.created < {T1}))
+    + 0.5 * ln(1 + 2 * (select count(*) from comments c where c.post_id=a.id and exists(select 1 from comments d where d.parent=c.id)))
+    + 0.5 * least(a.plays::float / greatest(a.views, 1), 1)
+    + 0.3 * ln(1 + a.likes)"#);
+    // Utama: waktu (paruh waktu kira-kira sehari) dikali minat. Suku kecil di belakang mengurutkan post yang sudah sangat lama.
+    format!(r#"((exp(-{age} / 36.0) * (1 + {minat} + 0.4 * ({ramai})) + 0.001 * ({minat} + 0.4 * ({ramai})))
+    * (case when jsonb_array_length(coalesce(a.media, '[]'::jsonb)) > 0 then 0.85 else 1 end)
+    * (case when a.owner <> $1 and exists(select 1 from post_views pv where pv.post_id=a.id and pv.user_id=$1) then 0.3 else 1 end)
     * {jitter}
     * (case when (select count(*) from audios z where z.owner=a.owner and z.created > {since}) > 2 then 0.6 else 1 end)
     * power(0.8, row_number() over (partition by a.owner order by a.created desc) - 1))"#)
