@@ -7,7 +7,7 @@ import org.json.JSONObject
 class U(j: JSONObject) {
     val username = j.str("username"); val name = j.str("name"); val bio = j.str("bio"); val birth = j.str("birth"); val email = j.str("email")
     val avatar = j.strN("avatar"); val cover = j.strN("cover")
-    val pvis = j.str("pvis", "public"); val rvis = j.str("rvis", "public")
+    val pvis = j.str("pvis", "public"); val rvis = j.str("rvis", "public"); val dvis = j.str("dvis", "public")
     val streak = j.int("streak"); val days = j.int("days"); val taps = j.int("taps"); val age = j.int("age")
     val rels = j.int("rels"); val audios = j.int("audios")
     var followers = j.int("followers"); var following = j.int("following")

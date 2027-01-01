@@ -134,7 +134,7 @@ async function uv(u, me, today) {
   return {
     rels,
     username: u.username, name: u.name, bio: u.bio, age: mine ? ageOf(u.birth) : 0, birth: mine ? u.birth : '', email: mine ? (u.email || '') : '',
-    avatar: avUrl(u), avatar_ai: u.av_ver > 0 && u.av_ai === true && !OFFICIAL.includes(u.username), avatar_ai_kind: u.av_ver > 0 && u.av_ai === true && !OFFICIAL.includes(u.username) ? (u.av_ai_kind || 'made') : '', cover: cvUrl(u), taps: mine ? Number(u.taps) : 0, pvis: mine ? u.pvis : '', rvis: mine ? (u.rvis || 'public') : '',
+    avatar: avUrl(u), avatar_ai: u.av_ver > 0 && u.av_ai === true && !OFFICIAL.includes(u.username), avatar_ai_kind: u.av_ver > 0 && u.av_ai === true && !OFFICIAL.includes(u.username) ? (u.av_ai_kind || 'made') : '', cover: cvUrl(u), taps: mine ? Number(u.taps) : 0, pvis: mine ? u.pvis : '', rvis: mine ? (u.rvis || 'public') : '', dvis: mine ? (u.dvis || 'public') : '',
     streak: streakOf(u, today), days: mine ? u.days : 0,
     followers: u.followers, following: u.following, audios: r.audios, is_following: r.isf, is_me: mine, verified: u.verified,
     labels: mine ? (await many('select id, name from rel_labels where owner=$1 order by lower(name)', [u.id])).map((x) => ({ id: Number(x.id), name: x.name })) : undefined,
@@ -462,10 +462,10 @@ route('GET', /^\/me$/, async (c) => {
 
 route('PATCH', /^\/me\/settings$/, async (c) => {
   const u = c.need();
-  const pv = c.body.pvis === undefined ? u.pvis : parseAud(c.body.pvis, true), rv = c.body.rvis === undefined ? (u.rvis || 'public') : parseAud(c.body.rvis, true);
-  if (!pv || !rv) throw new ApiErr('bad_file');
-  await ownLabels(u.id, pv + ',' + rv);
-  const r = await one('update users set pvis=$2, rvis=$3 where id=$1 returning *', [u.id, pv, rv]);
+  const pv = c.body.pvis === undefined ? u.pvis : parseAud(c.body.pvis, true), rv = c.body.rvis === undefined ? (u.rvis || 'public') : parseAud(c.body.rvis, true), dv = c.body.dvis === undefined ? (u.dvis || 'public') : parseAud(c.body.dvis, true);
+  if (!pv || !rv || !dv) throw new ApiErr('bad_file');
+  await ownLabels(u.id, pv + ',' + rv + ',' + dv);
+  const r = await one('update users set pvis=$2, rvis=$3, dvis=$4 where id=$1 returning *', [u.id, pv, rv, dv]);
   return { user: await uv(r, r, c.today) };
 });
 
@@ -1051,6 +1051,7 @@ route('DELETE', /^\/me\/labels\/(\d+)$/, async (c, m) => {
     await t.query(`update audios set rand=${strip.replace('%C', 'rand')} where owner=$1 and $2=any(string_to_array(rand,','))`, [u.id, tok]);
     await t.query(`update users set pvis=${strip.replace('%C', 'pvis')} where id=$1 and $2=any(string_to_array(pvis,','))`, [u.id, tok]);
     await t.query(`update users set rvis=${strip.replace('%C', 'rvis')} where id=$1 and $2=any(string_to_array(rvis,','))`, [u.id, tok]);
+    await t.query(`update users set dvis=${strip.replace('%C', 'dvis')} where id=$1 and $2=any(string_to_array(dvis,','))`, [u.id, tok]);
     await t.query('delete from rel_labels where id=$1', [r.id]);
   });
   return { ok: true };
@@ -1108,6 +1109,17 @@ route('DELETE', /^\/relations\/([a-z0-9_]+)$/, async (c, m) => {
 });
 
 // ---------- profil ----------
+/** Kepribadian ddouq milik sebuah akun, sesuai pengaturan "siapa yang bisa melihat". */
+route('GET', /^\/users\/([a-z0-9_]+)\/ddouq$/, async (c, m) => {
+  const u = await one(`select id, dvis from users where username=$1 and status='active'`, [m[1]]);
+  if (!u) throw new ApiErr('not_found', 404);
+  const vid = c.me ? Number(c.me.id) : 0;
+  if (!(await canSee(u.dvis || 'public', u.id, vid))) return { allowed: false };
+  const a = await PH.accessOf(u.id);
+  if (!a) return { allowed: true, has: false };
+  const persona = PH.PERSONA_KEYS.includes(a.persona) ? a.persona : 'brutal';
+  return { allowed: true, has: true, persona, custom: persona === 'custom' ? a.persona_custom || '' : '' };
+});
 route('GET', /^\/users\/([a-z0-9_]+)$/, async (c, m) => {
   const u = await one(`select * from users where username=$1 and status='active'`, [m[1]]);
   if (!u) throw new ApiErr('not_found', 404);
@@ -1916,7 +1928,7 @@ route('POST', /^\/comments\/(\d+)\/like$/, async (c, m) => {
 // ---------- ddouq (AI) ----------
 const needAdmin = (c) => { const u = c.need(); if (u.role !== 'admin') throw new ApiErr('forbidden', 403); return u; };
 const phReq = (uid) => one(`select id from ddouq_requests where user_id=$1 and status='pending' limit 1`, [uid]);
-const phStatus = async (u) => { const a = await PH.accessOf(u.id); return { ...PH.statusOf(a, a ? null : await phReq(u.id)), persona: PH.PERSONA_KEYS.includes(a?.persona) ? a.persona : 'brutal', admin: u.role === 'admin' }; };
+const phStatus = async (u) => { const a = await PH.accessOf(u.id); return { ...PH.statusOf(a, a ? null : await phReq(u.id)), persona: PH.PERSONA_KEYS.includes(a?.persona) ? a.persona : 'brutal', custom: a?.persona_custom || '', admin: u.role === 'admin' }; };
 
 route('GET', /^\/ddouq\/status$/, async (c) => ({ ok: true, ...(await phStatus(c.need())) }));
 route('POST', /^\/ddouq\/request$/, async (c) => {
@@ -1932,7 +1944,11 @@ route('POST', /^\/ddouq\/persona$/, async (c) => {
   const p = String(c.body.persona ?? '');
   if (!PH.PERSONA_KEYS.includes(p)) throw new ApiErr('bad_request');
   if (!(await PH.accessOf(u.id))) throw new ApiErr('ddouq_locked', 403);
-  await q('update ddouq_access set persona=$2 where user_id=$1', [u.id, p]);
+  if (p === 'custom') {
+    const t = String(c.body.custom ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!t) throw new ApiErr('empty');
+    await q('update ddouq_access set persona=$2, persona_custom=$3 where user_id=$1', [u.id, p, t]);
+  } else await q('update ddouq_access set persona=$2 where user_id=$1', [u.id, p]);
   return { ok: true, ...(await phStatus(u)) };
 });
 

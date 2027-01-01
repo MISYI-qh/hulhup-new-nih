@@ -306,6 +306,7 @@ object Store {
     fun setFilter(v: String) { filter = v; sp.edit().putString(fkey("filter"), v).apply(); poke() }
 
     suspend fun setRvis(v: String) { val j = Api.req("PATCH", "/me/settings", JSONObject().put("rvis", v)); me = U(j.getJSONObject("user")); poke() }
+    suspend fun setDvis(v: String) { val j = Api.req("PATCH", "/me/settings", JSONObject().put("dvis", v)); me = U(j.getJSONObject("user")); poke() }
     suspend fun setPvis(v: String) { val j = Api.req("PATCH", "/me/settings", JSONObject().put("pvis", v)); me = U(j.getJSONObject("user")); poke() }
 
     // ── Acak ──

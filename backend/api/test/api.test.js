@@ -1342,3 +1342,18 @@ test('chat video: kirim, sekali liat, dan dihapus dari server setelah kedua sisi
   await call('POST', '/chats/vida/saved', { token: b, body: { ids: [Number(ins.id)] } });
   assert.equal(await one("select 1 from dm_media where id='vidmedia1'"), null);
 });
+
+test('kepribadian ddouq di profil mengikuti pengaturan siapa yang boleh lihat', async () => {
+  const a = await reg('kpa1'), b = await reg('kpb1');
+  const adm = await reg('kpadm'); const { q } = await import('../lib/db.js'); await q(`update users set role='admin' where username='kpadm'`);
+  await call('POST', '/ddouq/admin/grant', { token: adm, body: { username: 'kpa1' } });
+  assert.deepEqual(await call('GET', '/users/kpa1/ddouq', { token: b }), { ok: true, allowed: true, has: true, persona: 'brutal', custom: '' });
+  assert.equal((await call('GET', '/users/kpb1/ddouq', { token: a })).has, false);
+  assert.equal((await call('POST', '/ddouq/persona', { token: a, body: { persona: 'custom' } })).error, 'empty');
+  assert.equal((await call('POST', '/ddouq/persona', { token: a, body: { persona: 'custom', custom: 'kalem <b>puitis</b>' } })).custom, 'kalem bpuitis/b');
+  assert.equal((await call('GET', '/users/kpa1/ddouq', { token: b })).custom, 'kalem bpuitis/b');
+  assert.equal((await call('PATCH', '/me/settings', { token: a, body: { dvis: 'me' } })).user.dvis, 'me');
+  assert.deepEqual(await call('GET', '/users/kpa1/ddouq', { token: b }), { ok: true, allowed: false });
+  assert.deepEqual(await call('GET', '/users/kpa1/ddouq'), { ok: true, allowed: false });
+  assert.equal((await call('GET', '/users/kpa1/ddouq', { token: a })).persona, 'custom');
+});

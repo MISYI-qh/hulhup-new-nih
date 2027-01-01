@@ -669,3 +669,5 @@ create unique index if not exists appeals_open on appeals (user_id, kind, target
 
 create table if not exists web_push (endpoint text primary key, user_id bigint not null references users(id) on delete cascade, p256dh text not null, auth text not null, lang text default 'id', remind boolean default true, created bigint);
 create index if not exists web_push_user on web_push (user_id);
+ALTER TABLE ddouq_access ADD COLUMN IF NOT EXISTS persona_custom TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS dvis TEXT NOT NULL DEFAULT 'public';

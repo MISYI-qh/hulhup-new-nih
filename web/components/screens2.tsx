@@ -8,6 +8,7 @@ import { HIcon, Icon } from './Icon';
 import { NeedLogin, Screen, useNav } from './shell';
 import { Empty, Field, IconBtn, Loader, PBtn, Seg, confirmDlg, sheet, toast } from './ui';
 import { AiTag, Avatar, MentionText, badgeColor } from './rich';
+import { DdouqBtn, ddouqPersonaSheet } from './ddprofile';
 import { Pick, askLabel, audIcon, chooseSheet, profileAud, relKinds, reportSheet, withLabels } from './aud';
 import { PostCard } from './post';
 import { JeypRow, NowBar, ShuffleBtn, loadJeyp, removeJeyp, stopShuffle, type JeypItem } from './jeyp';
@@ -129,7 +130,7 @@ export function ProfileScreen({ username, tab0 = 0, initial }: { username: strin
   useEffect(() => { if (tab === 4) { setJdone(false); loadJeyp(u, '', 0, jkind).then((r) => setJl(r.items)).catch(() => {}).finally(() => setJdone(true)); } }, [tab, u, jkind]);
   if (!username && s.ready && !s.me) return <Screen><Empty icon="person_outline_rounded" text={`${s.t('guest')}\n${s.t('guest_note')}`} action={<button className="tap pbtn" style={{ width: 200 }} onClick={() => n.push('/login')}>{s.t('login')}</button>} /></Screen>;
   const gone = (id: number) => { setList((c) => c.filter((e) => e.id !== id)); setLiked((c) => c.filter((e) => e.id !== id)); setSaved((c) => c.filter((e) => e.id !== id)); };
-  return <Screen back actions={mine ? <><IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : user ? <>{s.me ? <IconBtn n="flag_outlined" label={s.t('report')} onClick={() => reportSheet({ user: user.username })} /> : null}<IconBtn n="ios_share_rounded" label={s.t('profile_share')} onClick={() => shareUrl(`${location.origin}/@${u}`)} /></> : null}>
+  return <Screen back actions={mine ? <>{s.me ? <><IconBtn n="ios_share_rounded" label={s.t('profile_share')} onClick={() => shareUrl(`${location.origin}/@${s.me!.username}`)} /><DdouqBtn onClick={async () => { if (await ddouqPersonaSheet(s.me!.username, true)) n.push('/settings/ai'); }} /></> : null}<IconBtn n="notifications_none_rounded" dot={s.unread > 0} onClick={() => n.push('/notifications')} label={s.t('notif')} /><IconBtn n="edit_outlined" label={s.t('edit_profile')} onClick={() => { if (s.needNet()) n.push('/settings/profile'); }} /></> : user ? <><DdouqBtn onClick={() => ddouqPersonaSheet(user.username, false)} />{s.me ? <IconBtn n="flag_outlined" label={s.t('report')} onClick={() => reportSheet({ user: user.username })} /> : null}<IconBtn n="ios_share_rounded" label={s.t('profile_share')} onClick={() => shareUrl(`${location.origin}/@${u}`)} /></> : null}>
     {(loading || !s.ready) && !(initial?.user && user) ? <Loader k="profile" /> : err || !user ? <Empty icon="cloud_off_rounded" text={err ?? ''} action={<button className="tap pbtn" style={{ width: 160 }} onClick={() => { setLoading(true); load(); }}>{s.t('retry')}</button>} /> : <LogoRefresh onRefresh={load}><div style={{ paddingBottom: 40 }}>
       <div style={{ padding: '6px 20px 0' }}>
         <div className="row2" style={{ gap: 14, alignItems: 'center' }}>
@@ -293,7 +294,8 @@ export function SettingsScreen({ section }: { section?: string }) {
       <button className="tap srow" onClick={() => n.push('/settings/ai')}><img src="/ddouq.png" alt="" width={22} height={22} style={{ borderRadius: 11 }} /><span style={{ flex: 1 }}>{s.t('ai_title')}</span><Icon n="chevron_right_rounded" color="var(--sub)" /></button>
       <GoogleRow />
       <div style={{ height: 6 }} /><Pick label={s.t('pvis')} value={s.me.pvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setPvis(v))()} />
-      <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} /></> : null}
+      <div style={{ height: 14 }} /><Pick label={s.t('rel_vis')} value={s.me.rvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setRvis(v))()} />
+      <div style={{ height: 14 }} /><Pick label={s.t('dd_vis')} value={s.me.dvis} opts={withLabels(profileAud)} on={(v) => save(() => s.setDvis(v))()} /></> : null}
     {!section || section === 'language' ? <>{label(s.t('language'))}<Seg<string> items={[['id', 'Indonesia'], ['en', 'English']]} value={s.lang} on={(v) => s.setLang(v as 'id' | 'en')} /></> : null}
     {!section || section === 'appearance' ? <>{label(s.t('appearance'))}<Seg<number> items={[[0, s.t('system')], [1, s.t('light')], [2, s.t('dark')]]} value={s.mode} on={(v) => s.setMode(v as 0 | 1 | 2)} /></> : null}
     {s.me && (!section || section === 'security') ? <>{label('')}

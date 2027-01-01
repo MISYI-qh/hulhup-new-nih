@@ -98,13 +98,19 @@ private fun JSONObject.list(k: String) = optJSONArray(k)?.objects() ?: emptyList
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopBar(back = true, nActions = 2, actions = {
+        TopBar(back = true, nActions = if (mine) 4 else 3, leadDp = 48, actDp = if (mine) 192 else 144, actions = {
             if (mine) {
+                val me = s.me?.username
+                if (me != null) {
+                    IconBtn(Wi.ios_share_rounded) { sc.launch { shareUrl("https://hulhup.my.id/@$me") } }
+                    DdouqBtn { sc.launch { ddouqPersonaSheet(me, true) } }
+                }
                 IconBtn(Wi.notifications_none_rounded, dot = s.unread > 0) { go("/notifications") }
                 IconBtn(Wi.edit_outlined) { if (s.needNet()) go("/settings/profile") }
             } else {
                 val u = user
                 if (u != null) {
+                    DdouqBtn { sc.launch { ddouqPersonaSheet(u.username, false) } }
                     if (s.me != null) IconBtn(Wi.flag_outlined) { sc.launch { reportSheet(user = u.username) } }
                     IconBtn(Wi.ios_share_rounded) { sc.launch { shareUrl("https://hulhup.my.id/@${u.username}") } }
                 }
@@ -524,6 +530,8 @@ fun sidecar(b: ByteArray): ByteArray {
                 Pick(s.t("pvis"), me.pvis, withLabels(profileAud)) { v -> sc.launch { try { s.setPvis(v); toast(s.t("saved")) } catch (e: Exception) { toast(s.err(e), true) } } }
                 Spacer(Modifier.height(14.dp))
                 Pick(s.t("rel_vis"), me.rvis, withLabels(profileAud)) { v -> sc.launch { try { s.setRvis(v); toast(s.t("saved")) } catch (e: Exception) { toast(s.err(e), true) } } }
+                Spacer(Modifier.height(14.dp))
+                Pick(s.t("dd_vis"), me.dvis, withLabels(profileAud)) { v -> sc.launch { try { s.setDvis(v); toast(s.t("saved")) } catch (e: Exception) { toast(s.err(e), true) } } }
             }
             if (section == null || section == "notifications") {
                 label(s.t("notif"))

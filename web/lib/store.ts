@@ -23,14 +23,14 @@ export const arr = (x: unknown): any[] => (Array.isArray(x) ? x : []);
 
 // ---------- model ----------
 export class U {
-  username: string; name: string; bio: string; birth: string; email: string; pvis: string; rvis: string;
+  username: string; name: string; bio: string; birth: string; email: string; pvis: string; rvis: string; dvis: string;
   avatar: string | null; cover: string | null; age: number; audios: number; streak: number; days: number; taps: number; rels: number;
   followers: number; following: number; isFollowing: boolean; isMe: boolean; verified: boolean; avatarAi: boolean; avatarAiKind: string;
   labels: Record<number, string>; banned: { reason: string; appeal: string } | null;
   constructor(j: any) {
     this.banned = j.banned ?? null;
     this.username = j.username; this.name = j.name; this.bio = j.bio ?? ''; this.birth = j.birth ?? ''; this.email = j.email ?? ''; this.avatar = j.avatar ?? null; this.cover = j.cover ?? null;
-    this.pvis = j.pvis ?? 'public'; this.rvis = j.rvis ?? 'public'; this.streak = j.streak ?? 0; this.days = j.days ?? 0; this.taps = j.taps ?? 0;
+    this.pvis = j.pvis ?? 'public'; this.rvis = j.rvis ?? 'public'; this.dvis = j.dvis ?? 'public'; this.streak = j.streak ?? 0; this.days = j.days ?? 0; this.taps = j.taps ?? 0;
     this.age = j.age ?? 0; this.rels = j.rels ?? 0; this.audios = j.audios ?? 0; this.followers = j.followers ?? 0; this.following = j.following ?? 0;
     this.isFollowing = j.is_following === true; this.isMe = j.is_me === true; this.verified = j.verified === true; this.avatarAi = j.avatar_ai === true;
     this.avatarAiKind = `${j.avatar_ai_kind ?? (j.avatar_ai === true ? 'made' : '')}`;
@@ -367,6 +367,7 @@ export class Store {
   setHupsFilter(v: string) { this.hupsFilter = v; ls.set(this.fkey('hups_filter'), v); this.notify(); }
   setFilter(v: string) { this.filter = v; ls.set(this.fkey('filter'), v); this.notify(); }
   async setRvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { rvis: v }); this.me = new U(j.user); this.notify(); }
+  async setDvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { dvis: v }); this.me = new U(j.user); this.notify(); }
   async setPvis(v: string) { const j = await Api.req('PATCH', '/me/settings', { pvis: v }); this.me = new U(j.user); this.notify(); }
 
   private pickOffline(): A | null {

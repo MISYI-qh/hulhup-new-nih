@@ -24,10 +24,10 @@ private fun wi(name: String, vararg d: String, stroke: Float = 0f, vp: Float = 2
 /** Compose salah menempatkan "m" relatif sesudah "z" (ikon jadi rusak): ubah jadi posisi mutlak. */
 private fun absoluteMoves(nodes: List<PathNode>): List<PathNode> {
     var x = 0f; var y = 0f; var closed = false
-    return nodes.map { n ->
+    return nodes.mapIndexed { i, n ->
         val out = when {
             n is PathNode.MoveTo -> { x = n.x; y = n.y; n }
-            n is PathNode.RelativeMoveTo && closed -> { x += n.dx; y += n.dy; PathNode.MoveTo(x, y) }
+            n is PathNode.RelativeMoveTo && (closed || i == 0) -> { x += n.dx; y += n.dy; PathNode.MoveTo(x, y) }
             else -> n
         }
         closed = n == PathNode.Close

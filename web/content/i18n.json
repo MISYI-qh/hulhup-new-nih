@@ -3121,6 +3121,16 @@
 "Negatif",
 "Negative"
 ],
+"ph_p_playful": ["Playful", "Playful"],
+"ph_p_ramah": ["Ramah", "Friendly"],
+"ph_p_custom": ["Buat sendiri", "Custom"],
+"ph_custom_hint": ["Tulis gaya ddouq yang kamu mau", "Describe the style you want"],
+"ph_custom_save": ["Pakai gaya ini", "Use this style"],
+"dd_vis": ["Siapa yang bisa melihat kepribadian ddouq", "Who can see my ddouq personality"],
+"dd_title": ["Kepribadian ddouq", "ddouq personality"],
+"dd_denied": ["Maaf, anda tidak dapat melihat kepribadian AI user ini", "Sorry, you can't view this user's AI personality"],
+"dd_none": ["Akun ini belum punya kepribadian ddouq", "This account has no ddouq personality yet"],
+"dd_change": ["Ubah", "Change"],
 "ph_p_brutal": [
 "Brutal",
 "Brutal"

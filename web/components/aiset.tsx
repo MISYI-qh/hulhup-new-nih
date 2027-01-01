@@ -5,14 +5,14 @@ import { Empty, Field, Loader, PBtn, toast } from './ui';
 import { Icon } from './Icon';
 import { Api, store, useStore } from '@/lib/store';
 
-const PERSONA = ['normal', 'jujur', 'penjilat', 'negatif', 'brutal'];
+const PERSONA = ['normal', 'ramah', 'playful', 'jujur', 'penjilat', 'negatif', 'brutal', 'custom'];
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 /** Pengaturan AI ddouq: jatah, izin akses (ajukan bila belum punya), dan kepribadian. */
 export function AiScreen() {
   const s = useStore();
-  const [d, setD] = useState<any>(null), [err, setErr] = useState<string | null>(null), [why, setWhy] = useState(''), [busy, setBusy] = useState(false);
-  const load = async () => { try { setD(await Api.req('GET', '/ddouq/status')); setErr(null); } catch (e) { setErr(store.err(e)); } };
+  const [d, setD] = useState<any>(null), [err, setErr] = useState<string | null>(null), [why, setWhy] = useState(''), [busy, setBusy] = useState(false), [custom, setCustom] = useState(''), [editCustom, setEditCustom] = useState(false);
+  const load = async () => { try { const j = await Api.req('GET', '/ddouq/status'); setD(j); setCustom(j.custom || ''); setErr(null); } catch (e) { setErr(store.err(e)); } };
   useEffect(() => { if (s.ready && s.me) load(); }, [s.ready, s.me?.username]);
   if (!s.me) return <Screen title={s.t('ai_title')}>{s.ready ? <NeedLogin /> : <Loader k="form" />}</Screen>;
   const run = async (path: string, body: object, ok?: string) => { setBusy(true); try { setD(await Api.req('POST', path, body)); if (ok) toast(ok); } catch (e) { toast(s.err(e), { bad: true }); } setBusy(false); };
@@ -29,7 +29,11 @@ export function AiScreen() {
     </div>
     {d.has_access ? <>
       <div className="lbl">{s.t('ph_persona')}</div>
-      {PERSONA.map((p) => <button key={p} className="tap srow" disabled={busy} onClick={() => run('/ddouq/persona', { persona: p }, s.t('saved'))}><span style={{ flex: 1 }}>{s.t('ph_p_' + p)}</span>{d.persona === p ? <Icon n="check_circle_rounded" color="var(--acc)" /> : null}</button>)}
+      {PERSONA.map((p) => <button key={p} className="tap srow" disabled={busy} onClick={() => { setEditCustom(p === 'custom'); if (p !== 'custom') run('/ddouq/persona', { persona: p }, s.t('saved')); }}><span style={{ flex: 1 }}>{s.t('ph_p_' + p)}</span>{d.persona === p ? <Icon n="check_circle_rounded" color="var(--acc)" /> : null}</button>)}
+      {editCustom || d.persona === 'custom' ? <div className="stack" style={{ gap: 12 }}>
+        <Field label={s.t('ph_custom_hint')} value={custom} onChange={setCustom} max={300} lines={3} />
+        <PBtn loading={busy} disabled={!custom.trim()} onClick={() => run('/ddouq/persona', { persona: 'custom', custom }, s.t('saved'))}>{s.t('ph_custom_save')}</PBtn>
+      </div> : null}
     </> : d.requested ? <div style={{ color: 'var(--sub)', padding: '8px 6px' }}>{s.t('ai_wait_note')}</div> : <div className="stack" style={{ gap: 12 }}>
       <Field label={s.t('ai_why')} value={why} onChange={setWhy} max={600} lines={4} />
       <PBtn loading={busy} disabled={!why.trim()} onClick={() => run('/ddouq/request', { why }, s.t('ai_sent'))}>{s.t('ai_ask')}</PBtn>
