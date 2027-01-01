@@ -203,7 +203,7 @@ import org.json.JSONObject
             Row(verticalAlignment = Alignment.Bottom) {
                 Box(Modifier.weight(1f).background(soft(), RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     if (input.text.isEmpty()) HText(s.t("comment_ph"), 15.5f, color = sub())
-                    BasicTextField(input, { nv -> val ab = absorbQuote(nv.text) { cq = it }; input = if (ab == nv.text) nv else TextFieldValue(ab, TextRange(ab.length)) }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = TextStyle(fontSize = 15.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), minLines = 1, maxLines = 5, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                    BasicTextField(input, { nv -> val ab = absorbQuote(nv.text) { cq = it }; input = if (ab == nv.text) nv else TextFieldValue(ab, TextRange(ab.length)) }, Modifier.fillMaxWidth().focusRequester(focus), visualTransformation = LinkHighlight, textStyle = TextStyle(fontSize = 15.5.sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), minLines = 1, maxLines = 5, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
                 }
                 Spacer(Modifier.width(8.dp))
                 Tap(onTap = if (sending) null else ({ sc.launch { send() } })) {
@@ -455,7 +455,7 @@ private fun MediaClip.paket() = if (kind == "image") packAvatar(orig ?: bytes, b
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 0.dp, 16.dp, 8.dp)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                 if (text.isEmpty()) HText(s.t("cp_ph"), 19f, color = ink().copy(alpha = .35f))
-                BasicTextField(text, { text = absorbQuote(it) { u -> quote = u } }, Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 19.sp, lineHeight = (19 * 1.5).sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), minLines = 4, maxLines = 14, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                BasicTextField(text, { text = absorbQuote(it) { u -> quote = u } }, Modifier.fillMaxWidth(), visualTransformation = LinkHighlight, textStyle = TextStyle(fontSize = 19.sp, lineHeight = (19 * 1.5).sp, color = ink(), fontFamily = Outfit), cursorBrush = SolidColor(ink()), minLines = 4, maxLines = 14, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
             }
             quote?.let { q -> QuoteSlot(q) { quote = null } }
             MentionBar(text) { text = it }

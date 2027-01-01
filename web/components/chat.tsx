@@ -1,5 +1,6 @@
 'use client';
 // Pesan: tab daftar percakapan + layar percakapan (E2EE). Desain: docs/chat-design.md, protokol: docs/chat-e2e.md.
+import { LinkArea } from './linkarea';
 import { enablePush, pushSupported } from '@/lib/webpush';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -382,7 +383,7 @@ function Screen2({ user }: { user: string }) {
       : <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
         <button className="tap" aria-label={t('chat_plus')} onClick={plus} style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--soft)', display: 'grid', placeItems: 'center', flex: 'none' }}><Icon n="add_rounded" size={26} /></button>
         <div style={{ flex: 1, minWidth: 0, background: 'var(--soft)', borderRadius: 24, padding: '0 18px', display: 'flex' }}>
-          <textarea ref={ta} rows={1} value={text} maxLength={MAXLEN} placeholder={t('chat_ph')} aria-label={t('chat_ph')} onChange={(e) => setText(e.target.value)}
+          <LinkArea ref={ta} rows={1} value={text} maxLength={MAXLEN} placeholder={t('chat_ph')} aria-label={t('chat_ph')} onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && matchMedia('(hover:hover) and (pointer:fine)').matches) { e.preventDefault(); submit(); } }}
             style={{ flex: 1, minWidth: 0, width: '100%', border: 0, outline: 'none', background: 'none', resize: 'none', font: 'inherit', fontSize: 16, lineHeight: '22px', padding: '11px 0', color: 'inherit', maxHeight: 118 }} /></div>
         {ok ? <button className="tap" aria-label={t('chat_send')} onPointerDown={(e) => e.preventDefault()} onClick={submit} style={{ width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--brand)', color: '#fff', flex: 'none' }}><Icon n="arrow_upward_rounded" size={22} /></button>

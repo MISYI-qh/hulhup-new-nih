@@ -1,5 +1,9 @@
 package app.misyi.hulhup
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import kotlinx.coroutines.sync.withPermit
 import android.annotation.SuppressLint
 import android.net.Uri
@@ -77,6 +81,16 @@ fun linkText(body: String, color: Color = Brand, underline: Boolean = false) = b
         last = m.range.first + shown.length
     }
     append(body.substring(last))
+}
+
+/** Kolom ketik: tautan sah langsung berwarna selagi diketik (teksnya tidak diubah). */
+val LinkHighlight = VisualTransformation { t ->
+    val out = AnnotatedString.Builder(t)
+    for (m in linkRe.findAll(t.text)) {
+        val shown = trimLink(m.value); if (shown.isEmpty() || linkUri(shown) == null) continue
+        out.addStyle(SpanStyle(color = Brand), m.range.first, m.range.first + shown.length)
+    }
+    TransformedText(out.toAnnotatedString(), OffsetMapping.Identity)
 }
 
 /** Pisahkan tanda baca di ujung tautan agar tidak ikut. */

@@ -1,4 +1,5 @@
 'use client';
+import { LinkArea } from './linkarea';
 import { TakedownCard } from './banned';
 import { pickJeyp, type JeypItem } from './jeyp';
 import { useEffect, useRef, useState } from 'react';
@@ -137,7 +138,7 @@ export function PostScreen({ id, comment, seed, initial }: { id: number; comment
           <button className="tap" aria-label="Batal" onClick={() => { if (input.startsWith(autoTag.current)) setInput(input.slice(autoTag.current.length)); autoTag.current = ''; setReplyTo(null); }} style={{ color: 'var(--sub)' }}><Icon n="close_rounded" size={18} /></button></div> : null}
         {cq ? <QuoteSlot url={cq} onClear={() => setCq(null)} /> : null}
         <div className="row2" style={{ alignItems: 'flex-end', gap: 8 }}>
-          <textarea ref={ta} rows={1} value={input} placeholder={s.t('comment_ph')} onChange={(e) => onInput(e.target.value)} />
+          <LinkArea ref={ta} rows={1} value={input} placeholder={s.t('comment_ph')} onChange={(e) => onInput(e.target.value)} />
           <button className="tap round" onClick={sending ? undefined : send} aria-label="Kirim">{sending ? <span className="spin" style={{ width: 20, height: 20 }} /> : <Icon n="arrow_upward_rounded" size={22} />}</button></div></div>}
   </div>;
 }
@@ -317,7 +318,7 @@ export function ComposeScreen() {
   const tool = (icon: string, label: string, on: boolean, click: () => void, off = false) => <button key={icon} className={`tap cp-t${on ? ' on' : ''}`} aria-pressed={on} disabled={off || busy} onClick={click}>{icon === 'jeyp' ? <HIcon k="jeyp" size={22} /> : <Icon n={icon} size={22} />}<span>{label}</span></button>;
   const setRow = (title: string, sub: string | null, el: React.ReactNode, dim = false) => <div className="cp-set" style={{ opacity: dim ? .5 : 1 }}><div className="tt">{title}{sub ? <small>{sub}</small> : null}</div>{el}</div>;
   return <Screen title={s.t(editId ? 'edit_title' : 'new_post')}><div className="cp">
-    <textarea className="cp-ta" rows={4} value={text} autoFocus placeholder={s.t('cp_ph')} onChange={(e) => onText(e.target.value)} />
+    <LinkArea className="cp-ta" rows={4} value={text} autoFocus placeholder={s.t('cp_ph')} onChange={(e) => onText(e.target.value)} />
     <MentionBar value={text} onPick={onText} />
     {cq ? <QuoteSlot url={cq} onClear={() => setCq(null)} /> : null}
     {editId && old && (old.files.length > 0 || old.kind === 'image' || old.kind === 'video') && fileMode === 'keep' && !atts.length ? <div className="cp-att row2" style={{ gap: 10 }}><Icon n="attach_file_rounded" size={20} /><b style={{ flex: 1, fontSize: 14 }}>{s.t('edit_keep')}</b><IconBtn n="close_rounded" color="var(--sub)" onClick={() => setFileMode('remove')} /></div> : null}
