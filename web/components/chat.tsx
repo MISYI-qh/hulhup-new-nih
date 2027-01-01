@@ -9,8 +9,8 @@ import { Screen } from './shell';
 import { Empty, IconBtn, PBtn, confirmDlg, sheet, toast } from './ui';
 import { Avatar, MentionText, PostMedia, Verified } from './rich';
 import { KeyGate } from './chatkey';
-import { AudioPill, BlockIc, EncImg, Lightbox, LockIc, OnceIc, PhoneIc, ReplyIc, Sk, Ticks, TrashIc, TtlIc, copyText, dayKey, dur, hm, loc, onlyEmoji, pickTime } from './chatui';
-import { perluKompres, prepAudio, prepImage } from '@/lib/mediaprep';
+import { AudioPill, BlockIc, EncImg, EncVid, Lightbox, LockIc, OnceIc, PhoneIc, ReplyIc, Sk, Ticks, TrashIc, TtlIc, copyText, dayKey, dur, hm, loc, onlyEmoji, pickTime } from './chatui';
+import { perluKompres, prepAudio, prepImage, prepVideo } from '@/lib/mediaprep';
 import { clip } from '@/lib/format';
 import { firstUrl } from '@/lib/links';
 import { Api, arr, ls, store, useStore } from '@/lib/store';
@@ -250,6 +250,10 @@ function Screen2({ user }: { user: string }) {
   const sendImage = async (f?: File | null) => {
     if (!f) return; if (!can || byMe || noKey) return; const o = opts(true); if (!o) return;
     try {
+      if (f.type.startsWith('video')) {
+        toast(t('chat_video_prep')); const r = await prepVideo(f); const bytes = new Uint8Array(await r.blob.arrayBuffer());
+        enqueue('video', { t: 'video', media: '', key: '', mime: r.blob.type || 'video/mp4', secs: r.secs, w: r.w, h: r.h, reply }, o, bytes); setReply(null); clearAfter(true); return;
+      }
       const { blob } = await prepImage(f); const bmp = await createImageBitmap(blob); const w = bmp.width, h = bmp.height; bmp.close?.(); const bytes = new Uint8Array(await blob.arrayBuffer());
       enqueue('image', { t: 'image', media: '', key: '', mime: blob.type || 'image/jpeg', w, h, reply }, o, bytes); setReply(null); clearAfter(true);
     } catch (e) { toast(t((e as any)?.message === 'too_big' ? 'chat_e_too_big' : 'chat_e_bad_file'), { bad: true }); }
@@ -384,7 +388,7 @@ function Screen2({ user }: { user: string }) {
         {ok ? <button className="tap" aria-label={t('chat_send')} onPointerDown={(e) => e.preventDefault()} onClick={submit} style={{ width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--brand)', color: '#fff', flex: 'none' }}><Icon n="arrow_upward_rounded" size={22} /></button>
           : <button className="tap" aria-label={t('chat_mic')} onClick={startRec} style={{ width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--soft)', flex: 'none' }}><Icon n="mic_rounded" size={24} /></button>}</div>}
       <input ref={fCam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = ''; }} />
-      <input ref={fGal} type="file" accept="image/*" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = ''; }} />
+      <input ref={fGal} type="file" accept="image/*,video/*" hidden onChange={(e) => { sendImage(e.target.files?.[0]); e.target.value = ''; }} />
       <input ref={fAud} type="file" accept="audio/*" hidden onChange={(e) => { sendAudio(e.target.files?.[0]); e.target.value = ''; }} /></div>;
 
   const quote = (m: Msg, q: Q) => { const qm = m.mine ? q.mine : !q.mine; return <div onClick={(e) => { e.stopPropagation(); q.id && jump(q.id); }} role="button" style={{ margin: '-2px -6px 6px', padding: '6px 10px', borderRadius: 12, borderLeft: '3px solid currentColor', background: m.mine ? 'color-mix(in srgb, var(--bg) 16%, transparent)' : 'color-mix(in srgb, var(--ink) 8%, transparent)', cursor: 'pointer', fontSize: 13.5, lineHeight: 1.3 }}>
@@ -398,6 +402,7 @@ function Screen2({ user }: { user: string }) {
     if (!b) return { node: <span style={{ fontStyle: 'italic' }}>{t('chat_undecryptable')}</span> };
     const rp = 'reply' in b && b.reply ? quote(m, b.reply) : null;
     if (b.t === 'text') return onlyEmoji(b.text) && !rp ? { bare: true, node: <span style={{ fontSize: 44, lineHeight: 1.15 }}>{b.text}</span> } : { node: <>{rp}<MentionText text={b.text} hideQuote style={{ fontSize: 15.5, lineHeight: 1.4 }} />{firstUrl(b.text) ? <div className="cembed"><PostMedia text={b.text} /></div> : null}</> };
+    if (b.t === 'video') return { bare: !rp, node: <>{rp}<EncVid b={b} /></> };
     if (b.t === 'image') return { bare: !rp, node: <>{rp}<EncImg b={b} mine={mine} onOpen={setLb} /></> };
     if (b.t === 'audio' || b.t === 'voice') return { node: <>{rp}<AudioPill b={b} mine={mine} /></> };
     return { node: null };

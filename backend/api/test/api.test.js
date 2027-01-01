@@ -1329,3 +1329,16 @@ test('takedown: isi disembunyikan, banding, cabut, hapus permanen 30 hari', asyn
   await call('GET', '/cron/sweep', { cron: true });
   assert.equal(await one('select 1 x from audios where id=$1', [id]), null);
 });
+
+test('chat video: kirim, sekali liat, dan dihapus dari server setelah kedua sisi menyimpan', async () => {
+  const { q, one } = await import('../lib/db.js');
+  const a = await reg('vida'), b = await reg('vidb');
+  const [ua, ub] = await Promise.all(['vida', 'vidb'].map((n) => one('select id from users where username=$1', [n])));
+  await q('insert into dm_media(id, owner, peer, data, created) values ($1,$2,$3,$4,$5)', ['vidmedia1', ua.id, ub.id, Buffer.alloc(40), Date.now()]);
+  const th = (await q('insert into dm_threads(a, b) values ($1,$2) returning id', [ua.id, ub.id])).rows[0];
+  const ins = (await q(`insert into dm_msgs(thread, sender, cid, kind, env_s, env_r, media, created, vis, upd, pushed) values ($1,$2,'c1','video','x','x','vidmedia1',1,1,1,true) returning id`, [th.id, ua.id])).rows[0];
+  await call('POST', '/chats/vidb/saved', { token: a, body: { ids: [Number(ins.id)] } });
+  assert.ok(await one("select 1 from dm_media where id='vidmedia1'"));
+  await call('POST', '/chats/vida/saved', { token: b, body: { ids: [Number(ins.id)] } });
+  assert.equal(await one("select 1 from dm_media where id='vidmedia1'"), null);
+});

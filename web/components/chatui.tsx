@@ -62,6 +62,13 @@ export function EncImg({ b, mine, onOpen }: { b: Extract<Body, { t: 'image' }>; 
     {u ? <img src={u} alt={s.t('chat_p_photo')} onClick={() => onOpen(u)} style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in', display: 'block' }} />
       : er ? <Icon n="broken_image_outlined" size={28} color="var(--sub)" /> : <div className="sk" style={{ width: '100%', height: '100%', borderRadius: 0 }} />}</div>;
 }
+export function EncVid({ b }: { b: Extract<Body, { t: 'video' }> }) {
+  const [u, setU] = useState(''); const [er, setEr] = useState(false);
+  useEffect(() => { let on = true; setEr(false); mediaUrl(b.media, b.key, b.mime).then((x) => on && setU(x)).catch(() => on && setEr(true)); return () => { on = false; }; }, [b.media]);
+  return <div style={{ width: Math.min(240, b.w || 240), maxWidth: '100%', aspectRatio: `${b.w || 16} / ${b.h || 9}`, borderRadius: 20, overflow: 'hidden', background: '#000', display: 'grid', placeItems: 'center' }}>
+    {u ? <video src={`${u}#t=0.1`} controls playsInline preload="metadata" controlsList="nodownload" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+      : er ? <Icon n="broken_image_outlined" size={28} color="var(--sub)" /> : <div className="sk" style={{ width: '100%', height: '100%', borderRadius: 0 }} />}</div>;
+}
 export function Lightbox({ url, close }: { url: string; close: () => void }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <div onClick={close} style={{ position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(0,0,0,.92)', display: 'grid', placeItems: 'center', padding: 'env(safe-area-inset-top) 0 env(safe-area-inset-bottom)' }}>

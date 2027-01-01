@@ -51,3 +51,31 @@ export async function prepAudio(f: Blob, start = 0, cut = 0): Promise<{ blob: Bl
     return blob.size > 0 && (cut > 0 || blob.size < f.size) ? { blob, ext: mt.includes('ogg') ? 'ogg' : mt.includes('mp4') ? 'm4a' : 'webm' } : null;
   } catch { return null; } finally { ctx?.close().catch(() => {}); }
 }
+
+const VMAKS = 4 * 1024 * 1024 - 128, VDETIK = 45;
+/** Video untuk chat: dikirim apa adanya bila sudah kecil; selain itu dikompres di peramban (maks 45 detik, tinggi 480). */
+export async function prepVideo(f: File): Promise<{ blob: Blob; secs: number; w: number; h: number }> {
+  const url = URL.createObjectURL(f); const v = document.createElement('video'); v.preload = 'auto'; v.playsInline = true; v.src = url;
+  try {
+    await new Promise<void>((ok, no) => { v.onloadedmetadata = () => ok(); v.onerror = () => no(new Error('bad_file')); });
+    const dur = isFinite(v.duration) && v.duration > 0 ? v.duration : VDETIK, vw = v.videoWidth, vh = v.videoHeight;
+    if (f.size <= VMAKS && /mp4|webm/.test(f.type)) return { blob: f, secs: Math.max(1, Math.round(dur)), w: vw, h: vh };
+    const MR = (window as any).MediaRecorder; const c = document.createElement('canvas') as any;
+    if (!MR || !c.captureStream || !vw) throw new Error('too_big');
+    const k = Math.min(1, 480 / Math.max(vw, vh)); c.width = Math.round((vw * k) / 2) * 2; c.height = Math.round((vh * k) / 2) * 2;
+    const x = c.getContext('2d')!; const out: MediaStream = c.captureStream(24);
+    let ac: AudioContext | null = null;
+    try { ac = new ((window as any).AudioContext || (window as any).webkitAudioContext)(); const dst = ac!.createMediaStreamDestination(); ac!.createMediaElementSource(v).connect(dst); dst.stream.getAudioTracks().forEach((t) => out.addTrack(t)); await ac!.resume(); } catch { v.muted = true; }
+    const take = Math.min(dur, VDETIK);
+    const mime = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MR.isTypeSupported?.(m)) || '';
+    const mr = new MR(out, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: Math.max(200000, Math.min(900000, Math.floor((3.4 * 8e6) / take) - 64000)), audioBitsPerSecond: 64000 });
+    const parts: Blob[] = []; mr.ondataavailable = (e: any) => e.data.size && parts.push(e.data);
+    const done = new Promise<void>((ok) => { mr.onstop = () => ok(); });
+    await v.play(); mr.start(500);
+    const draw = () => { if (mr.state === 'inactive') return; x.drawImage(v, 0, 0, c.width, c.height); if (v.ended || v.currentTime >= take) { mr.stop(); v.pause(); return; } requestAnimationFrame(draw); };
+    draw(); await done; ac?.close().catch(() => {});
+    const blob = new Blob(parts, { type: (mr.mimeType || mime || 'video/webm').split(';')[0] });
+    if (!blob.size || blob.size > VMAKS) throw new Error('too_big');
+    return { blob, secs: Math.max(1, Math.round(take)), w: c.width, h: c.height };
+  } finally { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); }
+}

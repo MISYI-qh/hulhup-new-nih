@@ -173,6 +173,25 @@ private fun mimeForAudio(bytes: ByteArray, ext: String): String = mimeOf(bytes) 
             onMedia("image", meta, c.bytes, bm)
         } finally { prep = false }
     }
+    suspend fun sendVideo(uri: android.net.Uri) {
+        prep = true
+        try {
+            toast(s.t("chat_video_prep"))
+            var w = 0; var h = 0
+            withContext(Dispatchers.IO) { try { val r = android.media.MediaMetadataRetriever(); r.setDataSource(Store.app, uri)
+                w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+                h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+                val rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+                if (rot == 90 || rot == 270) { val t = w; w = h; h = t }; r.release() } catch (_: Throwable) {} }
+            val c = MediaPrep.video(Store.app, uri, 45)
+            if (c == null) { toast(s.t("e_bad_file"), true); return }
+            onMedia("video", JSONObject().put("t", "video").put("mime", "video/mp4").put("w", w).put("h", h).put("secs", c.secs), c.bytes, null)
+        } catch (e: ApiErr) { toast(s.t("chat_e_too_big"), true) } finally { prep = false }
+    }
+    suspend fun sendGallery() {
+        val u = Plat.pickMedia() ?: return
+        if (Store.app.contentResolver.getType(u)?.startsWith("video") == true) sendVideo(u) else sendPhoto(u)
+    }
     suspend fun sendAudio() {
         val u = Plat.pickUri(arrayOf("audio/*")) ?: return
         prep = true
@@ -207,7 +226,7 @@ private fun mimeForAudio(bytes: ByteArray, ext: String): String = mimeOf(bytes) 
         val k = sheet<String> { done -> PlusMenu(done) } ?: return
         when (k) {
             "cam" -> sendPhoto(Plat.capture(false))
-            "gal" -> sendPhoto(Plat.pickGallery(false))
+            "gal" -> sendGallery()
             "aud" -> sendAudio()
             "ttl" -> { val at = pickWhen(s.t("chat_m_ttl"), s.t("chat_m_ttl_d")); if (at != null) opts.ttlAt = at }
             "lock" -> { val at = pickWhen(s.t("chat_m_lock"), s.t("chat_m_lock_d")); if (at != null) opts.lockAt = at }

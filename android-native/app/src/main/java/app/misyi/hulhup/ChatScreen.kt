@@ -232,7 +232,7 @@ private fun merge(old: List<Msg>, add: List<Msg>): List<Msg> {
     }
     fun optsJson(kind: String): JSONObject {
         val o = JSONObject(); val t = System.currentTimeMillis()
-        if (opts.once && (kind == "image" || kind == "audio" || kind == "voice")) o.put("once", true)
+        if (opts.once && (kind == "image" || kind == "video" || kind == "audio" || kind == "voice")) o.put("once", true)
         if (opts.lockAt > t) o.put("lock_until", opts.lockAt)
         if (opts.schedAt > t) o.put("at", opts.schedAt)
         if (opts.ttlAt > t) o.put("ttl", (opts.ttlAt - t).coerceIn(10000L, 30L * 86400000L))

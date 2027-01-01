@@ -2434,8 +2434,8 @@
 "Take a photo"
 ],
 "chat_m_gal": [
-"Foto dari Galeri",
-"Photo from gallery"
+"Foto / video dari Galeri",
+"Photo / video from gallery"
 ],
 "chat_m_aud": [
 "Audio dari Perangkat",
@@ -3124,5 +3124,13 @@
 "ph_p_brutal": [
 "Brutal",
 "Brutal"
+],
+"chat_p_video": [
+"🎬 Video",
+"🎬 Video"
+],
+"chat_video_prep": [
+"Menyiapkan video…",
+"Preparing video…"
 ]
 }

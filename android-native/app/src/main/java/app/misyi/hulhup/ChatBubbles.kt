@@ -64,7 +64,7 @@ fun emojiOnly(t: String): Boolean {
             Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) {
                 val b = m.body
                 val locked = !m.mine && m.lockUntil > now
-                val bare = !m.gone && !locked && !m.once && b != null && ((b.t == "text" && emojiOnly(b.text) && b.reply == null) || b.t == "image")
+                val bare = !m.gone && !locked && !m.once && b != null && ((b.t == "text" && emojiOnly(b.text) && b.reply == null) || b.t == "image" || b.t == "video")
                 Box(Modifier.padding(bottom = if (reacts.isNotEmpty()) 12.dp else 0.dp)) {
                     when {
                         m.gone -> DeletedBubble(m)
@@ -73,6 +73,7 @@ fun emojiOnly(t: String): Boolean {
                         b == null -> Plain(m.mine, s.t("chat_cant"), italic = true)
                         b.t == "text" -> if (bare) HText(b.text, 40f) else Column(horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start) { Quoted(m.mine, b) { Text1(m.mine, b.text) }; ChatEmbed(b.text) }
                         b.t == "image" -> ImageBubble(m, b, selMode, onLong, onImage)
+                        b.t == "video" -> VideoBubble(m, b, selMode, onLong)
                         b.t == "audio" || b.t == "voice" -> AudioBubble(m, b, selMode, onLong)
                         else -> Plain(m.mine, s.t("chat_cant"), italic = true)
                     }
@@ -191,6 +192,35 @@ fun lockText(ms: Long): String = if (sameDay(ms, System.currentTimeMillis())) ch
             if (cur != null) Image(cur.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else if (failed) Icon(Wi.broken_image_outlined, null, Modifier.size(30.dp), tint = sub())
             else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = ink(), strokeWidth = 2.dp)
+        }
+    }
+}
+
+/** Video di chat: bingkai pertama + tombol putar; diketuk → layar penuh. */
+@Composable private fun VideoBubble(m: Msg, b: CBody, selMode: Boolean, onLong: () -> Unit) {
+    var frame by remember(m.id, m.media) { mutableStateOf<Bitmap?>(null) }
+    var file by remember(m.id, m.media) { mutableStateOf<java.io.File?>(null) }
+    var failed by remember(m.id, m.media) { mutableStateOf(false) }
+    val id = m.media.ifEmpty { b.media }
+    LaunchedEffect(m.id, id) {
+        if (id.isEmpty()) return@LaunchedEffect
+        try {
+            val f = Chat.videoFile(id, b.key, true); file = f
+            frame = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { try { val r = android.media.MediaMetadataRetriever(); try { r.setDataSource(f.absolutePath); r.getFrameAtTime(0) } finally { r.release() } } catch (_: Throwable) { null } }
+        } catch (_: Exception) { failed = true }
+    }
+    val ratio = if (b.w > 0 && b.h > 0) (b.w.toFloat() / b.h).coerceIn(.6f, 1.8f) else 1.4f
+    val open = file != null && !selMode
+    Tap(onTap = if (open) ({ val f = file; if (f != null) Nav.go(Screen("chat-video") { ChatVideoViewer(f) }) }) else null, scale = .98f, onLong = if (!selMode) onLong else null) {
+        Box(Modifier.width(230.dp).aspectRatio(ratio).clip(RoundedCornerShape(20.dp)).background(Color.Black), contentAlignment = Alignment.Center) {
+            val fr = frame
+            if (fr != null) Image(fr.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            when {
+                failed -> Icon(Wi.broken_image_outlined, null, Modifier.size(30.dp), tint = Color.White)
+                file == null -> androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = Color.White, strokeWidth = 2.dp)
+                else -> Box(Modifier.size(52.dp).background(Color.Black.copy(alpha = .5f), CircleShape), contentAlignment = Alignment.Center) { Icon(Wi.play_arrow_rounded, null, Modifier.size(34.dp), tint = Color.White) }
+            }
+            if (b.secs > 0) HText(mmss(b.secs), 11.5f, FontWeight.Bold, Color.White, Modifier.align(Alignment.BottomEnd).padding(8.dp))
         }
     }
 }

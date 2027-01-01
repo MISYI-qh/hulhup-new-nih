@@ -2226,7 +2226,7 @@ export async function handle(req, url) {
 
 // ───────── Pesan (chat) E2EE + blokir — lihat docs/chat-e2e.md ─────────
 // Server hanya menyimpan ciphertext. Tiap pesan punya dua salinan (env_s pengirim, env_r penerima); "hapus" = salinan itu benar-benar dibuang.
-const DM_ENV_MAX = 22000, DM_MEDIA_MAX = 4 * 1024 * 1024, DM_DAY = 86400000, DM_KINDS = ['text', 'image', 'audio', 'voice', 'react'];
+const DM_ENV_MAX = 22000, DM_MEDIA_MAX = 4 * 1024 * 1024, DM_DAY = 86400000, DM_KINDS = ['text', 'image', 'video', 'audio', 'voice', 'react'];
 const pairOf = (x, y) => (Number(x) < Number(y) ? [Number(x), Number(y)] : [Number(y), Number(x)]);
 const sideOf = (th, id) => (Number(th.a) === Number(id) ? 'a' : 'b');
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -2259,6 +2259,8 @@ async function chatPurge(force) {
 export const DM_KEEP = 5;
 async function dmPrune(th) {
   const t = now();
+  // Video tidak ikut cadangan: begitu kedua sisi sudah menyimpannya di perangkat, berkasnya langsung dihapus dari server.
+  await q(`delete from dm_media where id in (select media from dm_msgs where thread=$1 and kind='video' and media is not null and not once and vis<=$2 and (saved_s or not vis_s) and (saved_r or not vis_r))`, [th, t]);
   const edge = await one(`select vis, id from dm_msgs where thread=$1 and kind<>'react' and not gone and vis<=$2 and (vis_s or vis_r)
     and (expires is null or expires>$2) order by vis desc, id desc offset ${DM_KEEP - 1} limit 1`, [th, t]);
   if (!edge) return;
@@ -2411,7 +2413,7 @@ route('POST', /^\/chats\/([a-z0-9_]+)\/messages$/, async (c, m) => {
   const at = b.at == null ? 0 : Number(b.at), lock = b.lock_until == null ? 0 : Number(b.lock_until), ttlm = b.ttl == null ? 0 : Number(b.ttl);
   const once = !!b.once;
   if (react && (once || at || lock)) throw new ApiErr('bad_request', 400);
-  if (once && !['image', 'audio', 'voice'].includes(kind)) throw new ApiErr('bad_request', 400);
+  if (once && !['image', 'video', 'audio', 'voice'].includes(kind)) throw new ApiErr('bad_request', 400);
   if ((at && (!(at > t + 5000) || at > t + 30 * DM_DAY)) || (lock && (!(lock > t + 5000) || lock > t + 30 * DM_DAY))) throw new ApiErr('bad_time', 400);
   if (ttlm && (!(ttlm >= 10000) || ttlm > 30 * DM_DAY)) throw new ApiErr('bad_time', 400);
   let media = null;
@@ -2419,7 +2421,7 @@ route('POST', /^\/chats\/([a-z0-9_]+)\/messages$/, async (c, m) => {
     media = String(b.media);
     const mr = await one('select 1 from dm_media where id=$1 and owner=$2 and peer=$3', [media, u.id, p.id]);
     if (!mr) throw new ApiErr('bad_request', 400);
-  } else if (['image', 'audio', 'voice'].includes(kind)) throw new ApiErr('bad_request', 400);
+  } else if (['image', 'video', 'audio', 'voice'].includes(kind)) throw new ApiErr('bad_request', 400);
   const [a, bb] = pairOf(u.id, p.id);
   const r = await tx(async (tr) => {
     const th = (await tr.query('insert into dm_threads(a, b) values ($1,$2) on conflict (a,b) do update set a=excluded.a returning *', [a, bb])).rows[0];

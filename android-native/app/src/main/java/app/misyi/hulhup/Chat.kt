@@ -193,6 +193,14 @@ object Chat {
         if (cache) synchronized(raw) { raw[id] = plain; while (raw.size > 12) raw.remove(raw.keys.first()) }
         return plain
     }
+    /** Video chat dibuka jadi berkas sementara di cache (dipakai pemutar). */
+    suspend fun videoFile(id: String, key: String, cache: Boolean): java.io.File {
+        val f = java.io.File(Store.app.cacheDir, "chatv_" + id.filter { it.isLetterOrDigit() || it == '-' || it == '_' } + ".mp4")
+        if (cache && f.exists() && f.length() > 0) return f
+        val data = mediaBytes(id, key, cache)
+        withContext(Dispatchers.IO) { f.writeBytes(data) }
+        return f
+    }
     suspend fun bitmap(id: String, key: String): Bitmap? {
         synchronized(bmps) { bmps[id] }?.let { return it }
         val b = mediaBytes(id, key)
@@ -257,6 +265,7 @@ object Chat {
         return when (b.t) {
             "text" -> b.text
             "image" -> Store.t("chat_p_photo")
+            "video" -> Store.t("chat_p_video")
             "audio" -> Store.t("chat_p_audio")
             "voice" -> Store.t("chat_p_voice").replace("{d}", mmss(b.secs))
             else -> b.emoji

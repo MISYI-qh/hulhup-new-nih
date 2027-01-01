@@ -42,6 +42,14 @@ import org.json.JSONObject
     }
 }
 
+/** Video chat layar penuh. */
+@Composable fun ChatVideoViewer(file: java.io.File) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        PostVideo("file://" + file.absolutePath)
+        Box(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp)) { IconBtn(Wi.close_rounded, color = Color.White) { Nav.back() } }
+    }
+}
+
 /** Pesan sekali liat: layar penuh + FLAG_SECURE; /open dipanggil sekali, media tidak disimpan di cache. */
 @Composable fun ChatOnceViewer(m: Msg) {
     SecureScreen()
@@ -49,6 +57,7 @@ import org.json.JSONObject
     var state by remember { mutableStateOf("loading") }
     var bmp by remember { mutableStateOf<Bitmap?>(null) }
     var voice by remember { mutableStateOf<ByteArray?>(null) }
+    var clip by remember { mutableStateOf<java.io.File?>(null) }
     var secs by remember { mutableIntStateOf(0) }
     var err by remember { mutableStateOf("") }
     val pk = 2_000_000 + m.id
@@ -62,20 +71,23 @@ import org.json.JSONObject
             if (b.t == "image") {
                 bmp = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(data, 0, data.size) }
                 if (bmp == null) { err = s.t("chat_cant"); state = "error"; return@LaunchedEffect }
+            } else if (b.t == "video") {
+                val f = java.io.File(Store.app.cacheDir, "once_${m.id}.mp4"); withContext(Dispatchers.IO) { f.writeBytes(data) }; clip = f
             } else { voice = data; secs = b.secs }
             state = "ready"
         } catch (e: ApiErr) {
             if (e.code == "consumed") state = "gone" else { err = Chat.cerr(e); state = "error" }
         } catch (e: Exception) { err = Chat.cerr(e); state = "error" }
     }
-    DisposableEffect(Unit) { onDispose { Store.stop(); bmp = null; voice = null } }
+    DisposableEffect(Unit) { onDispose { Store.stop(); bmp = null; voice = null; clip?.delete() } }
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-        val cur = bmp; val vb = voice
+        val cur = bmp; val vb = voice; val vf = clip
         when {
             state == "loading" -> androidx.compose.material3.CircularProgressIndicator(Modifier.size(32.dp), color = Color.White, strokeWidth = 2.5.dp)
             state == "gone" -> HText(s.t("chat_e_consumed"), 15f, FontWeight.SemiBold, Color.White, align = TextAlign.Center, modifier = Modifier.padding(32.dp))
             state == "error" -> HText(err, 15f, FontWeight.SemiBold, Color.White, align = TextAlign.Center, modifier = Modifier.padding(32.dp))
             cur != null -> Image(cur.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            vf != null -> PostVideo("file://" + vf.absolutePath)
             vb != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val on = s.playing == pk
                 Tap(onTap = { if (on) s.stop() else s.playBytes(pk, vb, false) { } }) {

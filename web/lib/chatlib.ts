@@ -71,7 +71,7 @@ export async function changePass(old: string, next: string) {
 // ---------- model ----------
 export type Q = { id: number; text: string; mine: boolean };
 type R = { reply?: Q | null };
-export type Body = ({ t: 'text'; text: string } & R) | ({ t: 'image'; media: string; key: string; mime: string; w: number; h: number } & R)
+export type Body = ({ t: 'text'; text: string } & R) | ({ t: 'image'; media: string; key: string; mime: string; w: number; h: number } & R) | ({ t: 'video'; media: string; key: string; mime: string; secs: number; w: number; h: number } & R)
   | ({ t: 'audio'; media: string; key: string; mime: string; name: string; secs: number } & R) | ({ t: 'voice'; media: string; key: string; mime: string; secs: number; wave: number[] } & R)
   | { t: 'react'; target: number; emoji: string };
 export type Msg = { id: number; mine: boolean; kind: string; created: number; vis: number; gone: boolean; goneAt: number; once: boolean; opened: boolean; lockUntil: number; expires: number; media: string; body: Body | null; hasEnv: boolean; st?: 'sending' | 'failed'; k?: number; send?: () => void };
@@ -96,7 +96,7 @@ export async function mkMsg(j: any): Promise<Msg> {
 export const isGone = (m: Msg, now: number) => m.gone || (m.expires > 0 && m.expires <= now);
 /** Teks ringkas untuk kutipan/pratinjau. */
 export function snippet(b: Body | null, s: { t: (k: string) => string }): string {
-  if (!b) return ''; switch (b.t) { case 'text': return b.text; case 'image': return s.t('chat_p_photo'); case 'audio': return s.t('chat_p_audio'); case 'voice': return s.t('chat_p_voice').replace('{d}', mmss(b.secs)); default: return b.emoji; }
+  if (!b) return ''; switch (b.t) { case 'text': return b.text; case 'image': return s.t('chat_p_photo'); case 'video': return s.t('chat_p_video'); case 'audio': return s.t('chat_p_audio'); case 'voice': return s.t('chat_p_voice').replace('{d}', mmss(b.secs)); default: return b.emoji; }
 }
 export const mmss = (n: number) => `${Math.floor(n / 60)}:${String(Math.max(0, Math.round(n % 60))).padStart(2, '0')}`;
 export const cerr = (s: { t: (k: string) => string; err: (e: unknown) => string }, e: unknown) => { const c = e instanceof ApiErr ? e.code : ''; const k = `chat_e_${c}`; return c && s.t(k) !== k ? s.t(k) : s.err(e); };

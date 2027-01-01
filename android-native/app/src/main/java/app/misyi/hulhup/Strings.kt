@@ -402,6 +402,8 @@ object Strings {
         "ai_why" to listOf("Alasan minta izin", "Why do you want access"),
         "ai_ask" to listOf("Ajukan izin ddouq", "Request ddouq access"),
         "ai_sent" to listOf("Permintaan terkirim", "Request sent"),
+        "chat_p_video" to listOf("🎬 Video", "🎬 Video"),
+        "chat_video_prep" to listOf("Menyiapkan video…", "Preparing video…"),
         "google_row" to listOf("Akun Google", "Google account"),
         "google_unlink" to listOf("Putuskan Google", "Disconnect Google"),
         "google_unlink_q" to listOf("Akun Google tidak lagi terhubung ke akun Hulhup ini.", "Your Google account will no longer be linked to this Hulhup account."),

@@ -155,6 +155,13 @@ object Plat {
         return d.await()
     }
 
+    /** Foto atau video dari galeri (dipakai chat). */
+    suspend fun pickMedia(): Uri? {
+        val d = CompletableDeferred<Uri?>(); pick = d
+        galL?.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        return d.await()
+    }
+
     /** Buka kamera sistem (foto atau rekam video maks 10 dtk); hasil Uri berkas sementara, null bila dibatalkan. */
     suspend fun capture(video: Boolean): Uri? {
         val a = act ?: return null
