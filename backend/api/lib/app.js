@@ -2071,8 +2071,8 @@ route('GET', /^\/admin\/content$/, async (c) => {
   needAdmin(c);
   const qs = String(c.query.q ?? '').toLowerCase().replace(/[\\%_]/g, '').slice(0, 40);
   if (c.query.kind === 'comment') {
-    const r = await many(`select c.id, c.body, u.username from comments c join users u on u.id=c.owner where ($1='' or lower(c.body) like $2 or u.username like $2) order by c.id desc limit 40`, [qs, `%${qs}%`]);
-    return { items: r.map((x) => ({ id: Number(x.id), user: x.username, text: String(x.body ?? '').slice(0, 160) })) };
+    const r = await many(`select c.id, c.body, c.takedown_at, u.username from comments c join users u on u.id=c.owner where ($1='' or lower(c.body) like $2 or u.username like $2) order by c.id desc limit 40`, [qs, `%${qs}%`]);
+    return { items: r.map((x) => ({ id: Number(x.id), user: x.username, text: String(x.body ?? '').slice(0, 160), taken_down: !!x.takedown_at })) };
   }
   const r = await many(`select a.id, a.descr, a.hidden, u.username from audios a join users u on u.id=a.owner where ($1='' or lower(a.descr) like $2 or u.username like $2) order by a.id desc limit 40`, [qs, `%${qs}%`]);
   return { items: r.map((x) => ({ id: Number(x.id), user: x.username, text: String(x.descr ?? '').slice(0, 160), taken_down: !!x.hidden })) };
