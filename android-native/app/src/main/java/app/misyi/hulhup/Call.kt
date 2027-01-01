@@ -258,7 +258,21 @@ object Calls {
         return out
     }
 
+    // Hitungan jenis kandidat koneksi (host/srflx/relay) untuk mendiagnosis panggilan yang gagal.
+    private val mine = HashMap<String, Int>()
+    private val theirs = HashMap<String, Int>()
+    private var nTurn = 0
+    private fun count(m: HashMap<String, Int>, sdp: String) { val t = sdp.substringAfter(" typ ", "").substringBefore(" "); if (t.isNotEmpty()) m[t] = (m[t] ?: 0) + 1 }
+    private fun report(what: String) {
+        val id = st?.id ?: return
+        if (id.isEmpty()) return
+        val f = { m: HashMap<String, Int> -> m.entries.joinToString(",") { "${it.key}=${it.value}" } }
+        val d = "app ${if (st?.mine == true) "penelepon" else "penerima"} $what turn=$nTurn; lokal:${f(mine)}; lawan:${f(theirs)}; ice:${pc?.iceConnectionState()}"
+        scope.launch { try { Api.req("POST", "/calls/$id/diag", JSONObject().put("d", d)) } catch (_: Exception) {} }
+    }
+
     private fun makePc(servers: List<PeerConnection.IceServer>, g: Int) {
+        mine.clear(); theirs.clear(); nTurn = servers.count { s -> s.urls.any { it.startsWith("turn") } }
         val c = Store.app
         val f = factory(c)
         val cfg = PeerConnection.RTCConfiguration(servers)
@@ -273,6 +287,7 @@ object Calls {
             override fun onIceCandidate(c: IceCandidate?) {
                 val x = c ?: return
                 if (x.sdp.isNullOrEmpty()) return
+                count(mine, x.sdp)
                 val o = JSONObject().put("candidate", x.sdp).put("sdpMid", x.sdpMid ?: "").put("sdpMLineIndex", x.sdpMLineIndex)
                 scope.launch {
                     if (g != gen) return@launch
@@ -304,6 +319,7 @@ object Calls {
             discJob?.cancel()
             if (s.phase != "active" && s.live) {
                 st = s.copy(phase = "active", since = System.currentTimeMillis())
+                report("tersambung")
                 CallService.refresh(Store.app)
                 askExtraPerms()
             }
@@ -323,6 +339,7 @@ object Calls {
     private fun lost() {
         val s = st ?: return
         if (!s.live) return
+        report("gagal")
         if (s.id.isNotEmpty()) { val c = Store.app; Thread { endDirect(c, s.id, "ended") }.start() }
         finish("network", 3500)
     }
@@ -397,6 +414,7 @@ object Calls {
             drainIce()
         } else if (kind == "ice" && t == "ice") {
             val c = o.optJSONObject("c") ?: return
+            count(theirs, c.optString("candidate"))
             if (p?.remoteDescription != null) addIce(c) else pendIce.add(c)
         }
     }

@@ -70,15 +70,25 @@ function finish(reason: string, hold = 1600) {
 }
 export const RETRY = ['rejected', 'missed', 'busy', 'network'];
 
+// Hitungan jenis kandidat koneksi (host/srflx/relay) untuk mendiagnosis panggilan yang gagal.
+let mine: Record<string, number> = {}, theirs: Record<string, number> = {}, nTurn = 0;
+const count = (m: Record<string, number>, sdp: string) => { const t = / typ (\w+)/.exec(sdp || '')?.[1]; if (t) m[t] = (m[t] || 0) + 1; };
+function report(what: string) {
+  const s = st; if (!s?.id) return;
+  const f = (m: Record<string, number>) => Object.entries(m).map(([k, v]) => `${k}=${v}`).join(',');
+  Api.req('POST', `/calls/${cu(s.id)}/diag`, { d: `web ${s.mine ? 'penelepon' : 'penerima'} ${what} turn=${nTurn}; lokal:${f(mine)}; lawan:${f(theirs)}; ice:${pc?.iceConnectionState}` }).catch(() => {});
+}
+
 function makePc(servers: RTCIceServer[], stream: MediaStream) {
+  mine = {}; theirs = {}; nTurn = servers.filter((x) => String(x.urls).includes('turn:')).length;
   local = stream; remote = new MediaStream();
   const p = new RTCPeerConnection({ iceServers: servers }); pc = p;
   stream.getTracks().forEach((t) => p.addTrack(t, stream));
-  p.onicecandidate = (e) => { if (!e.candidate) return; const c = e.candidate.toJSON(); if (iceOpen) sendSig('ice', { t: 'ice', c }).catch(() => {}); else outIce.push(c); };
+  p.onicecandidate = (e) => { if (!e.candidate) return; const c = e.candidate.toJSON(); count(mine, c.candidate || ''); if (iceOpen) sendSig('ice', { t: 'ice', c }).catch(() => {}); else outIce.push(c); };
   p.ontrack = (e) => { const r = remote!; if (!r.getTracks().includes(e.track)) r.addTrack(e.track); set({ remote: new MediaStream(r.getTracks()) }); };
   const chk = () => {
     if (pc !== p) return; const c = p.connectionState, i = p.iceConnectionState;
-    if (c === 'connected' || i === 'connected' || i === 'completed') { clearTimeout(discTimer); if (st && st.phase !== 'active' && st.phase !== 'ended') set({ phase: 'active', since: Date.now() }); }
+    if (c === 'connected' || i === 'connected' || i === 'completed') { clearTimeout(discTimer); if (st && st.phase !== 'active' && st.phase !== 'ended') set({ phase: 'active', since: Date.now() }); report('tersambung'); }
     else if (c === 'failed' || i === 'failed') lost();
     else if (c === 'disconnected' || i === 'disconnected') { clearTimeout(discTimer); discTimer = window.setTimeout(() => { if (pc === p && (p.connectionState === 'disconnected' || p.iceConnectionState === 'disconnected')) lost(); }, 8000); }
   };
@@ -95,6 +105,7 @@ async function handle(it: { id: number; kind: string; blob: string }, g: number)
   if (it.kind === 'answer' && o.t === 'answer' && pc && st.mine && !pc.remoteDescription) {
     await pc.setRemoteDescription({ type: 'answer', sdp: `${o.sdp}` }); set({ phase: st.phase === 'calling' ? 'connecting' : st.phase }); await drainIce();
   } else if (it.kind === 'ice' && o.t === 'ice' && o.c) {
+    count(theirs, `${o.c.candidate}`);
     if (pc?.remoteDescription) { try { await pc.addIceCandidate(o.c); } catch {} } else pendIce.push(o.c);
   }
 }
@@ -172,6 +183,7 @@ export function rejectCall() { if (st && !st.mine && st.phase === 'ringing') han
 /** Akhiri/tolak/batalkan. Selalu memberi tahu server (kegagalan jaringan diabaikan). */
 export function hangup(reason: 'ended' | 'rejected' = 'ended') {
   const s = st; if (!s || s.phase === 'ended') return;
+  report('gagal');
   if (s.id) Api.req('POST', `/calls/${cu(s.id)}/end`, { reason }).catch(() => {});
   if (!s.id) { clear(); return; }
   finish(reason === 'rejected' ? 'self_rejected' : 'self_ended', s.phase === 'active' ? 1200 : 400);

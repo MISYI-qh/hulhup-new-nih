@@ -8,6 +8,7 @@ import { ApiErr, now, sha, dayStr, okBirth, ageOf, MIN_AGE, okEmail, imageMime, 
 import { storeFor, putAudio, getAudio, delAudio } from './blobs.js';
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import * as PH from './ddouq.js';
+import { checkOne } from './turncheck.js';
 import { OFFICIAL_IMG } from './official_assets.js';
 import { refToId } from './phtools.js';
 import { pushLater, pushDiag, pushReminders, vapid } from './push.js';
@@ -2598,6 +2599,21 @@ route('GET', /^\/calls\/ice$/, async (c) => {
     if (!r.ok || !list.length) return stun;
     return { iceServers: list, turn: true };
   } catch { return stun; }
+});
+// Diagnosis TURN: benar-benar meminta relay dari server, hanya melaporkan berhasil/tidak per alamat.
+route('GET', /^\/calls\/turncheck$/, async (c) => {
+  await hit(`turnchk:${c.ip}`, 6, 600);
+  const urls = String(process.env.TURN_URLS || '').split(',').map((x) => x.trim()).filter((x) => /^turns?:/.test(x));
+  const user = process.env.TURN_USERNAME || '', pass = process.env.TURN_CREDENTIAL || '';
+  if (!urls.length || !user || !pass) return { configured: false };
+  return { configured: true, results: await Promise.all(urls.slice(0, 4).map((u) => checkOne(u, user, pass))) };
+});
+// Catatan teknis dari perangkat saat panggilan gagal/tersambung (hanya jenis kandidat, tanpa alamat).
+route('POST', /^\/calls\/([A-Za-z0-9_-]+)\/diag$/, async (c, m) => {
+  const u = c.need(); await hit(`cdiag:${u.id}`, 60, 600);
+  const t = String(c.body.d ?? '').replace(/[^a-z0-9=,;:_ -]/gi, '').slice(0, 300);
+  await q(`update calls set diag=left(diag || $3, 900) where id=$1 and (caller=$2 or callee=$2)`, [m[1], u.id, t + ' | ']);
+  return { ok: true };
 });
 route('GET', /^\/calls\/incoming$/, async (c) => {
   const u = c.need(); await hit(`cinc:${u.id}`, 300, 60); await callExpire();
